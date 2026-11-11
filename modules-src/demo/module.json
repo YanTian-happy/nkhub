@@ -1,0 +1,10 @@
+{
+  "id": "demo",
+  "name": "示例模块",
+  "version": "1.0.0",
+  "entry": "demo.exe",
+  "panel": "panel.html",
+  "health": "/health",
+  "autoStart": true,
+  "permissions": []
+}

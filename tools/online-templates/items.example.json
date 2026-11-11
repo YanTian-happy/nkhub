@@ -1,0 +1,7 @@
+{
+  "version": "2026-11-07",
+  "items": {
+    "item_id_示例_1": { "name": "物品中文名", "icon": "icon文件名.png" },
+    "item_id_示例_2": { "name": "另一个物品", "icon": "another.png" }
+  }
+}

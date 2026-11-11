@@ -1,0 +1,9793 @@
+// 奶块中枢 NkHub v0.2
+// 本地 HTTP 服务 + Web 前端 + 自研抓包引擎
+// 编译: build.bat (csc .NET Framework 4.8, 前端以嵌入资源打包)
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Web;
+using System.Runtime.InteropServices;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using System.Security.Cryptography;
+
+namespace NkHub
+{
+    // ==================== 模型 ====================
+    public class Account
+    {
+        public string group, name, account, password, secondPwd, roleName, job, level;
+        public string mount, progress, farmSpot, focus, daily, t5, t6, t7, t8, note;
+    }
+
+    public class Chest
+    {
+        public int cx, cy, cz, slotCount, itemEntries, syncCount;
+        public int capacity;   // v4.27：容器容量（150=海盗箱，30=储物箱，8=杂货架；0=未知，实时抓包解析不到）
+        public string label;
+        public string color;   // v3.40 侧栏标记色，如 "#8fc150"
+        public double firstSeen, lastSeen;
+        // v3.90：最近一次变动（借鉴仓库管理中枢 v2.5 的 diff.latest）
+        public string lastKind;      // added / removed / changed
+        public int lastSlot;         // 槽位
+        public string lastItemId;    // 物品 id
+        public string lastName;      // 物品中文名
+        public int lastCount;        // 数量（added/removed 为绝对值，changed 为差值）
+        public double lastAt;        // 变动时间
+    }
+
+    public class ChestItem
+    {
+        public int cx, cy, cz, slot, count, durable, gemCount, isChest;
+        public string itemId, name;
+        // v3.91：精灵装备词条（对齐 v2.5 的 elf_equip）
+        public string elfCode;    // HLE / BHLE / DRT …
+        public int elfSuit;       // 词条 id
+        public int elfLevel;      // 层级
+        public string elfRaw;     // 原始 hex，便于核对
+        public List<EnchantInfo> enchants;
+        public List<GemInfo> gems;
+    }
+
+    public class EnchantInfo
+    {
+        public int id;
+        public string name;
+    }
+
+    public class GemEffect
+    {
+        public int id, level;
+        public string name;
+    }
+
+    public class GemEffectDef
+    {
+        public string name, label, kind, job, category, desc;
+        public int tier;
+    }
+
+    public class GemInfo
+    {
+        public int gem_id;
+        public string name;
+        public List<GemEffect> effects;
+    }
+
+    /// <summary>v4.18：nkwiki 数值百科「第一章 1.0.1~1.2.1」的一条附魔数值规则</summary>
+    public class EnchRow
+    {
+        public string grade, stage, note;
+        public Dictionary<string, double> v;    // le4 / t5 / ge5 / ge6 档
+    }
+
+    public class EnchRule
+    {
+        public string mode, unit, formula;      // direct / text / mapped / byTier / tiered
+        public int minTier;
+        public Dictionary<string, double> values;   // 直接档（罗马数字键）
+        public Dictionary<string, double> ring;     // 戒指档
+        public Dictionary<string, string> text;     // 直接文本（暴击率等）
+        public Dictionary<string, double> t5;       // byTier：T5 及以上
+        public Dictionary<string, double> t4;       // byTier：T4 及以下
+        public List<EnchRow> rows;                  // tiered：按阶 + T 档
+    }
+
+    public class EnchantNumFile
+    {
+        public string source, scope, fetchedAt;
+        public List<int> articleIds;
+        public Dictionary<string, EnchRule> enchants;
+    }
+
+    // ===== v4.19：传说装备（按阶）与戒指技能 =====
+    public class LegendStage
+    {
+        public string stage, baseStats;
+        public List<string> enchants;
+    }
+
+    public class LegendSkill
+    {
+        public string skill, note, desc, stages;
+    }
+
+    public class RingSkillLv
+    {
+        public string lv, desc, cd;
+    }
+
+    public class LegendFile
+    {
+        public string source, fetchedAt;
+        public Dictionary<string, List<RingSkillLv>> ringSkills;
+        public Dictionary<string, List<LegendStage>> stages;
+        public Dictionary<string, LegendSkill> skills;
+    }
+
+    // ===== v4.20：魔灵 / 召唤物数据 =====
+    public class SummonRow
+    {
+        public string lv, dmg, mult, name, infusionPct;
+        public bool infusion;
+    }
+
+    public class SummonLegend
+    {
+        public string note;
+        public List<SummonRow> rows;
+    }
+
+    // ===== v4.21：职业基础数值（倍率 / 免伤 / 卡槽等）=====
+    public class JobRow
+    {
+        public string label, value;
+    }
+
+    public class JobGroup
+    {
+        public string title;
+        public List<JobRow> rows;
+    }
+
+    public class JobEntry
+    {
+        public string job, note;
+        public List<JobGroup> groups;
+    }
+
+    public class JobBaseFile
+    {
+        public string source, fetchedAt;
+        public List<JobEntry> jobs;
+        public Dictionary<string, Dictionary<string, string>> enchants;
+    }
+
+    public class SummonFile
+    {
+        public string source, fetchedAt, infusion;
+        public Dictionary<string, string> speed;
+        public Dictionary<string, List<SummonRow>> families;
+        public Dictionary<string, string> aliases;
+        public Dictionary<string, SummonLegend> legends;
+    }
+
+    public class ItemMeta
+    {
+        public string name, icon;   // 中文名 + 图标文件名
+    }
+
+    public class ChatEntry
+    {
+        public DateTime time;
+        public string channel, uid, nick, server, content;
+    }
+
+// ==================== 极简 XLSX 读取器 ====================
+    /// <summary>
+    /// 手写 OOXML 的最小 xlsx 读取器（不依赖 EPPlus/NPOI）。
+    /// 支持 sharedStrings 与 inlineStr 两种单元格，按 r="A1" 属性定位列。
+    /// </summary>
+    public static class XlsxReader
+    {
+        static string Unesc(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            return s.Replace("&lt;", "<").Replace("&gt;", ">").Replace("&quot;", "\"")
+                    .Replace("&apos;", "'").Replace("&amp;", "&");
+        }
+
+        static string ReadEntry(System.IO.Compression.ZipArchiveEntry e)
+        {
+            using (var st = e.Open())
+            using (var sr = new StreamReader(st, Encoding.UTF8))
+                return sr.ReadToEnd();
+        }
+
+        static int ColIndex(string cellRef)
+        {
+            // "AB12" -> 27 (0-based)
+            int n = 0, i = 0;
+            while (i < cellRef.Length && char.IsLetter(cellRef[i]))
+            {
+                n = n * 26 + (char.ToUpperInvariant(cellRef[i]) - 'A' + 1);
+                i++;
+            }
+            return n - 1;
+        }
+
+        /// <summary>读取第一个工作表，返回二维字符串数组（行 -> 列）</summary>
+        public static List<string[]> Read(byte[] data, int maxRows)
+        {
+            var rows = new List<string[]>();
+            using (var ms = new MemoryStream(data))
+            using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Read))
+            {
+                // ---- sharedStrings ----
+                var shared = new List<string>();
+                var ssEntry = zip.GetEntry("xl/sharedStrings.xml");
+                if (ssEntry != null)
+                {
+                    string ssXml = ReadEntry(ssEntry);
+                    foreach (Match m in Regex.Matches(ssXml, "<si>(.*?)</si>", RegexOptions.Singleline))
+                    {
+                        var sb = new StringBuilder();
+                        foreach (Match t in Regex.Matches(m.Groups[1].Value, "<t[^>]*>(.*?)</t>", RegexOptions.Singleline))
+                            sb.Append(Unesc(t.Groups[1].Value));
+                        shared.Add(sb.ToString());
+                    }
+                }
+
+                // ---- 找第一个工作表 ----
+                System.IO.Compression.ZipArchiveEntry sheet = null;
+                sheet = zip.GetEntry("xl/worksheets/sheet1.xml");
+                if (sheet == null)
+                {
+                    foreach (var e in zip.Entries)
+                    {
+                        string n = e.FullName;
+                        if (n.StartsWith("xl/worksheets/") && n.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
+                        { sheet = e; break; }
+                    }
+                }
+                if (sheet == null) return rows;
+
+                string xml = ReadEntry(sheet);
+
+                // ---- 逐行逐格 ----
+                foreach (Match rm in Regex.Matches(xml, "<row[^>]*>(.*?)</row>", RegexOptions.Singleline))
+                {
+                    if (rows.Count >= maxRows) break;
+                    string body = rm.Groups[1].Value;
+
+                    // 先收集 (列索引, 值)
+                    var cells = new List<KeyValuePair<int, string>>();
+                    int maxCol = -1;
+
+                    foreach (Match cm in Regex.Matches(body, "<c\\s[^>]*?(?:/>|>.*?</c>)", RegexOptions.Singleline))
+                    {
+                        string tag = cm.Value;
+                        var rm2 = Regex.Match(tag, "r=\"([A-Z]+)\\d+\"");
+                        if (!rm2.Success) continue;
+                        int ci = ColIndex(rm2.Groups[1].Value);
+                        if (ci < 0) continue;
+
+                        string type = "";
+                        var tm = Regex.Match(tag, "\\st=\"([^\"]+)\"");
+                        if (tm.Success) type = tm.Groups[1].Value;
+
+                        string val = "";
+                        if (type == "inlineStr")
+                        {
+                            var ism = Regex.Match(tag, "<is>(.*?)</is>", RegexOptions.Singleline);
+                            if (ism.Success)
+                            {
+                                var sb = new StringBuilder();
+                                foreach (Match t in Regex.Matches(ism.Groups[1].Value, "<t[^>]*>(.*?)</t>", RegexOptions.Singleline))
+                                    sb.Append(Unesc(t.Groups[1].Value));
+                                val = sb.ToString();
+                            }
+                        }
+                        else
+                        {
+                            var vm = Regex.Match(tag, "<v>(.*?)</v>", RegexOptions.Singleline);
+                            if (vm.Success)
+                            {
+                                string raw = Unesc(vm.Groups[1].Value);
+                                if (type == "s")
+                                {
+                                    int idx;
+                                    if (int.TryParse(raw, out idx) && idx >= 0 && idx < shared.Count)
+                                        val = shared[idx];
+                                }
+                                else val = raw;
+                            }
+                        }
+
+                        if (val.Length > 0) cells.Add(new KeyValuePair<int, string>(ci, val));
+                        if (ci > maxCol) maxCol = ci;
+                    }
+
+                    if (maxCol < 0) { rows.Add(new string[0]); continue; }
+                    var arr = new string[maxCol + 1];
+                    for (int i = 0; i < arr.Length; i++) arr[i] = "";
+                    foreach (var kv in cells)
+                        if (kv.Key >= 0 && kv.Key < arr.Length) arr[kv.Key] = kv.Value;
+                    rows.Add(arr);
+                }
+            }
+            return rows;
+        }
+
+        // ---- 表头别名：把 Excel 列名映射到 Account 字段 ----
+        static readonly Dictionary<string, string> HeaderMap = new Dictionary<string, string>
+        {
+            { "分类", "group" }, { "分组", "group" }, { "组", "group" },
+            { "账号名称", "name" }, { "名称", "name" }, { "备注名", "name" }, { "昵称", "name" },
+            { "登录账号", "account" }, { "账号", "account" }, { "帐号", "account" },
+            { "登录密码", "password" }, { "密码", "password" },
+            { "二级密码", "secondPwd" }, { "2级密码", "secondPwd" }, { "二级", "secondPwd" },
+            { "角色名", "roleName" }, { "角色", "roleName" },
+            { "职业", "job" }, { "等级", "level" }, { "坐骑", "mount" },
+            { "任务进度", "progress" }, { "进度", "progress" },
+            { "挂机位置", "farmSpot" }, { "挂机点", "farmSpot" }, { "位置", "farmSpot" },
+            { "主要培养", "focus" }, { "培养", "focus" },
+            { "每日任务", "daily" }, { "日常", "daily" },
+            { "T5装备", "t5" }, { "T5", "t5" },
+            { "T6装备", "t6" }, { "T6", "t6" },
+            { "T7装备", "t7" }, { "T7", "t7" },
+            { "T8装备", "t8" }, { "T8", "t8" },
+            { "备注", "note" }, { "说明", "note" },
+        };
+
+        /// <summary>
+        /// 把二维表解析成账号列表。
+        /// 自动找表头行（前 10 行内，命中列名最多的一行），按列名映射字段。
+        /// </summary>
+        public static List<Account> ParseAccounts(List<string[]> rows, out string diagnostic)
+        {
+            var list = new List<Account>();
+            diagnostic = "";
+
+            // 1) 找表头行
+            int headerRow = -1, bestHit = 0;
+            Dictionary<int, string> colMap = null;
+
+            for (int r = 0; r < Math.Min(rows.Count, 10); r++)
+            {
+                var cand = new Dictionary<int, string>();
+                var row = rows[r];
+                for (int c = 0; c < row.Length; c++)
+                {
+                    string key = (row[c] ?? "").Trim();
+                    if (key.Length == 0) continue;
+                    string field;
+                    if (HeaderMap.TryGetValue(key, out field) && !cand.ContainsValue(field))
+                        cand[c] = field;
+                }
+                if (cand.Count > bestHit) { bestHit = cand.Count; headerRow = r; colMap = cand; }
+            }
+
+            if (headerRow < 0 || bestHit < 2)
+            {
+                diagnostic = "没找到表头行（前 10 行里没有匹配到「账号名称」「登录账号」等列名）";
+                return list;
+            }
+            if (!colMap.ContainsValue("name") && !colMap.ContainsValue("account"))
+            {
+                diagnostic = "表头里缺少「账号名称」或「登录账号」列";
+                return list;
+            }
+
+            // 2) 逐行解析
+            int skipped = 0;
+            for (int r = headerRow + 1; r < rows.Count; r++)
+            {
+                var row = rows[r];
+                if (row == null || row.Length == 0) continue;
+
+                var a = new Account();
+                bool any = false;
+                foreach (var kv in colMap)
+                {
+                    if (kv.Key >= row.Length) continue;
+                    string v = (row[kv.Key] ?? "").Trim();
+                    if (v.Length == 0) continue;
+                    any = true;
+                    switch (kv.Value)
+                    {
+                        case "group": a.group = v; break;
+                        case "name": a.name = v; break;
+                        case "account": a.account = v; break;
+                        case "password": a.password = v; break;
+                        case "secondPwd": a.secondPwd = v; break;
+                        case "roleName": a.roleName = v; break;
+                        case "job": a.job = v; break;
+                        case "level": a.level = v; break;
+                        case "mount": a.mount = v; break;
+                        case "progress": a.progress = v; break;
+                        case "farmSpot": a.farmSpot = v; break;
+                        case "focus": a.focus = v; break;
+                        case "daily": a.daily = v; break;
+                        case "t5": a.t5 = v; break;
+                        case "t6": a.t6 = v; break;
+                        case "t7": a.t7 = v; break;
+                        case "t8": a.t8 = v; break;
+                        case "note": a.note = v; break;
+                    }
+                }
+
+                if (!any) { continue; }
+
+                // 跳过「序号」行（只有数字）、分组标题行（只有分类没有账号）
+                string nm = (a.name ?? "").Trim();
+                string ac = (a.account ?? "").Trim();
+                if (nm.Length == 0 && ac.Length == 0) { skipped++; continue; }
+                if (nm.Length > 0 && ac.Length == 0 && a.group == null) { skipped++; continue; }
+
+                if (nm.Length == 0) a.name = ac;
+                if (string.IsNullOrEmpty(a.group)) a.group = "未分类";
+                list.Add(a);
+            }
+
+            diagnostic = string.Format(
+                "表头在第 {0} 行，识别 {1} 列；解析出 {2} 个账号" + (skipped > 0 ? "（跳过 {3} 行标题/空行）" : ""),
+                headerRow + 1, colMap.Count, list.Count, skipped);
+            return list;
+        }
+    }
+
+// ==================== 极简 XLSX 生成器 ====================
+    /// <summary>
+    /// 手写 OOXML 的最小 xlsx 写出器（不依赖 EPPlus/NPOI）。
+    /// 只用 inlineStr，避免 sharedStrings 表，结构最简。
+    /// </summary>
+    public static class XlsxWriter
+    {
+        static string Esc(string s)
+        {
+            if (s == null) return "";
+            return s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;")
+                    .Replace("\"", "&quot;").Replace("'", "&apos;");
+        }
+
+        static string ColName(int i)
+        {
+            // 1 -> A, 27 -> AA
+            string s = "";
+            while (i > 0)
+            {
+                int m = (i - 1) % 26;
+                s = (char)('A' + m) + s;
+                i = (i - 1) / 26;
+            }
+            return s;
+        }
+
+        /// <summary>
+        /// rows: 每行是字符串数组。第一行会被设为表头（加粗+底色）。
+        /// </summary>
+        public static byte[] Build(string sheetName, List<string[]> rows, int[] colWidths)
+        {
+            var sb = new StringBuilder();
+            sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
+            sb.Append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">");
+
+            // 列宽
+            if (colWidths != null && colWidths.Length > 0)
+            {
+                sb.Append("<cols>");
+                for (int i = 0; i < colWidths.Length; i++)
+                    sb.Append("<col min=\"").Append(i + 1).Append("\" max=\"").Append(i + 1)
+                      .Append("\" width=\"").Append(colWidths[i]).Append("\" customWidth=\"1\"/>");
+                sb.Append("</cols>");
+            }
+
+            sb.Append("<sheetData>");
+            for (int r = 0; r < rows.Count; r++)
+            {
+                var row = rows[r];
+                if (row == null) continue;
+                sb.Append("<row r=\"").Append(r + 1).Append("\">");
+                for (int c = 0; c < row.Length; c++)
+                {
+                    string v = row[c] ?? "";
+                    if (v.Length == 0) continue;
+                    string cell = ColName(c + 1) + (r + 1);
+                    if (r == 0)
+                        sb.Append("<c r=\"").Append(cell).Append("\" t=\"inlineStr\" s=\"1\">");
+                    else
+                        sb.Append("<c r=\"").Append(cell).Append("\" t=\"inlineStr\">");
+                    sb.Append("<is><t xml:space=\"preserve\">").Append(Esc(v)).Append("</t></is></c>");
+                }
+                sb.Append("</row>");
+            }
+            sb.Append("</sheetData>");
+
+            // 冻结首行
+            sb.Append("<sheetViews><sheetView workbookViewId=\"0\">");
+            sb.Append("<pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/>");
+            sb.Append("</sheetView></sheetViews>");
+            sb.Append("</worksheet>");
+
+            string ct = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+                "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
+                "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+                "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>" +
+                "<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" +
+                "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>" +
+                "</Types>";
+
+            string rels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+                "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>" +
+                "</Relationships>";
+
+            string wb = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" " +
+                "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">" +
+                "<sheets><sheet name=\"" + Esc(sheetName) + "\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>";
+
+            string wbRels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+                "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>" +
+                "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
+                "</Relationships>";
+
+            // 样式：s=0 默认，s=1 表头（加粗 + 灰底 + 边框）
+            string styles = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" +
+                "<fonts count=\"2\">" +
+                  "<font><sz val=\"11\"/><name val=\"微软雅黑\"/></font>" +
+                  "<font><b/><sz val=\"11\"/><name val=\"微软雅黑\"/></font>" +
+                "</fonts>" +
+                "<fills count=\"3\">" +
+                  "<fill><patternFill patternType=\"none\"/></fill>" +
+                  "<fill><patternFill patternType=\"gray125\"/></fill>" +
+                  "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFE9C97C\"/><bgColor indexed=\"64\"/></patternFill></fill>" +
+                "</fills>" +
+                "<borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border>" +
+                  "<border><left style=\"thin\"/><right style=\"thin\"/><top style=\"thin\"/><bottom style=\"thin\"/><diagonal/></border>" +
+                "</borders>" +
+                "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>" +
+                "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>" +
+                "<cellXfs count=\"2\">" +
+                  "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>" +
+                  "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\"/>" +
+                "</cellXfs>" +
+                "</styleSheet>";
+
+            using (var ms = new MemoryStream())
+            {
+                using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, true))
+                {
+                    Action<string, string> put = (name, content) =>
+                    {
+                        var e = zip.CreateEntry(name, System.IO.Compression.CompressionLevel.Optimal);
+                        using (var st = e.Open())
+                        {
+                            var b = Encoding.UTF8.GetBytes(content);
+                            st.Write(b, 0, b.Length);
+                        }
+                    };
+                    put("[Content_Types].xml", ct);
+                    put("_rels/.rels", rels);
+                    put("xl/workbook.xml", wb);
+                    put("xl/_rels/workbook.xml.rels", wbRels);
+                    put("xl/styles.xml", styles);
+                    put("xl/worksheets/sheet1.xml", sb.ToString());
+                }
+                return ms.ToArray();
+            }
+        }
+
+        /// <summary>账号列表 -> xlsx 字节</summary>
+        public static byte[] Accounts(List<Account> list)
+        {
+            var rows = new List<string[]>();
+            rows.Add(new[] { "分类", "账号名称", "登录账号", "登录密码", "二级密码", "角色名",
+                             "职业", "等级", "坐骑", "任务进度", "挂机位置", "主要培养",
+                             "每日任务", "T5装备", "T6装备", "T7装备", "T8装备", "备注" });
+            foreach (var a in list)
+            {
+                rows.Add(new[] {
+                    a.group ?? "", a.name ?? "", a.account ?? "", a.password ?? "", a.secondPwd ?? "",
+                    a.roleName ?? "", a.job ?? "", a.level ?? "", a.mount ?? "", a.progress ?? "",
+                    a.farmSpot ?? "", a.focus ?? "", a.daily ?? "", a.t5 ?? "", a.t6 ?? "",
+                    a.t7 ?? "", a.t8 ?? "", a.note ?? ""
+                });
+            }
+            int[] w = { 10, 16, 18, 18, 14, 16, 10, 8, 14, 14, 14, 16, 14, 12, 12, 12, 12, 20 };
+            return Build("账号数据", rows, w);
+        }
+    }
+
+    // ==================== 数据仓库 ====================
+    public static class Store
+    {
+        public static List<Account> Accounts = new List<Account>();
+        public static List<Chest> Chests = new List<Chest>();
+        public static List<ChestItem> Items = new List<ChestItem>();
+        public static readonly object ChestLock = new object();   // v3.38 抓包导入会写 chests.json
+        public static List<ChatEntry> Chats = new List<ChatEntry>();
+        public static string DataDir = "";
+        // 聊天日志默认目录：基于当前用户的 UserProfile 拼接，不写死绝对路径
+        public static string ChatDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            "Downloads", "奶块消息捕获器v4.0", "历史记录");
+        public static readonly JavaScriptSerializer Ser = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+        public static Dictionary<string, ItemMeta> Meta = new Dictionary<string, ItemMeta>();
+
+        public static void Init(string baseDir)
+        {
+            // 用户数据固定放 %APPDATA%\NkHub\data，不污染 exe 所在目录。
+            // exe 旁边不再生成 data\，真正做到"只有一个 exe"。
+            string appData = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NkHub", "data");
+            Directory.CreateDirectory(appData);
+            DataDir = appData;
+            // 先把内嵌的用户数据落盘，再加载（否则首次启动读不到）
+            Program.FlushUserFiles();
+            // v3.34：登录层已移除。老版本的账号在 users\<id>\accounts.json，
+            // 开库之前搬到 data\accounts.json，否则升级后会看到 0 个账号。
+            Program.MigrateLegacyAccounts();
+            LoadAccounts();
+            LoadChests();
+            LoadMeta();
+            LoadGemDefs();
+            LoadElfSuits();
+            LoadEnchantDesc();
+            LoadEnchantMap();
+            LoadGemNameMaps();
+            Learn.Load();
+            LoadEnchantNum();
+            LoadLegend();
+            LoadSummon();
+            LoadJobBase();
+            LoadEquipMeta();
+            GemCalc.Init(DataDir);
+            GemInlay.Init(DataDir);
+            Capture.InitSettings(DataDir);
+        }
+
+        /// <summary>wiki 2.6.1 宝石效果定义（与物品无关，按词条名索引）</summary>
+        public static List<GemEffectDef> GemDefs = new List<GemEffectDef>();
+        public static Dictionary<string, GemEffectDef> GemDefMap = new Dictionary<string, GemEffectDef>();
+        public static string GemDefSource = "";
+
+        /// <summary>v3.91：精灵套装词条表（id -> 名称/说明）</summary>
+        public static Dictionary<string, Dictionary<string, string>> ElfSuits =
+            new Dictionary<string, Dictionary<string, string>>();
+
+        public static void LoadElfSuits()
+        {
+            try
+            {
+                string txt = ReadStaticText("elf_suits.json");
+                if (string.IsNullOrEmpty(txt)) return;
+                ElfSuits = Ser.Deserialize<Dictionary<string, Dictionary<string, string>>>(txt)
+                           ?? new Dictionary<string, Dictionary<string, string>>();
+            }
+            catch { ElfSuits = new Dictionary<string, Dictionary<string, string>>(); }
+        }
+
+        /// <summary>v4.09：附魔词条说明（从 nkwiki 数据摘要 DOCX 提取）</summary>
+        public static Dictionary<string, string> EnchantDesc = new Dictionary<string, string>();
+        /// <summary>v0.10.13：词条 id → 名字（enchant_map.json，如 5033→锋利 / 3006→坚固）</summary>
+        public static Dictionary<string, string> EnchantMap = new Dictionary<string, string>();
+
+        /// <summary>v0.10.15：宝石 id → 名字 / 宝石词条 id → 名字（从 warehouse.db 提取）</summary>
+        public static Dictionary<string, string> GemNames = new Dictionary<string, string>();
+        public static Dictionary<string, string> GemEffectNames = new Dictionary<string, string>();
+        public static Dictionary<string, string> LearnedGemNames = new Dictionary<string, string>();
+        public static Dictionary<string, string> LearnedGemEffectNames = new Dictionary<string, string>();
+
+        public static void LoadGemNameMaps()
+        {
+            try
+            {
+                string t1 = ReadStaticText("gem_names.json");
+                GemNames = string.IsNullOrEmpty(t1) ? new Dictionary<string, string>()
+                    : (Ser.Deserialize<Dictionary<string, string>>(t1) ?? new Dictionary<string, string>());
+                string t2 = ReadStaticText("gem_effect_names.json");
+                GemEffectNames = string.IsNullOrEmpty(t2) ? new Dictionary<string, string>()
+                    : (Ser.Deserialize<Dictionary<string, string>>(t2) ?? new Dictionary<string, string>());
+            }
+            catch
+            {
+                GemNames = new Dictionary<string, string>();
+                GemEffectNames = new Dictionary<string, string>();
+            }
+        }
+
+        public static void LoadEnchantMap()
+        {
+            try
+            {
+                string txt = ReadStaticText("enchant_map.json");
+                if (string.IsNullOrEmpty(txt)) { EnchantMap = new Dictionary<string, string>(); return; }
+                EnchantMap = Ser.Deserialize<Dictionary<string, string>>(txt) ?? new Dictionary<string, string>();
+            }
+            catch { EnchantMap = new Dictionary<string, string>(); }
+        }
+
+        public static void LoadEnchantDesc()
+        {
+            try
+            {
+                string txt = ReadStaticText("enchant_desc.json");
+                if (string.IsNullOrEmpty(txt)) return;
+                EnchantDesc = Ser.Deserialize<Dictionary<string, string>>(txt) ?? new Dictionary<string, string>();
+            }
+            catch { EnchantDesc = new Dictionary<string, string>(); }
+        }
+
+        // ===== v4.19：传说装备阶数表 + 戒指技能表 =====
+        public static LegendFile Legend = new LegendFile();
+
+        public static void LoadLegend()
+        {
+            try
+            {
+                string txt = ReadStaticText("legendary.json");
+                if (string.IsNullOrEmpty(txt)) return;
+                var f = Ser.Deserialize<LegendFile>(txt);
+                if (f == null) return;
+                Legend = f;
+                if (Legend.ringSkills == null) Legend.ringSkills = new Dictionary<string, List<RingSkillLv>>();
+                if (Legend.stages == null) Legend.stages = new Dictionary<string, List<LegendStage>>();
+                if (Legend.skills == null) Legend.skills = new Dictionary<string, LegendSkill>();
+            }
+            catch { Legend = new LegendFile(); }
+        }
+
+        static int Cnlv(string s)
+        {
+            if (s == "一级") return 1;
+            if (s == "二级") return 2;
+            if (s == "三级") return 3;
+            return 0;
+        }
+
+        // ===== v4.20：魔灵 / 召唤物 =====
+        public static SummonFile Summon = new SummonFile();
+
+        public static void LoadSummon()
+        {
+            try
+            {
+                string txt = ReadStaticText("summon.json");
+                if (string.IsNullOrEmpty(txt)) return;
+                var f = Ser.Deserialize<SummonFile>(txt);
+                if (f == null) return;
+                Summon = f;
+                if (Summon.families == null) Summon.families = new Dictionary<string, List<SummonRow>>();
+                if (Summon.aliases == null) Summon.aliases = new Dictionary<string, string>();
+                if (Summon.legends == null) Summon.legends = new Dictionary<string, SummonLegend>();
+                if (Summon.speed == null) Summon.speed = new Dictionary<string, string>();
+            }
+            catch { Summon = new SummonFile(); }
+        }
+
+        /// <summary>v4.20：魔灵/火灵/水灵/死灵 按等级返回「增伤 + 召唤物倍率」</summary>
+        static string SummonText(string baseName, int lv)
+        {
+            if (Summon == null || Summon.families == null || string.IsNullOrEmpty(baseName)) return "";
+            string fam = baseName;
+            string alias;
+            if (Summon.aliases.TryGetValue(baseName, out alias)) fam = alias;
+            List<SummonRow> list;
+            if (!Summon.families.TryGetValue(fam, out list) || list == null) return "";
+            SummonRow hit = null;
+            foreach (var x in list) if (x != null && RomanIndex(x.lv) == lv) { hit = x; break; }
+            if (hit == null) return "";
+            string d = hit.dmg ?? "";
+            if (!string.IsNullOrEmpty(hit.mult)) d += (d.Length > 0 ? "，" : "") + "召唤物倍率" + hit.mult + "倍";
+            if (hit.infusion) d += "，含灵能灌注";
+            string sp;
+            if (Summon.speed.TryGetValue(fam, out sp) && !string.IsNullOrEmpty(sp)) d += "（" + sp + "）";
+            return d;
+        }
+
+        /// <summary>v4.19：戒指技能按等级返回「LvN：说明（CD）」</summary>
+        static string RingSkillText(string baseName, int lv)
+        {
+            if (Legend == null || Legend.ringSkills == null) return "";
+            List<RingSkillLv> list;
+            if (!Legend.ringSkills.TryGetValue(baseName, out list) || list == null) return "";
+            foreach (var x in list)
+            {
+                if (x == null || Cnlv(x.lv) != lv) continue;
+                string d = x.desc ?? "";
+                if (!string.IsNullOrEmpty(x.cd)) d += "（" + x.cd + "）";
+                return d;
+            }
+            return "";
+        }
+        // ===== v4.18：数值百科 1.0.1~1.2.1（带 T 级 / 戒指档的附魔数值）=====
+        public static Dictionary<string, EnchRule> EnchantNum = new Dictionary<string, EnchRule>();
+        public static string EnchantNumSource = "";
+
+        static readonly string[] ROMAN =
+            { "", "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "Ⅹ", "Ⅺ", "Ⅻ" };
+
+        public static void LoadEnchantNum()
+        {
+            try
+            {
+                string txt = ReadStaticText("enchant_num.json");
+                if (string.IsNullOrEmpty(txt)) return;
+                var f = Ser.Deserialize<EnchantNumFile>(txt);
+                if (f == null || f.enchants == null) return;
+                EnchantNum = f.enchants;
+                EnchantNumSource = f.scope ?? "";
+            }
+            catch { EnchantNum = new Dictionary<string, EnchRule>(); }
+        }
+
+        /// <summary>罗马数字（含拉丁 I/II 与阿拉伯数字）转序号，认不出返回 0</summary>
+        static int RomanIndex(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return 0;
+            for (int i = 1; i < ROMAN.Length; i++) if (ROMAN[i] == s) return i;
+            switch (s.ToUpperInvariant())
+            {
+                case "I": return 1; case "II": return 2; case "III": return 3; case "IV": return 4;
+                case "V": return 5; case "VI": return 6; case "VII": return 7; case "VIII": return 8;
+                case "IX": return 9; case "X": return 10;
+            }
+            int n;
+            if (int.TryParse(s, out n) && n >= 1 && n <= 12) return n;
+            return 0;
+        }
+
+        /// <summary>「坚固Ⅲ」→ base=坚固 level=3</summary>
+        static void SplitEnchName(string name, out string baseName, out int level)
+        {
+            baseName = name ?? "";
+            level = 0;
+            if (string.IsNullOrEmpty(name)) return;
+            int i = name.Length;
+            while (i > 0 && name[i - 1] >= '\u2160' && name[i - 1] <= '\u217F') i--;
+            if (i < name.Length)
+            {
+                int lv = RomanIndex(name.Substring(i));
+                if (lv > 0) { baseName = name.Substring(0, i); level = lv; return; }
+            }
+            // 少数词条用拉丁字母（如「治愈I」）
+            int j = name.Length;
+            while (j > 0)
+            {
+                char c = name[j - 1];
+                if (char.IsDigit(c) || "IVXivx".IndexOf(c) >= 0) j--; else break;
+            }
+            if (j < name.Length)
+            {
+                int lv = RomanIndex(name.Substring(j));
+                if (lv > 0) { baseName = name.Substring(0, j); level = lv; }
+            }
+        }
+
+        /// <summary>从物品 id 取 T 级：weaponry:t7_ring / weaponry:w_t8_head → 7 / 8</summary>
+        public static int ItemTier(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return 0;
+            var m = System.Text.RegularExpressions.Regex.Match(
+                itemId.ToLowerInvariant(), @"(?:^|[:_])t(\d+)(?=[:_]|$)");
+            int t;
+            return (m.Success && int.TryParse(m.Groups[1].Value, out t)) ? t : 0;
+        }
+
+        static bool IsRingItem(string itemId)
+        {
+            return !string.IsNullOrEmpty(itemId) && itemId.IndexOf("ring", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        static string FmtVal(double a)
+        {
+            string s = (Math.Abs(a - Math.Round(a)) < 0.001)
+                ? ((long)Math.Round(a)).ToString()
+                : a.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+            return a >= 0 ? "+" + s : s;
+        }
+
+        static string BandLabel(string key, bool t45)
+        {
+            // 坚固/耐久原文按 T5 分档（T5以下/T5/T5以上）；挑衅/隐蔽按 T4 分档（T4及以下/T5及以上）
+            if (key == "le4") return t45 ? "T4及以下" : "T5以下";
+            if (key == "ge5") return "T5及以上";
+            if (key == "t5") return "T5";
+            if (key == "ge6") return "T5以上";
+            return key;
+        }
+
+        static string ResolveNum(EnchRule r, int lv, string itemId)
+        {
+            string rom = (lv >= 1 && lv < ROMAN.Length) ? ROMAN[lv] : "";
+            if (rom.Length == 0) return "";
+            int tier = ItemTier(itemId);
+            bool ring = IsRingItem(itemId);
+            double a = 0, b = 0;
+
+            if (r.mode == "text")
+            {
+                string t;
+                return (r.text != null && r.text.TryGetValue(rom, out t)) ? t : "";
+            }
+
+            if (r.mode == "direct")
+            {
+                if (ring && r.ring != null && r.ring.TryGetValue(rom, out a))
+                    return FmtVal(a) + r.unit + "（戒指档）";
+                if (r.values != null && r.values.TryGetValue(rom, out a))
+                    return FmtVal(a) + r.unit;
+                return "";
+            }
+
+            if (r.mode == "byTier")
+            {
+                if (ring && r.ring != null && r.ring.TryGetValue(rom, out a))
+                    return FmtVal(a) + r.unit + "（戒指档）";
+                if (tier > 0)
+                {
+                    var tbl = tier >= 5 ? r.t5 : r.t4;
+                    string band = tier >= 5 ? "T5及以上" : "T4及以下";
+                    if (tbl != null && tbl.TryGetValue(rom, out a))
+                        return FmtVal(a) + r.unit + "（" + band + "）";
+                    return "T" + tier + " 无" + rom + "档（" + band + "）";
+                }
+                var parts = new List<string>();
+                if (r.t4 != null && r.t4.TryGetValue(rom, out a)) parts.Add("T4及以下 " + FmtVal(a));
+                if (r.t5 != null && r.t5.TryGetValue(rom, out a)) parts.Add("T5及以上 " + FmtVal(a));
+                return parts.Count > 0 ? string.Join(" / ", parts.ToArray()) + r.unit : "";
+            }
+
+            if (r.mode == "mapped")
+            {
+                // 灵咒：映射等级 = 装备T级 + 属性等级 - 3（T3 及以上）
+                if (tier >= r.minTier)
+                {
+                    int mapped = tier + lv - 3;
+                    if (mapped < 1) mapped = 1;
+                    if (mapped > 12) mapped = 12;
+                    if (r.values != null && r.values.TryGetValue(ROMAN[mapped], out a))
+                        return FmtVal(a) + r.unit + "（映射 " + ROMAN[mapped] + "：T" + tier + "+" + rom + "-3）";
+                }
+                if (r.values != null && r.values.TryGetValue(rom, out a))
+                    return FmtVal(a) + r.unit + (tier > 0 ? "（按 " + rom + " 原值）" : "");
+                return "";
+            }
+
+            if (r.mode == "tiered")
+            {
+                EnchRow row = null;
+                if (r.rows != null)
+                    foreach (var x in r.rows) if (x.grade == rom) { row = x; break; }
+                if (row == null || row.v == null) return "";
+
+                bool found = false;
+                bool t45 = row.v.ContainsKey("ge5");   // 挑衅/隐蔽 → T4 分档
+                string band = "";
+                if (tier > 0 && t45)
+                {
+                    string[] keys = tier <= 4 ? new[] { "le4" } : new[] { "ge5" };
+                    foreach (var k in keys) if (row.v.TryGetValue(k, out b)) { a = b; found = true; band = BandLabel(k, true); break; }
+                }
+                else if (tier > 0)
+                {
+                    string[] keys = tier <= 4 ? new[] { "le4" }
+                                  : (tier == 5 ? new[] { "t5", "ge6" } : new[] { "ge6", "t5" });
+                    foreach (var k in keys) if (row.v.TryGetValue(k, out b)) { a = b; found = true; band = BandLabel(k, false); break; }
+                }
+
+                if (found)
+                {
+                    string txt = FmtVal(a) + r.unit + "（" + row.stage + " · " + band + "）";
+                    if (!string.IsNullOrEmpty(row.note)) txt += "；注：" + row.note;
+                    return txt;
+                }
+                var all = new List<string>();
+                foreach (var k in new[] { "le4", "t5", "ge5", "ge6" })
+                    if (row.v.TryGetValue(k, out b)) all.Add(BandLabel(k, t45) + " " + FmtVal(b));
+                string s2 = string.Join(" / ", all.ToArray()) + r.unit;
+                if (!string.IsNullOrEmpty(row.note)) s2 += "；注：" + row.note;
+                return all.Count > 0 ? s2 : "";
+            }
+            return "";
+        }
+
+        // ===== v4.21：职业基础数值 =====
+        public static JobBaseFile JobBase = new JobBaseFile();
+
+        public static void LoadJobBase()
+        {
+            try
+            {
+                string txt = ReadStaticText("jobbase.json");
+                if (string.IsNullOrEmpty(txt)) return;
+                var f = Ser.Deserialize<JobBaseFile>(txt);
+                if (f == null) return;
+                JobBase = f;
+                if (JobBase.jobs == null) JobBase.jobs = new List<JobEntry>();
+                if (JobBase.enchants == null) JobBase.enchants = new Dictionary<string, Dictionary<string, string>>();
+            }
+            catch { JobBase = new JobBaseFile(); }
+        }
+
+        /// <summary>v4.21：职业基础数值里的附魔倍率（盾墙/强化影袭/突袭/寒冰/治愈/星辰共鸣…）</summary>
+        static string JobBaseText(string baseName, int lv)
+        {
+            if (JobBase == null || JobBase.enchants == null || string.IsNullOrEmpty(baseName)) return "";
+            Dictionary<string, string> byLv;
+            if (!JobBase.enchants.TryGetValue(baseName, out byLv) || byLv == null) return "";
+            string rom = (lv >= 1 && lv < ROMAN.Length) ? ROMAN[lv] : "";
+            if (rom.Length == 0) return "";
+            string t;
+            return byLv.TryGetValue(rom, out t) ? (t ?? "") : "";
+        }
+
+        public static string EnchantText(string name)
+        {
+            return EnchantText(name, null);
+        }
+
+        /// <summary>v4.18：优先用 1.0.1~1.2.1 数值表（按 T 级 / 戒指档解析），退回旧的扁平说明表</summary>
+        public static string EnchantText(string name, string itemId)
+        {
+            if (string.IsNullOrEmpty(name)) return "";
+            string baseName;
+            int lv;
+            SplitEnchName(name, out baseName, out lv);
+            if (lv > 0 && EnchantNum != null)
+            {
+                EnchRule rule;
+                if (EnchantNum.TryGetValue(baseName, out rule) && rule != null)
+                {
+                    string r = ResolveNum(rule, lv, itemId);
+                    if (!string.IsNullOrEmpty(r)) return r;
+                }
+            }
+            string v;
+            // v4.20：魔灵/火灵/水灵/死灵 的增伤与召唤物倍率
+            string sum = SummonText(baseName, lv);
+            if (!string.IsNullOrEmpty(sum)) return sum;
+            if (EnchantDesc.TryGetValue(name, out v)) return v;
+            // v4.19：戒指技能（龙吼/致伤/弹射…）用等级说明兜底
+            string ring = RingSkillText(baseName, lv);
+            if (!string.IsNullOrEmpty(ring)) return ring;
+            // 去掉罗马数字再找一次（坚固III → 坚固）
+            string stripped = System.Text.RegularExpressions.Regex.Replace(name, "[ⅠⅡⅢⅣⅤⅥⅦ0-9]+$", "");
+            if (stripped != name && EnchantDesc.TryGetValue(stripped, out v)) return v;
+            // v4.21：职业基础数值表兜底（盾墙/强化影袭/突袭/寒冰/治愈/星辰共鸣…）
+            string jb = JobBaseText(baseName, lv);
+            if (!string.IsNullOrEmpty(jb)) return jb;
+            return "";
+        }
+
+        public static string ElfSuitName(int id)
+        {
+            Dictionary<string, string> d;
+            if (ElfSuits.TryGetValue(id.ToString(), out d) && d.ContainsKey("name")) return d["name"];
+            return "词条 #" + id;
+        }
+
+        public static void LoadGemDefs()
+        {
+            string txt = ReadStaticText("gem_effects.json");
+            if (string.IsNullOrEmpty(txt)) return;
+            try
+            {
+                var d = Ser.Deserialize<Dictionary<string, object>>(txt);
+                if (d == null) return;
+                object arr;
+                if (d.TryGetValue("effects", out arr))
+                    GemDefs = Ser.ConvertToType<List<GemEffectDef>>(arr) ?? new List<GemEffectDef>();
+                object src;
+                if (d.TryGetValue("source", out src) && src != null) GemDefSource = Convert.ToString(src);
+                GemDefMap = new Dictionary<string, GemEffectDef>();
+                foreach (var g in GemDefs)
+                    if (!string.IsNullOrEmpty(g.name)) GemDefMap[g.name] = g;
+            }
+            catch { }
+        }
+
+        // ---- 装备元数据（精灵装备套装 / 耐久上限）----
+        public static Dictionary<string, Dictionary<string, object>> EquipItems =
+            new Dictionary<string, Dictionary<string, object>>();
+        public static Dictionary<string, Dictionary<string, object>> EquipSeries = new Dictionary<string, Dictionary<string, object>>();
+        public static List<Dictionary<string, object>> EquipBaseAttrs = new List<Dictionary<string, object>>();
+        public static Dictionary<string, List<Dictionary<string, object>>> EquipBasePool = new Dictionary<string, List<Dictionary<string, object>>>();
+        public static Dictionary<string, Dictionary<string, object>> EquipSets =
+            new Dictionary<string, Dictionary<string, object>>();
+        public static Dictionary<string, string> EquipSlots = new Dictionary<string, string>();
+        public static Dictionary<string, long> DurabilityMax = new Dictionary<string, long>();
+        public static Dictionary<string, long> DurLearned = new Dictionary<string, long>();
+
+        public static void LoadEquipMeta()
+        {
+            // 耐久上限：不再按等级臆测，改为从数据学习 + 显式配置覆盖
+            DurabilityMax = new Dictionary<string, long>();
+
+            // 1) 精灵装备结构（items / series / slots）
+            string fp = Path.Combine(DataDir, "fairy_equip.json");
+            if (File.Exists(fp))
+            {
+                try
+                {
+                    var d = Ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(fp, Encoding.UTF8));
+                    if (d != null)
+                    {
+                        object o;
+                        if (d.TryGetValue("items", out o) && o is Dictionary<string, object>)
+                            EquipItems = ToDict(o);
+                        if (d.TryGetValue("series", out o) && o is Dictionary<string, object>)
+                            EquipSeries = ToDict(o);
+                        if (d.TryGetValue("slots", out o) && o is Dictionary<string, object>)
+                        {
+                            EquipSlots = new Dictionary<string, string>();
+                            foreach (var kv in ToDict(o))
+                                EquipSlots[kv.Key] = Convert.ToString(kv.Value["_value"] ?? "");
+                        }
+                        // 基础属性池：slot → [{name, values[]}]
+                        if (d.TryGetValue("baseAttrs", out o) && o is Dictionary<string, object>)
+                        {
+                            EquipBasePool = new Dictionary<string, List<Dictionary<string, object>>>();
+                            foreach (var kv in (Dictionary<string, object>)o)
+                            {
+                                var arr = kv.Value as System.Collections.IEnumerable;
+                                if (arr == null || kv.Value is string) continue;
+                                var lst = new List<Dictionary<string, object>>();
+                                foreach (var el in arr)
+                                {
+                                    var dd = el as Dictionary<string, object>;
+                                    if (dd != null) lst.Add(dd);
+                                }
+                                EquipBasePool[kv.Key] = lst;
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            // 2) 耐久上限覆盖（保留旧文件）
+            string eqTxt = ReadStaticText("equip_meta.json");
+            if (!string.IsNullOrEmpty(eqTxt))
+            {
+                try
+                {
+                    var d = Ser.Deserialize<Dictionary<string, object>>(eqTxt);
+                    if (d != null)
+                    {
+                        object o;
+                        if (d.TryGetValue("durabilityMax", out o) && o is Dictionary<string, object>)
+                        {
+                            foreach (var kv in (Dictionary<string, object>)o)
+                            {
+                                long v;
+                                if (long.TryParse(Convert.ToString(kv.Value), out v)) DurabilityMax[kv.Key] = v;
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+        }
+
+        static Dictionary<string, Dictionary<string, object>> ToDict(object o)
+        {
+            var res = new Dictionary<string, Dictionary<string, object>>();
+            var src = o as Dictionary<string, object>;
+            if (src == null) return res;
+            foreach (var kv in src)
+            {
+                var inner = kv.Value as Dictionary<string, object>;
+                if (inner == null) res[kv.Key] = new Dictionary<string, object> { { "_value", kv.Value } };
+                else res[kv.Key] = inner;
+            }
+            return res;
+        }
+
+        /// <summary>
+        /// 装备耐久上限。
+        /// 经实测校正：报文/数据库里的 durable 是「已损耗量」，不是剩余耐久。
+        /// 数值越大越破：达到 65534（=取值上限）表示磨损殆尽、不可用；
+        /// 数值小（如 7、125）表示几乎全新。所以剩余 = 65535 - durable。
+        /// </summary>
+        public const long DurabilityCap = 65535;
+
+        /// <summary>剩余耐久 = 上限 - 已损耗量（65534 已达上限，剩余按 0 处理）</summary>
+        public static long DurabilityLeft(long worn)
+        {
+            if (worn >= DurabilityCap - 1) return 0;      // 磨损到顶 → 完全报废
+            long left = DurabilityCap - worn;
+            return left < 0 ? 0 : left;
+        }
+
+        /// <summary>v0.10.16：给宝石/词条补名字（映射为空时按 id 查表）</summary>
+        public static List<GemInfo> EnrichGems(List<GemInfo> src)
+        {
+            if (src == null) return new List<GemInfo>();
+            foreach (var g in src)
+            {
+                if (string.IsNullOrEmpty(g.name))
+                {
+                    string n;
+                    if (GemNames.TryGetValue(g.gem_id.ToString(), out n)) g.name = n;
+                }
+                if (g.effects == null) continue;
+                foreach (var e in g.effects)
+                {
+                    if (!string.IsNullOrEmpty(e.name)) continue;
+                    string n2;
+                    if (GemEffectNames.TryGetValue(e.id.ToString(), out n2)) e.name = n2;
+                }
+            }
+            return src;
+        }
+
+        public static long MaxDurability(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return 0;
+            long custom;
+            if (DurabilityMax.TryGetValue(itemId.ToLowerInvariant(), out custom) && custom > 0)
+                return custom;
+            return DurabilityCap;
+        }
+
+        static string DurKey(string id)
+        {
+            string s = id;
+            int c = s.IndexOf(':');
+            if (c >= 0) s = s.Substring(c + 1);
+            s = System.Text.RegularExpressions.Regex.Replace(s, @"_?t\d+_?", "_");
+            s = System.Text.RegularExpressions.Regex.Replace(s, @"_+", "_").Trim('_');
+            return s;
+        }
+
+        /// <summary>把观测值向上取整到常见耐久档位，缓解「样本不全导致上限偏低」</summary>
+        static long RoundUpDur(long v)
+        {
+            foreach (long step in new long[] { 1000, 2000, 5000, 10000, 15000, 20000,
+                                               25000, 30000, 35000, 40000, 45000, 50000,
+                                               55000, 60000, 65000, 65535 })
+                if (v <= step) return step;
+            return 65535;
+        }
+
+        /// <summary>从现有箱子数据统计各类型耐久最高值，作为上限依据</summary>
+        public static void LearnDurability()
+        {
+            var best = new Dictionary<string, long>();
+            foreach (var it in Items)
+            {
+                if (it.durable <= 0 || string.IsNullOrEmpty(it.itemId)) continue;
+                string key = DurKey(it.itemId.ToLowerInvariant());
+                long cur;
+                if (!best.TryGetValue(key, out cur) || it.durable > cur) best[key] = it.durable;
+            }
+            DurLearned = best;
+        }
+
+        /// <summary>精灵装备信息：套装名 / 部位 / 是否需鉴定 / 基础属性</summary>
+        /// <summary>
+        /// 精灵装备信息。
+        /// 机制：鉴定后获得 1 条附魔加成 + 1 条套装加成；套装按概率表随机，不按系列固定。
+        /// 所以这里只返回「系列 + 专属精灵」，套装名从装备实际数据取（取不到就是未鉴定）。
+        /// </summary>
+        public static object EquipInfo(string itemId)
+        {
+            Dictionary<string, object> it;
+            if (!EquipItems.TryGetValue(itemId, out it)) return null;
+            string series = it.ContainsKey("series") ? Convert.ToString(it["series"]) : "";
+            string slot = it.ContainsKey("slot") ? Convert.ToString(it["slot"]) : "";
+
+            // 系列 → 专属精灵 / 描述
+            string fairy = "", seriesDesc = "";
+            Dictionary<string, object> s;
+            if (EquipSeries.TryGetValue(series, out s))
+            {
+                object fv;
+                if (s.TryGetValue("fairies", out fv) && fv != null)
+                {
+                    var en = fv as System.Collections.IEnumerable;
+                    if (en != null && !(fv is string))
+                    {
+                        var parts = new List<string>();
+                        foreach (var x in en) parts.Add(Convert.ToString(x));
+                        fairy = string.Join("、", parts.ToArray());
+                    }
+                    else
+                    {
+                        fairy = Convert.ToString(fv);
+                    }
+                }
+                if (s.ContainsKey("desc")) seriesDesc = Convert.ToString(s["desc"]);
+            }
+
+            string slotCn;
+            if (!EquipSlots.TryGetValue(slot, out slotCn)) slotCn = slot;
+
+            // 基础属性池（wiki 数值表，仅作参考——实际值需鉴定后由服务器下发）
+            var pool = new List<string>();
+            List<Dictionary<string, object>> plist;
+            if (EquipBasePool.TryGetValue(slot, out plist))
+            {
+                foreach (var pit in plist)
+                {
+                    object nmv;
+                    if (!pit.TryGetValue("name", out nmv)) continue;
+                    string nm = Convert.ToString(nmv);
+                    string rng = "";
+                    var vals = pit.ContainsKey("values") ? pit["values"] as System.Collections.IEnumerable : null;
+                    if (vals != null)
+                    {
+                        var vv = new List<string>();
+                        foreach (var x in vals) vv.Add(Convert.ToString(x));
+                        if (vv.Count > 0) rng = vv[0] + "~" + vv[vv.Count - 1];
+                    }
+                    pool.Add(rng.Length > 0 ? (nm + " " + rng) : nm);
+                }
+            }
+            string basePool = string.Join(" / ", pool.ToArray());
+
+            return new
+            {
+                series, seriesDesc, slot, slotCn, fairy,
+                set = series,          // 兼容旧字段
+                setName = "",          // 套装需鉴定后才知道，不硬编码
+                setDesc = "",
+                baseAttr = "",
+                basePool,              // wiki 属性池参考
+                needAppraise = true
+            };
+        }
+
+
+
+        /// <summary>读静态 json：优先内嵌内存包，其次 %APPDATA% 磁盘（用户覆盖用）</summary>
+        internal static string ReadStaticText(string fileName)
+        {
+            // v3.45：modules\data\<file> 优先于内嵌（补物品库不用重新打包）
+            try
+            {
+                string ext = Program.ModulesFile("data/" + fileName);
+                if (ext != null) return File.ReadAllText(ext, Encoding.UTF8);
+            }
+            catch { }
+            byte[] b = Program.PackGet(fileName);
+            if (b != null && b.Length > 0) return Encoding.UTF8.GetString(b);
+            try
+            {
+                string p = Path.Combine(DataDir, fileName);
+                if (File.Exists(p)) return File.ReadAllText(p, Encoding.UTF8);
+            }
+            catch { }
+            return null;
+        }
+
+        public static void LoadMeta()
+        {
+            string metaTxt = ReadStaticText("items_meta.json");
+            if (string.IsNullOrEmpty(metaTxt)) return;
+            try
+            {
+                var d = Ser.Deserialize<Dictionary<string, ItemMeta>>(metaTxt);
+                Meta = d ?? new Dictionary<string, ItemMeta>();
+            }
+            catch { Meta = new Dictionary<string, ItemMeta>(); }
+
+            // 可选：手工补充映射（游戏出新物品时手填）。优先内存包，其次磁盘覆盖。
+            string extraTxt = ReadStaticText("items_extra.json");
+            if (!string.IsNullOrEmpty(extraTxt))
+            {
+                try
+                {
+                    var add = Ser.Deserialize<Dictionary<string, ItemMeta>>(extraTxt);
+                    if (add != null)
+                        foreach (var kv in add)
+                            Meta[kv.Key] = kv.Value;
+                }
+                catch { }
+            }
+
+            // 在线物品库（v3.35）：data\items_online.json 优先级最高，覆盖内嵌数据。
+            // 下载失败/断网时这个文件不存在，行为和以前完全一致。
+            try
+            {
+                string onlinePath = Path.Combine(DataDir, "items_online.json");
+                if (File.Exists(onlinePath))
+                {
+                    var add = Ser.Deserialize<Dictionary<string, ItemMeta>>(
+                        File.ReadAllText(onlinePath, Encoding.UTF8));
+                    if (add != null)
+                        foreach (var kv in add)
+                            Meta[kv.Key] = kv.Value;
+                }
+            }
+            catch { }
+        }
+
+        /// <summary>按 item_id 查中文名与图标；未命中返回 null</summary>
+        /// <summary>v3.79：修掉解析/导入产生的畸形 id（例如 default:fex:xxx）</summary>
+        public static string NormalizeId(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return itemId;
+            if (itemId.IndexOf(':') == itemId.LastIndexOf(':')) return itemId;   // 正常
+            // 多冒号：用最后一个 ':' 之后的部分去匹配已知 id 的后缀
+            string tail = itemId.Substring(itemId.LastIndexOf(':') + 1);
+            if (tail.Length < 4) return itemId;
+            string hit = null;
+            foreach (var k in Meta.Keys)
+            {
+                if (k.EndsWith(":" + tail, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (hit != null) return itemId;      // 命中多个就不乱改
+                    hit = k;
+                }
+            }
+            return hit ?? itemId;
+        }
+
+        public static ItemMeta Lookup(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return null;
+            ItemMeta m;
+            if (Meta.TryGetValue(itemId, out m)) return m;
+            // 兜底：畸形 id（多冒号）按后缀找你一次
+            string fixedId = NormalizeId(itemId);
+            if (!string.Equals(fixedId, itemId, StringComparison.Ordinal) &&
+                Meta.TryGetValue(fixedId, out m)) return m;
+            return null;
+        }
+
+        /// <summary>取中文名，缺省退回原始 id</summary>
+        /// <summary>
+        /// v3.53：判断物品是否可堆叠。
+        /// 装备/武器/工具/戒指/宝石/饰品：不可堆叠（每件独立实例，有耐久/附魔/宝石）。
+        /// 判定用「id 关键字 + 是否有属性」双重保险。
+        /// </summary>
+        public static bool IsStackable(string itemId, int maxCount)
+        {
+            if (string.IsNullOrEmpty(itemId)) return false;
+            string id = itemId.ToLowerInvariant();
+            // v3.53：只按「装备/武器/工具/戒指/宝石」这些真正不可堆叠的关键字判定。
+            // 注意别把 "equip_biology"（生物材料）、"enchant_mineral"（附魔矿）这类材料误杀。
+            string[] noStack = {
+                "weaponry:", "armory:", "tool_", "_tool", "ring", "necklace", "hairdress",
+                "gemstone", "jewel", "trinket", "cloak", "belt",
+                "_armor", "armor_", "_sword", "_bow", "_staff", "_axe", "_pickaxe", "_shovel"
+            };
+            for (int i = 0; i < noStack.Length; i++)
+                if (id.Contains(noStack[i])) return false;
+            if (maxCount <= 1) return false;      // 单件出现的多半是装备
+            return true;
+        }
+
+        public static string NameOf(string itemId)
+        {
+            var m = Lookup(itemId);
+            if (m != null && !string.IsNullOrEmpty(m.name)) return m.name;
+            // v0.10.04：字典没收录时现场解析（读游戏 netcraft.mo，不扫内存）
+            try
+            {
+                string r = ItemRefresh.ResolveName(itemId);
+                if (!string.IsNullOrEmpty(r)) return r;
+            }
+            catch { }
+            return itemId;
+        }
+
+        public static string IconOf(string itemId)
+        {
+            var m = Lookup(itemId);
+            // v3.88：字典里的 icon 必须真的存在，否则前端会挂一张 404 空图
+            if (m != null && !string.IsNullOrEmpty(m.icon) && IconExists(m.icon)) return m.icon;
+            // v3.83：字典没写 icon 时，按惯例用「命名空间后的 id」当文件名（图标已打包）
+            if (!string.IsNullOrEmpty(itemId))
+            {
+                string fixedId = NormalizeId(itemId);        // 先修畸形 id
+                int c = fixedId.IndexOf(':');
+                string name = (c >= 0 ? fixedId.Substring(c + 1) : fixedId) + ".png";
+                if (IconExists(name)) return name;
+            }
+            return "no_icon.png";
+        }
+
+        /// <summary>图标是否存在于内嵌资源包/磁盘覆盖目录</summary>
+        public static bool IconExists(string fileName)
+        {
+            byte[] b = Program.PackGet("icons/" + fileName);
+            if (b != null && b.Length > 4) return true;
+            try
+            {
+                string p = Path.Combine(Path.Combine(DataDir, "icons"), fileName);
+                return File.Exists(p);
+            }
+            catch { return false; }
+        }
+
+        public static void LoadAccounts()
+        {
+            LoadAccountsFrom(Path.Combine(DataDir, "accounts.json"));
+        }
+
+        /// <summary>从指定文件加载账号（供多用户隔离使用）</summary>
+        public static void LoadAccountsFrom(string p)
+        {
+            if (!File.Exists(p)) return;
+            var d = Ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(p, Encoding.UTF8));
+            object arr;
+            if (d.TryGetValue("accounts", out arr))
+                Accounts = Ser.ConvertToType<List<Account>>(arr) ?? new List<Account>();
+            // 密码字段解密（兼容旧明文）
+            foreach (var a in Accounts)
+            {
+                if (a != null && a.password != null && a.password.StartsWith("enc:"))
+                    a.password = Dec(a.password);
+                if (a != null && a.secondPwd != null && a.secondPwd.StartsWith("enc:"))
+                    a.secondPwd = Dec(a.secondPwd);
+            }
+        }
+
+        // ---- 账号增删改 ----
+        static readonly object AccLock = new object();
+
+        // ---- 账号密码落盘加密（防止直接打开 JSON 就能看到密码）----
+        /// <summary>
+        /// v0.13：旧版固定密钥 AES（密钥硬编码在源码里，等于没有保护）。
+        /// 仅用于解密历史遗留的 enc: 数据，新数据一律走 DPAPI。
+        /// </summary>
+        static readonly byte[] AccKey = new byte[] {
+            0x4E, 0x6B, 0x48, 0x75, 0x62, 0x32, 0x30, 0x32,
+            0x36, 0x41, 0x63, 0x63, 0x53, 0x74, 0x6F, 0x72,
+            0x65, 0x4B, 0x65, 0x79, 0x46, 0x6F, 0x72, 0x4E,
+            0x6B, 0x48, 0x75, 0x62, 0x41, 0x45, 0x53, 0x32
+        };
+
+        /// <summary>
+        /// v0.13：加密单个字段。使用 Windows DPAPI，密文绑定当前 Windows 账户——
+        /// 把 accounts.json 拷到别的电脑或别的用户下都无法解密，不再依赖硬编码密钥。
+        /// 新格式前缀 dpapi:；兼容旧 enc: 明文。
+        /// </summary>
+        public static string Enc(string plain)
+        {
+            if (string.IsNullOrEmpty(plain)) return "";
+            if (plain.StartsWith("enc:") || plain.StartsWith("dpapi:")) return plain;
+            try
+            {
+                var raw = Encoding.UTF8.GetBytes(plain);
+                var prot = ProtectedData.Protect(raw, null, DataProtectionScope.CurrentUser);
+                return "dpapi:" + Convert.ToBase64String(prot);
+            }
+            catch
+            {
+                // DPAPI 不可用时退回旧 AES，至少不落明文
+                try
+                {
+                    using (var aes = new AesCryptoServiceProvider())
+                    {
+                        aes.Key = AccKey;
+                        aes.GenerateIV();
+                        var iv = aes.IV;
+                        using (var ms = new MemoryStream())
+                        {
+                            ms.Write(iv, 0, iv.Length);
+                            using (var cs = new CryptoStream(ms, aes.CreateEncryptor(), CryptoStreamMode.Write))
+                            {
+                                var b = Encoding.UTF8.GetBytes(plain);
+                                cs.Write(b, 0, b.Length);
+                            }
+                            return "enc:" + Convert.ToBase64String(ms.ToArray());
+                        }
+                    }
+                }
+                catch { return plain; }
+            }
+        }
+
+        /// <summary>
+        /// 解密单个字段。支持 dpapi:（新）、enc:（旧 AES）与历史明文。
+        /// </summary>
+        public static string Dec(string cipher)
+        {
+            if (string.IsNullOrEmpty(cipher)) return "";
+            try
+            {
+                if (cipher.StartsWith("dpapi:"))
+                {
+                    var prot = Convert.FromBase64String(cipher.Substring(6));
+                    var raw = ProtectedData.Unprotect(prot, null, DataProtectionScope.CurrentUser);
+                    return Encoding.UTF8.GetString(raw);
+                }
+            }
+            catch { return ""; }
+
+            if (!cipher.StartsWith("enc:")) return cipher;   // 历史明文，原样返回
+            try
+            {
+                var data = Convert.FromBase64String(cipher.Substring(4));
+                if (data.Length <= 16) return "";
+                using (var aes = new AesCryptoServiceProvider())
+                {
+                    aes.Key = AccKey;
+                    var iv = new byte[16];
+                    Array.Copy(data, 0, iv, 0, 16);
+                    aes.IV = iv;
+                    using (var ms = new MemoryStream(data, 16, data.Length - 16))
+                    using (var cs = new CryptoStream(
+                        ms, aes.CreateDecryptor(), CryptoStreamMode.Read))
+                    using (var sr = new StreamReader(cs, Encoding.UTF8))
+                        return sr.ReadToEnd();
+                }
+            }
+            catch { return ""; }
+        }
+
+        // ---- 反馈中心 ----
+        static readonly object FbLock = new object();
+
+        /// <summary>保存一条反馈到 %APPDATA%\NkHub\data\feedback.json</summary>
+        public static object SaveFeedback(Dictionary<string, object> d)
+        {
+            try
+            {
+                string kind = GetStr(d, "kind");
+                string text = GetStr(d, "text").Trim();
+                string contact = GetStr(d, "contact").Trim();
+                string ver = GetStr(d, "version").Trim();
+                if (text.Length < 2) return new { ok = false, message = "请填写反馈内容" };
+                if (text.Length > 2000) return new { ok = false, message = "内容太长（最多 2000 字）" };
+
+                lock (FbLock)
+                {
+                    string fp = Path.Combine(DataDir, "feedback.json");
+                    var list = new List<Dictionary<string, object>>();
+                    if (File.Exists(fp))
+                    {
+                        try
+                        {
+                            var old = Ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(fp, Encoding.UTF8));
+                            object arr;
+                            if (old != null && old.TryGetValue("items", out arr))
+                                list = Ser.ConvertToType<List<Dictionary<string, object>>>(arr) ?? new List<Dictionary<string, object>>();
+                        }
+                        catch { }
+                    }
+                    var item = new Dictionary<string, object>
+                    {
+                        { "time", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") },
+                        { "kind", kind },
+                        { "text", text },
+                        { "contact", contact },
+                        { "version", ver }
+                    };
+                    list.Add(item);
+                    if (list.Count > 500) list.RemoveRange(0, list.Count - 500);
+                    File.WriteAllText(fp, Ser.Serialize(new { items = list }), new UTF8Encoding(false));
+                    // v3.35：同时入待上传队列（没配 feedbackUrl 时只会攒着，不会尝试联网）
+                    Online.EnqueueFeedback(item);
+                    // 配了接收地址就后台回传，失败留在队列里，不打断用户
+                    if ((Capture.FeedbackUrl ?? "").Trim().Length > 0)
+                    {
+                        ThreadPool.QueueUserWorkItem(_ => { try { Online.PushFeedback(); } catch { } });
+                    }
+                    return new
+                    {
+                        ok = true,
+                        message = "已保存到本地：data\\feedback.json",
+                        count = list.Count,
+                        pending = Online.PendingFeedback()
+                    };
+                }
+            }
+            catch (Exception ex) { return new { ok = false, message = "保存失败：" + ex.Message }; }
+        }
+
+        /// <summary>列出已保存的反馈</summary>
+        public static object ListFeedback()
+        {
+            try
+            {
+                string fp = Path.Combine(DataDir, "feedback.json");
+                if (!File.Exists(fp)) return new List<object>();
+                var d = Ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(fp, Encoding.UTF8));
+                object arr;
+                if (d != null && d.TryGetValue("items", out arr))
+                    return Ser.ConvertToType<List<Dictionary<string, object>>>(arr) ?? new List<Dictionary<string, object>>();
+            }
+            catch { }
+            return new List<object>();
+        }
+
+        public static string SaveAccounts()
+        {
+            try
+            {
+                // v3.34：登录层已移除，账号直接存 data\accounts.json（单用户）
+                string path = Path.Combine(DataDir, "accounts.json");
+                // 保留原文件的 source 字段
+                object src = "";
+                if (File.Exists(path))
+                {
+                    try
+                    {
+                        var old = Ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(path, Encoding.UTF8));
+                        object s;
+                        if (old != null && old.TryGetValue("source", out s)) src = s;
+                    }
+                    catch { }
+                }
+                string tmp = path + ".tmp";
+                // 落盘前加密密码字段（内存中保持明文以便显示/复制）
+                var toWrite = Accounts.Select(a => new Account {
+                    group = a.group, name = a.name, account = a.account,
+                    password = Enc(a.password), secondPwd = Enc(a.secondPwd),
+                    roleName = a.roleName, job = a.job, level = a.level,
+                    mount = a.mount, progress = a.progress, farmSpot = a.farmSpot,
+                    focus = a.focus, daily = a.daily, t5 = a.t5, t6 = a.t6,
+                    t7 = a.t7, t8 = a.t8, note = a.note
+                }).ToList();
+                File.WriteAllText(tmp,
+                    Ser.Serialize(new { source = src, accounts = toWrite }),
+                    new UTF8Encoding(false));
+                if (File.Exists(path)) File.Delete(path);
+                File.Move(tmp, path);
+                return "已保存";
+            }
+            catch (Exception ex) { return "保存失败: " + ex.Message; }
+        }
+
+        /// <summary>新增或更新账号（按 group+name 唯一）</summary>
+        /// <summary>
+        /// 批量导入账号。
+        /// mode=append 追加（同 group+name 视为新条目，不覆盖）
+        /// mode=replace 先清空再写入
+        /// 返回各分类统计与被跳过的重复数。
+        /// </summary>
+        public static object ImportAccounts(List<Account> incoming, string mode)
+        {
+            lock (AccLock)
+            {
+                if (Accounts == null) Accounts = new List<Account>();
+                int before = Accounts.Count;
+                int added = 0, dup = 0;
+
+                if (mode == "replace") { Accounts.Clear(); }
+
+                foreach (var a in incoming)
+                {
+                    if (a == null) continue;
+                    if (string.IsNullOrEmpty(a.group)) a.group = "未分类";
+                    if (string.IsNullOrEmpty(a.name)) a.name = a.account;
+
+                    if (mode != "replace")
+                    {
+                        // 同分类 + 同登录账号 视为重复
+                        bool exists = Accounts.Any(x => x.group == a.group &&
+                            ((!string.IsNullOrEmpty(a.account) && x.account == a.account) ||
+                             (string.IsNullOrEmpty(a.account) && x.name == a.name)));
+                        if (exists) { dup++; continue; }
+                    }
+                    Accounts.Add(a);
+                    added++;
+                }
+
+                string msg = SaveAccounts();
+                var groups = Accounts.GroupBy(x => x.group)
+                    .Select(g => new { name = g.Key, count = g.Count() })
+                    .OrderByDescending(x => x.count).ToList();
+
+                return new
+                {
+                    ok = true,
+                    message = string.Format("导入完成：新增 {0} 个，跳过重复 {1} 个，当前共 {2} 个 · {3}",
+                                            added, dup, Accounts.Count, msg),
+                    added, dup, total = Accounts.Count, before,
+                    groups
+                };
+            }
+        }
+
+        /// <summary>新增或更新账号（按 group+name 唯一）</summary>
+        public static string UpsertAccount(Dictionary<string, object> d)
+        {
+            string name = GetStr(d, "name").Trim();
+            if (name.Length == 0) return "名称不能为空";
+            lock (AccLock)
+            {
+                var acc = new Account
+                {
+                    group = GetStr(d, "group").Trim(),
+                    name = name,
+                    account = GetStr(d, "account").Trim(),
+                    password = GetStr(d, "password"),
+                    secondPwd = GetStr(d, "secondPwd"),
+                    roleName = GetStr(d, "roleName").Trim(),
+                    job = GetStr(d, "job").Trim(),
+                    level = GetStr(d, "level").Trim(),
+                    mount = GetStr(d, "mount").Trim(),
+                    progress = GetStr(d, "progress").Trim(),
+                    farmSpot = GetStr(d, "farmSpot").Trim(),
+                    focus = GetStr(d, "focus").Trim(),
+                    daily = GetStr(d, "daily").Trim(),
+                    t5 = GetStr(d, "t5").Trim(),
+                    t6 = GetStr(d, "t6").Trim(),
+                    t7 = GetStr(d, "t7").Trim(),
+                    t8 = GetStr(d, "t8").Trim(),
+                    note = GetStr(d, "note").Trim()
+                };
+                if (acc.group.Length == 0) acc.group = "未分组";
+
+                string origName = GetStr(d, "origName");
+                int idx = -1;
+                if (origName.Length > 0)
+                    idx = Accounts.FindIndex(a => a.name == origName && a.group == GetStr(d, "origGroup"));
+                if (idx < 0) idx = Accounts.FindIndex(a => a.name == name && a.group == acc.group);
+
+                if (idx >= 0) Accounts[idx] = acc; else Accounts.Add(acc);
+                string msg = SaveAccounts();
+                return (idx >= 0 ? "已更新：" : "已添加：") + acc.name + "（" + msg + "）";
+            }
+        }
+
+        public static string DeleteAccount(string name, string group)
+        {
+            lock (AccLock)
+            {
+                int n = Accounts.RemoveAll(a => a.name == name && (group.Length == 0 || a.group == group));
+                if (n == 0) return "未找到该账号";
+                return "已删除 " + n + " 个账号（" + SaveAccounts() + "）";
+            }
+        }
+
+        /// <summary>重命名/新增分组（把旧分组下所有账号改到新分组）</summary>
+        public static string RenameGroup(string from, string to)
+        {
+            to = (to ?? "").Trim();
+            if (to.Length == 0) return "新分组名不能为空";
+            lock (AccLock)
+            {
+                int n = 0;
+                foreach (var a in Accounts)
+                    if (a.group == from) { a.group = to; n++; }
+                if (n == 0) return "该分组下没有账号";
+                return "已将 " + n + " 个账号移到「" + to + "」（" + SaveAccounts() + "）";
+            }
+        }
+
+        /// <summary>删除分组（组内账号一并删除需显式确认）</summary>
+        public static string DeleteGroup(string group, bool withAccounts)
+        {
+            lock (AccLock)
+            {
+                int n;
+                if (withAccounts)
+                {
+                    n = Accounts.RemoveAll(a => a.group == group);
+                    return "已删除分组「" + group + "」及 " + n + " 个账号（" + SaveAccounts() + "）";
+                }
+                n = 0;
+                foreach (var a in Accounts)
+                    if (a.group == group) { a.group = "未分组"; n++; }
+                if (n == 0) return "该分组下没有账号";
+                return "已把 " + n + " 个账号移到「未分组」（" + SaveAccounts() + "）";
+            }
+        }
+
+        /// <summary>所有分组（含空分组记录）</summary>
+        public static List<string> Groups()
+        {
+            var set = new List<string>();
+            lock (AccLock)
+            {
+                foreach (var a in Accounts)
+                    if (!string.IsNullOrEmpty(a.group) && !set.Contains(a.group)) set.Add(a.group);
+            }
+            foreach (var g in KnownGroups)
+                if (!set.Contains(g)) set.Add(g);
+            return set;
+        }
+
+        public static readonly List<string> KnownGroups = new List<string> { "主号", "挂机号", "江团号" };
+
+        static string GetStr(Dictionary<string, object> d, string k)
+        {
+            object o;
+            return (d.TryGetValue(k, out o) && o != null) ? Convert.ToString(o) : "";
+        }
+
+
+        public static void LoadChests()
+        {
+            string p = Path.Combine(DataDir, "chests.json");
+            if (!File.Exists(p)) return;
+            var d = Ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(p, Encoding.UTF8));
+            object arr;
+            if (d.TryGetValue("chests", out arr))
+                Chests = Ser.ConvertToType<List<Chest>>(arr) ?? new List<Chest>();
+            if (d.TryGetValue("items", out arr))
+                Items = Ser.ConvertToType<List<ChestItem>>(arr) ?? new List<ChestItem>();
+            LearnDurability();
+        }
+
+        /// <summary>
+        /// v3.40：打包诊断材料（抓包日志 + captured.json + chests.json + info.txt），
+        /// 方便用户把「抓到的箱子不对」的现场发过来。不含账号/密码。
+        /// </summary>
+        public static object ExportDiagnose()
+        {
+            try
+            {
+                string dir = Path.Combine(DataDir, "diagnose");
+                Directory.CreateDirectory(dir);
+                string name = "nkhub-diag-" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".zip";
+                string zipPath = Path.Combine(dir, name);
+                using (var fs = new FileStream(zipPath, FileMode.Create))
+                using (var zip = new System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create))
+                {
+                    ZipAddFile(zip, "captured.json", Path.Combine(DataDir, "captured.json"));
+                    ZipAddFile(zip, "chests.json", Path.Combine(DataDir, "chests.json"));
+                    try
+                    {
+                        string dumpDir = Path.Combine(DataDir, "dump");
+                        if (Directory.Exists(dumpDir))
+                        {
+                            var logs = Directory.GetFiles(dumpDir, "capture_*.log")
+                                                .OrderByDescending(f => f).Take(2).ToList();
+                            int i = 0;
+                            foreach (var f in logs)
+                            {
+                                i++;
+                                ZipAddFile(zip, "dump/" + i + "_" + Path.GetFileName(f), f);
+                            }
+                        }
+                    }
+                    catch { }
+                    var sb = new StringBuilder();
+                    sb.AppendLine("NkHub v" + Online.Version);
+                    sb.AppendLine("time: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                    sb.AppendLine("captureRunning: " + Capture.Running);
+                    sb.AppendLine("packets: " + Capture.Packets + "  tcpFrames: " + Capture.TcpFrames + "  matched: " + Capture.Matched);
+                    sb.AppendLine("filterIp: " + Capture.FilterIp + ":" + Capture.FilterPort);
+                    sb.AppendLine("capturedChests: " + Capture.Chests.Count);
+                    sb.AppendLine("storeChests: " + Chests.Count + "  storeItems: " + Items.Count);
+                    sb.AppendLine("serverName(setting): " + (Capture.ServerName ?? ""));
+                    try
+                    {
+                        var unknown = new Dictionary<string, int>();
+                        foreach (var it in Items)
+                        {
+                            if (string.IsNullOrEmpty(it.itemId)) continue;
+                            if (Store.Lookup(it.itemId) != null) continue;
+                            int c;
+                            unknown.TryGetValue(it.itemId, out c);
+                            unknown[it.itemId] = c + 1;
+                        }
+                        var lines = new List<string>();
+                        lines.Add("store items: " + Items.Count + ", unknown ids: " + unknown.Count);
+                        foreach (var kv in unknown.OrderByDescending(k => k.Value).Take(200))
+                            lines.Add(kv.Key + "  x" + kv.Value);
+                        ZipAddText(zip, "unknown-items.txt", string.Join("\r\n", lines.ToArray()));
+                    }
+                    catch { }
+                    try
+                    {
+                        var lines = new List<string>();
+                        lines.Add("frames\tbytes\thits\tfirst\tlast\tremote\tkey");
+                        List<Capture.FlowStat> snap;
+                        lock (Capture.Flows) snap = Capture.Flows.Values.ToList();
+                        foreach (var f in snap.OrderByDescending(x => x.frames))
+                            lines.Add(f.frames + "\t" + f.bytes + "\t" + f.hits + "\t" +
+                                      f.first.ToString("HH:mm:ss") + "\t" + f.last.ToString("HH:mm:ss") + "\t" +
+                                      f.remote + "\t" + f.key);
+                        ZipAddText(zip, "flows.txt", string.Join("\r\n", lines.ToArray()));
+                    }
+                    catch { }
+                    ZipAddText(zip, "info.txt", sb.ToString());
+                }
+                try { Process.Start("explorer.exe", "/select,\"" + zipPath + "\""); } catch { }
+                return new { ok = true, file = zipPath, message = "诊断包已生成，已为你打开所在文件夹" };
+            }
+            catch (Exception ex) { return new { ok = false, message = "生成诊断包失败：" + ex.Message }; }
+        }
+
+        static void ZipAddFile(System.IO.Compression.ZipArchive zip, string entry, string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return;
+                var e = zip.CreateEntry(entry, System.IO.Compression.CompressionLevel.Optimal);
+                using (var es = e.Open())
+                using (var src = File.OpenRead(path))
+                    src.CopyTo(es);
+            }
+            catch { }
+        }
+
+        static void ZipAddText(System.IO.Compression.ZipArchive zip, string entry, string text)
+        {
+            try
+            {
+                var e = zip.CreateEntry(entry, System.IO.Compression.CompressionLevel.Optimal);
+                using (var es = e.Open())
+                {
+                    var b = Encoding.UTF8.GetBytes(text ?? "");
+                    es.Write(b, 0, b.Length);
+                }
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// 把 Store.Chests / Store.Items 写回 data\chests.json（v3.38）。
+        /// 之前这个文件只有「读」，没有任何写入路径，所以抓包结果永远进不了「箱子内容」。
+        /// </summary>
+        static readonly object _saveLock = new object();
+
+        /// <summary>
+        /// v0.12.5：箱子的列表摘要。/api/chests 和 chest_import 增量事件共用这一份形状——
+        /// 之前两处各写一遍，前端按事件数据合并时字段对不上就会掉数据。
+        /// </summary>
+        public static object ChestSummary(Chest c)
+        {
+            return new
+            {
+                coord = c.cx + "," + c.cy + "," + c.cz,
+                cx = c.cx, cy = c.cy, cz = c.cz,
+                label = c.label,
+                color = c.color ?? "",
+                slotCount = c.slotCount,
+                capacity = c.capacity,
+                shelf = c.capacity == 8,
+                itemEntries = c.itemEntries,
+                syncCount = c.syncCount,
+                lastSeenMs = (long)(c.lastSeen * 1000),
+                lastSeen = c.lastSeen > 0
+                    ? DateTimeOffset.FromUnixTimeMilliseconds((long)(c.lastSeen * 1000))
+                      .ToLocalTime().ToString("MM-dd HH:mm")
+                    : "",
+                lastKind = c.lastKind ?? "",
+                lastSlot = c.lastSlot,
+                lastName = c.lastName ?? "",
+                lastItemId = c.lastItemId ?? "",
+                lastCount = c.lastCount,
+                lastAtMs = (long)(c.lastAt * 1000)
+            };
+        }
+
+        public static string SaveChests()
+        {
+            lock (_saveLock)
+            try
+            {
+                string p = Path.Combine(DataDir, "chests.json");
+                string json;
+                lock (ChestLock)
+                {
+                    json = Ser.Serialize(new { chests = Chests, items = Items });
+                }
+                string tmp = p + ".tmp";
+                File.WriteAllText(tmp, json, new UTF8Encoding(false));
+                if (File.Exists(p)) File.Delete(p);
+                File.Move(tmp, p);
+                return "已保存";
+            }
+            catch (Exception ex) { return "保存失败：" + ex.Message; }
+        }
+
+        static readonly Regex ChatRx = new Regex(
+            @"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]\s+「(\d+)」(.+?)\s+<([^>]+)>:\s?(.*)$",
+            RegexOptions.Compiled);
+
+        /// <summary>载入聊天日志，返回 (文件数, 成功行, 跳过行)</summary>
+        public static string LoadChat(string dir)
+        {
+            if (!Directory.Exists(dir)) return "目录不存在";
+            var list = new List<ChatEntry>();
+            int files = 0, bad = 0;
+            foreach (var f in Directory.GetFiles(dir, "*.txt", SearchOption.AllDirectories))
+            {
+                files++;
+                string fn = Path.GetFileNameWithoutExtension(f);
+                string ch = fn.Contains("公屏") ? "公屏" : fn.Contains("附近") ? "附近" : "其他";
+                foreach (var line in File.ReadLines(f, Encoding.UTF8))
+                {
+                    if (line.Length == 0) continue;
+                    var m = ChatRx.Match(line);
+                    DateTime t;
+                    if (!m.Success || !DateTime.TryParse(m.Groups[1].Value, out t)) { bad++; continue; }
+                    list.Add(new ChatEntry
+                    {
+                        time = t,
+                        channel = ch,
+                        uid = m.Groups[2].Value,
+                        nick = m.Groups[3].Value.Trim(),
+                        server = m.Groups[4].Value,
+                        content = m.Groups[5].Value
+                    });
+                }
+            }
+            Chats = list.OrderByDescending(c => c.time).ToList();
+            ChatDir = dir;
+            return string.Format("{0} 个文件 · {1} 条消息 · 跳过 {2} 行", files, Chats.Count, bad);
+        }
+    }
+
+    // ==================== 出站网络（白名单，只读为主）====================
+    /// <summary>
+    /// 程序唯一的出站网络入口。规则（v3.35）：
+    ///   1. 只允许 https://，另外放行 http://127.0.0.1 与 localhost（本地联调/自建）
+    ///   2. 每次请求都有超时和响应体大小上限，避免把界面卡死
+    ///   3. 明文 TLS1.2：csc 编出来的 .NET 4.8 默认协议可能握手失败
+    ///   4. 除反馈上传外不向任何地址 POST 数据；账号/箱子/聊天永不出站
+    /// </summary>
+    public static class Net
+    {
+        static bool _tls;
+        public const int MaxJson = 512 * 1024;
+        public const int MaxExe = 40 * 1024 * 1024;
+
+        static void InitTls()
+        {
+            if (_tls) return;
+            _tls = true;
+            try
+            {
+                ServicePointManager.SecurityProtocol |=
+                    SecurityProtocolType.Tls12 | SecurityProtocolType.Tls11;
+            }
+            catch { }
+        }
+
+        public static bool Allowed(string url)
+        {
+            if (string.IsNullOrEmpty(url)) return false;
+            Uri u;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out u)) return false;
+            if (u.Scheme == "https") return true;
+            if (u.Scheme == "http" && (u.Host == "127.0.0.1" || u.Host == "localhost")) return true;
+            return false;
+        }
+
+        static HttpWebRequest Make(string url, string method, int timeoutMs)
+        {
+            InitTls();
+            var req = (HttpWebRequest)WebRequest.Create(url);
+            req.Method = method;
+            req.UserAgent = "NkHub/" + Online.Version + " (Windows)";
+            req.Timeout = timeoutMs;
+            req.ReadWriteTimeout = timeoutMs;
+            req.AllowAutoRedirect = true;
+            req.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+            return req;
+        }
+
+        /// <summary>读响应体，超过上限直接失败（防止被超大文件拖死）</summary>
+        public static byte[] ReadCapped(WebResponse resp, int maxBytes)
+        {
+            using (var s = resp.GetResponseStream())
+            using (var ms = new MemoryStream())
+            {
+                var buf = new byte[64 * 1024];
+                long total = 0;
+                int n;
+                while ((n = s.Read(buf, 0, buf.Length)) > 0)
+                {
+                    total += n;
+                    if (total > maxBytes) throw new Exception("响应过大（超过 " + (maxBytes / 1024) + " KB）");
+                    ms.Write(buf, 0, n);
+                }
+                return ms.ToArray();
+            }
+        }
+
+        public static byte[] GetBytes(string url, int maxBytes, int timeoutMs)
+        {
+            if (!Allowed(url)) throw new Exception("只允许 https 地址：" + url);
+            var req = Make(url, "GET", timeoutMs);
+            using (var resp = req.GetResponse())
+                return ReadCapped(resp, maxBytes);
+        }
+
+        public static string GetText(string url, int maxBytes, int timeoutMs)
+        {
+            return Encoding.UTF8.GetString(GetBytes(url, maxBytes, timeoutMs));
+        }
+
+        /// <summary>
+        /// 同一个文件的多个下载地址（v3.41）：
+        ///   raw.githubusercontent.com 在国内经常连不上/超时，所以自动加镜像：
+        ///   ghfast.top（代理，实测 6.7MB / 6 秒）、jsDelivr（只适合小文件，有缓存）
+        /// </summary>
+        public static List<string> Mirrors(string url)
+        {
+            var list = new List<string>();
+            if (string.IsNullOrEmpty(url)) return list;
+            list.Add(url);
+            if (url.StartsWith("https://raw.githubusercontent.com/", StringComparison.OrdinalIgnoreCase) ||
+                url.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase))
+                list.Add("https://ghfast.top/" + url);
+            var m = Regex.Match(url, @"^https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/(.*)$",
+                                RegexOptions.IgnoreCase);
+            if (m.Success)
+                list.Add("https://cdn.jsdelivr.net/gh/" + m.Groups[1].Value + "/" + m.Groups[2].Value +
+                         "@" + m.Groups[3].Value + "/" + m.Groups[4].Value);
+            return list;
+        }
+
+        /// <summary>按镜像顺序取文本，全部失败才抛异常（异常里带每个地址的失败原因）</summary>
+        public static string GetTextAny(string url, int maxBytes, int timeoutMs)
+        {
+            var urls = Mirrors(url);
+            var errs = new List<string>();
+            for (int i = 0; i < urls.Count; i++)
+            {
+                try { return GetText(urls[i], maxBytes, timeoutMs); }
+                catch (Exception ex) { errs.Add(HostOf(urls[i]) + " " + ShortErr(ex)); }
+            }
+            throw new Exception("连接失败（已尝试 " + urls.Count + " 个地址）：" + string.Join("；", errs.ToArray()));
+        }
+
+        /// <summary>按镜像顺序取二进制（exe），全部失败才抛异常</summary>
+        public static byte[] GetBytesAny(string url, int maxBytes, int timeoutMs)
+        {
+            var urls = Mirrors(url);
+            var errs = new List<string>();
+            for (int i = 0; i < urls.Count; i++)
+            {
+                try { return GetBytes(urls[i], maxBytes, timeoutMs); }
+                catch (Exception ex) { errs.Add(HostOf(urls[i]) + " " + ShortErr(ex)); }
+            }
+            throw new Exception("下载失败（已尝试 " + urls.Count + " 个地址）：" + string.Join("；", errs.ToArray()));
+        }
+
+        /// <summary>按给定顺序尝试多个完整地址（每个地址再展开镜像链）</summary>
+        public static byte[] GetBytesAnyList(List<string> urls, int maxBytes, int timeoutMs)
+        {
+            var errs = new List<string>();
+            if (urls == null || urls.Count == 0) throw new Exception("没有可用的下载地址");
+            for (int i = 0; i < urls.Count; i++)
+            {
+                try { return GetBytesAny(urls[i], maxBytes, timeoutMs); }
+                catch (Exception ex) { errs.Add(HostOf(urls[i]) + " " + ShortErr(ex)); }
+            }
+            throw new Exception("下载失败（已尝试 " + urls.Count + " 个地址）：" + string.Join("；", errs.ToArray()));
+        }
+
+        static string HostOf(string url)
+        {
+            try { return new Uri(url).Host; } catch { return url; }
+        }
+
+        static string ShortErr(Exception ex)
+        {
+            string m = ex.Message ?? "";
+            if (m.IndexOf("超时") >= 0 || m.IndexOf("timed out", StringComparison.OrdinalIgnoreCase) >= 0) return "超时";
+            if (m.IndexOf("403") >= 0) return "403";
+            if (m.IndexOf("404") >= 0) return "404";
+            if (m.IndexOf("SSL", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                m.IndexOf("TLS", StringComparison.OrdinalIgnoreCase) >= 0) return "TLS 失败";
+            return m.Length > 24 ? m.Substring(0, 24) : m;
+        }
+
+        /// <summary>POST JSON，返回响应文本（上限 64 KB）</summary>
+        public static string PostJson(string url, string json, int timeoutMs)
+        {
+            if (!Allowed(url)) throw new Exception("只允许 https 地址：" + url);
+            var req = Make(url, "POST", timeoutMs);
+            req.ContentType = "application/json; charset=utf-8";
+            var body = Encoding.UTF8.GetBytes(json ?? "{}");
+            req.ContentLength = body.Length;
+            using (var s = req.GetRequestStream()) s.Write(body, 0, body.Length);
+            using (var resp = req.GetResponse())
+                return Encoding.UTF8.GetString(ReadCapped(resp, 64 * 1024));
+        }
+    }
+
+    // ==================== 在线功能：更新 / 物品库 / 反馈回传 ====================
+    /// <summary>
+    /// 三个能力共用一套「静态目录 + 一个 POST 接收端」的极简协议，任何能放文件的地方都能当服务端：
+    ///   {updateBase}/latest.json  版本清单
+    ///   {updateBase}/items.json   物品库增量
+    ///   {updateBase}/icons/x.png  新物品图标
+    ///   {feedbackUrl}             接收反馈的 POST 端点（可选，自带 Cloudflare Worker 模板）
+    /// </summary>
+    public static class Online
+    {
+        public const string Version = "0.13.0";
+
+        public static string ExePath()
+        {
+            try { return Application.ExecutablePath; }
+            catch { return ""; }
+        }
+
+        /// <summary>
+        /// 把用户随手填的地址规范成 raw 目录（v3.39）：
+        ///   https://github.com/你/仓库                     -> raw/你/仓库/main/docs
+        ///   https://github.com/你/仓库/tree/main/docs      -> raw/你/仓库/main/docs
+        ///   https://raw.githubusercontent.com/.../latest.json -> 去掉文件名
+        /// </summary>
+        public static string NormalizeBase(string raw)
+        {
+            raw = (raw ?? "").Trim().TrimEnd('/');
+            if (raw.Length == 0) return "";
+            var m = Regex.Match(raw, @"^https?://github\.com/([^/]+)/([^/]+?)(?:\.git)?(?:/tree/([^/]+)(/.*)?)?$",
+                                RegexOptions.IgnoreCase);
+            if (m.Success)
+            {
+                string owner = m.Groups[1].Value;
+                string repo = m.Groups[2].Value;
+                string branch = m.Groups[3].Success && m.Groups[3].Value.Length > 0 ? m.Groups[3].Value : "main";
+                string path = m.Groups[4].Success ? m.Groups[4].Value.TrimEnd('/') : "";
+                if (path.Length == 0) path = "/docs";
+                return "https://raw.githubusercontent.com/" + owner + "/" + repo + "/" + branch + path;
+            }
+            if (raw.IndexOf("raw.githubusercontent.com", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                raw.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                return raw.Substring(0, raw.LastIndexOf('/'));
+
+            // Gitee：网页地址 / 仓库根 -> raw 目录（v3.42）
+            var g = Regex.Match(raw, @"^https?://gitee\.com/([^/]+)/([^/]+?)(?:\.git)?(?:/tree/([^/]+)(/.*)?)?$",
+                                RegexOptions.IgnoreCase);
+            if (g.Success)
+            {
+                string owner = g.Groups[1].Value, repo = g.Groups[2].Value;
+                string branch = g.Groups[3].Success && g.Groups[3].Value.Length > 0 ? g.Groups[3].Value : "main";
+                string path = g.Groups[4].Success ? g.Groups[4].Value.TrimEnd('/') : "";
+                if (path.Length == 0) path = "/docs";
+                return "https://gitee.com/" + owner + "/" + repo + "/raw/" + branch + path;
+            }
+            if (raw.IndexOf("gitee.com", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                raw.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                return raw.Substring(0, raw.LastIndexOf('/'));
+            return raw;
+        }
+
+        /// <summary>取文本并检查是不是被重定向到了网页（常见于填了 github.com 网页地址）</summary>
+        static string FetchText(string url, int maxBytes, int timeoutMs)
+        {
+            string txt;
+            try { txt = Net.GetTextAny(url, maxBytes, timeoutMs); }
+            catch (Exception ex)
+            {
+                string msg = ex.Message ?? "";
+                if (msg.IndexOf("404") >= 0)
+                    throw new Exception("文件不存在（404）：" + url + " —— 检查仓库名/分支/目录是否正确");
+                throw;
+            }
+            if (txt.TrimStart().StartsWith("<"))
+                throw new Exception("这个地址返回的是网页而不是 JSON。填 raw 地址，或直接填仓库地址（程序会自动转换）");
+            return txt;
+        }
+
+        static string _lastGoodBase = "";
+
+        /// <summary>主更新源 + 备用更新源（都已规范化；去重）</summary>
+        public static List<string> Bases()
+        {
+            var list = new List<string>();
+            string a = NormalizeBase(Capture.UpdateBase).TrimEnd('/');
+            if (a.Length > 0) list.Add(a);
+            string b = NormalizeBase(Capture.UpdateBaseAlt).TrimEnd('/');
+            if (b.Length > 0 && !list.Contains(b)) list.Add(b);
+            return list;
+        }
+
+        static Dictionary<string, object> FetchLatest()
+        {
+            var bases = Bases();
+            if (bases.Count == 0) throw new Exception("还没有配置更新源地址（设置 → 在线功能）");
+            var errs = new List<string>();
+            for (int i = 0; i < bases.Count; i++)
+            {
+                string baseUrl = bases[i];
+                string url = baseUrl + "/latest.json";
+                try
+                {
+                    string txt = FetchText(url, Net.MaxJson, 12000);
+                    var d = Store.Ser.Deserialize<Dictionary<string, object>>(txt);
+                    if (d == null) throw new Exception("latest.json 格式不对");
+                    _lastGoodBase = baseUrl;
+                    return d;
+                }
+                catch (Exception ex)
+                {
+                    errs.Add(new Uri(baseUrl).Host + "：" + ex.Message);
+                }
+            }
+            throw new Exception("所有更新源都失败 —— " + string.Join("；", errs.ToArray()));
+        }
+
+        static string Str(Dictionary<string, object> d, string k)
+        {
+            object v;
+            return d != null && d.TryGetValue(k, out v) && v != null ? Convert.ToString(v) : "";
+        }
+
+        /// <summary>版本比较：按段逐位比数值（0.10.01 > 0.09.99）；缺的段按 0 处理</summary>
+        public static int CompareVersion(string a, string b)
+        {
+            string[] x = (a ?? "").TrimStart('v', 'V').Split('.');
+            string[] y = (b ?? "").TrimStart('v', 'V').Split('.');
+            int n = Math.Max(x.Length, y.Length);
+            for (int i = 0; i < n; i++)
+            {
+                int xi = 0, yi = 0;
+                bool xok = i < x.Length && int.TryParse(x[i], out xi);
+                bool yok = i < y.Length && int.TryParse(y[i], out yi);
+                if (!xok && !yok) continue;
+                if (xi != yi) return xi > yi ? 1 : -1;
+            }
+            return 0;
+        }
+
+        /// <summary>当前是 0.x 主线时，把 3.x/4.x 这类遗留号视为「不是新版」</summary>
+        static bool IsLegacyVersion(string latest, string current)
+        {
+            try
+            {
+                string a = (latest ?? "").TrimStart('v', 'V');
+                string b = (current ?? "").TrimStart('v', 'V');
+                int da = a.IndexOf('.'), db = b.IndexOf('.');
+                int ma = da > 0 ? int.Parse(a.Substring(0, da)) : 0;
+                int mb = db > 0 ? int.Parse(b.Substring(0, db)) : 0;
+                return mb == 0 && ma >= 3;      // 我们是 0.x，对方是 3.x/4.x… → 遗留
+            }
+            catch { return false; }
+        }
+
+        /// <summary>检查更新：只读 latest.json，不下载</summary>
+        public static object Check()
+        {
+            try
+            {
+                var d = FetchLatest();
+                string latest = Str(d, "version");
+                if (latest.Length == 0) return new { ok = false, message = "latest.json 里没有 version 字段" };
+                int cmp = CompareVersion(latest, Version);
+                // v0.10.07：版本号从 4.x 切到 0.x 后，旧镜像还挂着 3.45，
+                // 数值比较会把 3.45 判成「更新」。当前是 0.x 时忽略 3.x/4.x 等遗留号。
+                bool legacy = IsLegacyVersion(latest, Version);
+                if (legacy) cmp = 0;
+                return new
+                {
+                    ok = true,
+                    current = Version,
+                    latest = latest,
+                    hasUpdate = cmp > 0,
+                    legacyIgnored = legacy,
+                    notes = Str(d, "notes"),
+                    size = Str(d, "size"),
+                    publishedAt = Str(d, "publishedAt"),
+                    message = cmp > 0 ? ("发现新版本 v" + latest) : "已是最新版本 v" + Version
+                };
+            }
+            catch (Exception ex) { return new { ok = false, message = "检查失败：" + ex.Message }; }
+        }
+
+        /// <summary>下载新 exe 到 update\ 并生成替换脚本（不自动替换正在运行的 exe）</summary>
+        public static object Download()
+        {
+            try
+            {
+                var d = FetchLatest();
+                string latest = Str(d, "version");
+                string url = Str(d, "url");
+                if (url.Length == 0) return new { ok = false, message = "latest.json 里没有 url 字段" };
+                if (CompareVersion(latest, Version) <= 0)
+                    return new { ok = false, message = "当前已是最新版本，无需下载" };
+
+                // 清单里的 url 可能指向 raw（Gitee 镜像上的清单也是），所以优先从「当前更新源」取同名文件
+                var candidates = new List<string>();
+                try
+                {
+                    string fname = url.Substring(url.LastIndexOf('/') + 1);
+                    var bases = Bases();
+                    var names = new List<string>();
+                    if (fname.Length > 0) names.Add(fname);
+                    if (fname != "nkhub.exe") names.Add("nkhub.exe");   // 清单里换了文件名时也能兜住
+                    if (_lastGoodBase.Length > 0)
+                        for (int n = 0; n < names.Count; n++) candidates.Add(_lastGoodBase + "/" + names[n]);
+                    for (int i = 0; i < bases.Count; i++)
+                        for (int n = 0; n < names.Count; n++)
+                        {
+                            string c = bases[i] + "/" + names[n];
+                            if (!candidates.Contains(c)) candidates.Add(c);
+                        }
+                }
+                catch { }
+                if (!candidates.Contains(url)) candidates.Add(url);
+
+                byte[] bytes = Net.GetBytesAnyList(candidates, Net.MaxExe, 120000);
+                if (bytes.Length < 100 * 1024)
+                    return new { ok = false, message = "下载到的文件太小，可能不是 exe" };
+                if (bytes[0] != 0x4D || bytes[1] != 0x5A)
+                    return new { ok = false, message = "下载内容不是 PE 可执行文件" };
+
+                string want = Str(d, "sha256").Trim().ToLowerInvariant();
+                string got = Sha256Hex(bytes);
+                if (want.Length > 0 && want != got)
+                    return new { ok = false, message = "校验失败：sha256 不一致，已丢弃" };
+
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                                          "NkHub", "update");
+                Directory.CreateDirectory(dir);
+                string exe = Path.Combine(dir, "nkhub_" + latest + ".exe");
+                File.WriteAllBytes(exe, bytes);
+                string bat = Path.Combine(dir, "apply-update.bat");
+                File.WriteAllText(bat, ApplyBat(exe, ExePath()), new UTF8Encoding(false));
+
+                return new
+                {
+                    ok = true,
+                    file = exe,
+                    script = bat,
+                    size = bytes.Length,
+                    sha256 = got,
+                    message = "已下载 v" + latest + "。关掉程序后运行 " + bat + " 完成替换"
+                };
+            }
+            catch (Exception ex) { return new { ok = false, message = "下载失败：" + ex.Message }; }
+        }
+
+        static string Sha256Hex(byte[] b)
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                var h = sha.ComputeHash(b);
+                var sb = new StringBuilder();
+                foreach (var x in h) sb.Append(x.ToString("x2"));
+                return sb.ToString();
+            }
+        }
+
+        /// <summary>
+        /// 替换脚本：等一会儿 → 杀掉旧进程 → 重试覆盖 → 启动新版本 → 自删。
+        /// 用 ping 等待而不是 timeout：timeout 在 stdin 被重定向时会直接失败，
+        /// 等待就变成 0 秒，紧接着 copy 撞上仍被占用的 exe，替换必然失败（v3.36 实测踩到）。
+        /// 内容是纯 ASCII，避免 CMD 编码问题。
+        /// </summary>
+        static string ApplyBat(string newExe, string oldExe)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine("@echo off");
+            sb.AppendLine("chcp 65001 >nul");
+            sb.AppendLine("set LOG=%TEMP%\\nkhub_update.log");
+            sb.AppendLine("echo [%date% %time%] start >> \"%LOG%\"");
+            sb.AppendLine("ping -n 3 127.0.0.1 >nul");
+            sb.AppendLine("taskkill /f /im \"" + Path.GetFileName(oldExe) + "\" >> \"%LOG%\" 2>&1");
+            sb.AppendLine("ping -n 3 127.0.0.1 >nul");
+            sb.AppendLine("set /a tries=0");
+            sb.AppendLine(":retry");
+            sb.AppendLine("copy /y \"" + newExe + "\" \"" + oldExe + "\" >> \"%LOG%\" 2>&1");
+            sb.AppendLine("if not errorlevel 1 goto ok");
+            sb.AppendLine("set /a tries+=1");
+            sb.AppendLine("echo retry %tries% >> \"%LOG%\"");
+            sb.AppendLine("if %tries% geq 12 goto fail");
+            sb.AppendLine("ping -n 2 127.0.0.1 >nul");
+            sb.AppendLine("goto retry");
+            sb.AppendLine(":ok");
+            sb.AppendLine("echo ok >> \"%LOG%\"");
+            sb.AppendLine("start \"\" \"" + oldExe + "\"");
+            sb.AppendLine("del \"%~f0\"");
+            sb.AppendLine("exit /b 0");
+            sb.AppendLine(":fail");
+            sb.AppendLine("echo FAILED target busy >> \"%LOG%\"");
+            sb.AppendLine("echo update failed, log: %LOG%");
+            sb.AppendLine("echo new build: " + newExe);
+            sb.AppendLine("pause");
+            sb.AppendLine("exit /b 1");
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// v3.39：真正的「一键更新」——启动替换脚本，然后自己退出。
+        /// 脚本会等 2 秒杀进程、重试覆盖、启动新版本。
+        /// </summary>
+        public static object ApplyDownloaded()
+        {
+            try
+            {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                                          "NkHub", "update");
+                string bat = Path.Combine(dir, "apply-update.bat");
+                if (!File.Exists(bat))
+                    return new { ok = false, message = "还没有下载好的更新包，先点「检查更新」" };
+
+                var psi = new ProcessStartInfo("cmd.exe", "/c \"" + bat + "\"");
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                psi.WorkingDirectory = dir;
+                Process.Start(psi);
+
+                // 留 1.5 秒把 HTTP 响应发回去，然后自己退出（脚本接管）
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    Thread.Sleep(1500);
+                    try { Capture.ExitApp(); } catch { try { Environment.Exit(0); } catch { } }
+                });
+                return new { ok = true, message = "正在重启并替换为新版本…" };
+            }
+            catch (Exception ex) { return new { ok = false, message = "启动替换失败：" + ex.Message }; }
+        }
+
+        /// <summary>在线图标：data\icons_online\<name></summary>
+        public static string OnlineIconPath(string name)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(name) || name.IndexOfAny(new[] { '/', '\\', ':' }) >= 0) return null;
+                string p = Path.Combine(Store.DataDir, "icons_online", name);
+                return File.Exists(p) ? p : null;
+            }
+            catch { return null; }
+        }
+
+        // ---------- 反馈回传 ----------
+        public static int PendingFeedback()
+        {
+            try
+            {
+                var list = LoadOutbox();
+                return list.Count;
+            }
+            catch { return 0; }
+        }
+
+        static string OutboxPath()
+        {
+            return Path.Combine(Store.DataDir, "feedback_outbox.json");
+        }
+
+        static List<Dictionary<string, object>> LoadOutbox()
+        {
+            try
+            {
+                string p = OutboxPath();
+                if (!File.Exists(p)) return new List<Dictionary<string, object>>();
+                var d = Store.Ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(p, Encoding.UTF8));
+                object arr;
+                if (d != null && d.TryGetValue("items", out arr))
+                    return Store.Ser.ConvertToType<List<Dictionary<string, object>>>(arr)
+                           ?? new List<Dictionary<string, object>>();
+            }
+            catch { }
+            return new List<Dictionary<string, object>>();
+        }
+
+        static void SaveOutbox(List<Dictionary<string, object>> list)
+        {
+            var d = new Dictionary<string, object> { { "items", list } };
+            File.WriteAllText(OutboxPath(), Store.Ser.Serialize(d), new UTF8Encoding(false));
+        }
+
+        /// <summary>本地保存反馈时同时入队，等待回传</summary>
+        public static void EnqueueFeedback(Dictionary<string, object> item)
+        {
+            try
+            {
+                lock (FbLock)
+                {
+                    var list = LoadOutbox();
+                    list.Add(item);
+                    if (list.Count > 200) list.RemoveRange(0, list.Count - 200);
+                    SaveOutbox(list);
+                }
+            }
+            catch { }
+        }
+
+        static readonly object FbLock = new object();
+
+        /// <summary>把待发反馈推送出去；成功清空队列</summary>
+        public static object PushFeedback()
+        {
+            try
+            {
+                string url = (Capture.FeedbackUrl ?? "").Trim();
+                if (url.Length == 0) return new { ok = false, message = "还没有配置反馈接收地址" };
+                List<Dictionary<string, object>> list;
+                lock (FbLock) list = LoadOutbox();
+                if (list.Count == 0) return new { ok = true, sent = 0, message = "没有待上传的反馈" };
+
+                // 特例：https://ntfy.sh/<主题> —— 不用注册、不用服务器，管理员关注主题即可收推送。
+                // ntfy 的发布接口是 POST 根路径 + JSON 里的 topic 字段，不能直接 POST 到 /<topic>。
+                string ntfyTopic;
+                if (IsNtfy(url, out ntfyTopic))
+                {
+                    string msg = BuildNtfyMessage(list);
+                    var payload = new Dictionary<string, object>
+                    {
+                        { "topic", ntfyTopic },
+                        { "title", "NkHub 反馈 · " + list.Count + " 条" },
+                        { "message", msg },
+                        { "tags", new[] { "inbox_tray" } },
+                        { "priority", 3 }
+                    };
+                    Net.PostJson("https://ntfy.sh", Store.Ser.Serialize(payload), 15000);
+                    lock (FbLock) SaveOutbox(new List<Dictionary<string, object>>());
+                    return new { ok = true, sent = list.Count, message = "已推送 " + list.Count + " 条到 ntfy 主题 " + ntfyTopic };
+                }
+
+                var body = new Dictionary<string, object>
+                {
+                    { "version", Version },
+                    { "client", ClientId() },
+                    { "items", list }
+                };
+                string resp = Net.PostJson(url, Store.Ser.Serialize(body), 12000);
+                bool ok = resp.IndexOf("\"ok\":true", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                          resp.Trim().Length == 0;
+                if (!ok && resp.IndexOf("\"id\":", StringComparison.Ordinal) >= 0) ok = true;   // ntfy 风格响应
+                if (!ok) return new { ok = false, message = "服务器返回异常：" + Shrink(resp, 120) };
+
+                lock (FbLock) SaveOutbox(new List<Dictionary<string, object>>());
+                return new { ok = true, sent = list.Count, message = "已上传 " + list.Count + " 条反馈" };
+            }
+            catch (Exception ex) { return new { ok = false, message = "上传失败：" + ex.Message }; }
+        }
+
+        /// <summary>识别 https://ntfy.sh/&lt;topic&gt; 形式</summary>
+        static bool IsNtfy(string url, out string topic)
+        {
+            topic = "";
+            try
+            {
+                Uri u;
+                if (!Uri.TryCreate(url, UriKind.Absolute, out u)) return false;
+                string host = (u.Host ?? "").ToLowerInvariant();
+                if (host != "ntfy.sh" && !host.EndsWith(".ntfy.sh")) return false;
+                string p = (u.AbsolutePath ?? "").Trim('/');
+                if (p.Length == 0) return false;
+                topic = p;
+                return true;
+            }
+            catch { return false; }
+        }
+
+        static string BuildNtfyMessage(List<Dictionary<string, object>> list)
+        {
+            var sb = new StringBuilder();
+            foreach (var it in list)
+            {
+                object v;
+                string kind = it.TryGetValue("kind", out v) ? Convert.ToString(v) : "";
+                string text = it.TryGetValue("text", out v) ? Convert.ToString(v) : "";
+                string contact = it.TryGetValue("contact", out v) ? Convert.ToString(v) : "";
+                string time = it.TryGetValue("time", out v) ? Convert.ToString(v) : "";
+                string ver = it.TryGetValue("version", out v) ? Convert.ToString(v) : "";
+                sb.Append("【").Append(kind).Append("】").Append(text);
+                if (!string.IsNullOrEmpty(contact)) sb.Append("\n联系：").Append(contact);
+                sb.Append("\n").Append(time).Append(" · ").Append(ver).Append("\n\n");
+                if (sb.Length > 3300) break;      // ntfy 单条上限约 4 KB
+            }
+            return Shrink(sb.ToString(), 3500);
+        }
+
+        /// <summary>匿名客户端标识：随机生成一次，存 data\client_id.txt（不含任何用户信息）</summary>
+        public static string ClientId()
+        {
+            try
+            {
+                string p = Path.Combine(Store.DataDir, "client_id.txt");
+                if (File.Exists(p))
+                {
+                    string s = File.ReadAllText(p, Encoding.UTF8).Trim();
+                    if (s.Length >= 8) return s;
+                }
+                string id = Guid.NewGuid().ToString("N").Substring(0, 16);
+                File.WriteAllText(p, id, new UTF8Encoding(false));
+                return id;
+            }
+            catch { return "unknown"; }
+        }
+
+        static string Shrink(string s, int n)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            s = s.Replace("\r", " ").Replace("\n", " ");
+            return s.Length <= n ? s : s.Substring(0, n) + "…";
+        }
+
+        public static object Status()
+        {
+            return new
+            {
+                ok = true,
+                version = Version,
+                updateBase = Capture.UpdateBase ?? "",
+                feedbackUrl = Capture.FeedbackUrl ?? "",
+                autoCheck = Capture.AutoCheckUpdate,
+                pendingFeedback = PendingFeedback(),
+                itemsOnline = CountOnlineItems(),
+                exe = ExePath()
+            };
+        }
+
+        static int CountOnlineItems()
+        {
+            try
+            {
+                string p = Path.Combine(Store.DataDir, "items_online.json");
+                if (!File.Exists(p)) return 0;
+                var d = Store.Ser.Deserialize<Dictionary<string, ItemMeta>>(File.ReadAllText(p, Encoding.UTF8));
+                return d == null ? 0 : d.Count;
+            }
+            catch { return 0; }
+        }
+    }
+
+    // ==================== 模块宿主（v3.46）====================
+    /// <summary>
+    /// 插件模块：每个模块是**独立进程**，主程序只负责启动/健康检查/反向代理/重启。
+    /// 这样某个模块崩溃（甚至被杀）不会影响主程序和其它模块。
+    ///
+    /// 目录结构：
+    ///   modules\<id>\module.json
+    ///   modules\<id>\<entry>.exe        ← 模块自己监听 127.0.0.1:{port}
+    ///   modules\<id>\panel.html         ← 可选，模块设置界面
+    ///
+    /// module.json:
+    ///   { "id":"demo", "name":"示例模块", "version":"1.0.0",
+    ///     "entry":"demo.exe", "panel":"panel.html", "health":"/health",
+    ///     "autoStart":true, "permissions":["store.read"] }
+    ///
+    /// 主程序路由：
+    ///   GET  /api/modules                      列表 + 状态
+    ///   POST /api/modules/{id}/start|stop|restart
+    ///   POST /api/modules/{id}/enable|disable
+    ///   POST /api/modules/{id}/uninstall
+    ///   ANY  /api/m/{id}/<path>                反向代理到模块
+    /// </summary>
+    public static class Modules
+    {
+        public class Mod
+        {
+            public string id, name, version, entry, panel, health, dir;
+            public bool autoStart;
+            public List<string> permissions = new List<string>();
+            public int port;
+            public string status = "stopped";   // stopped / running / error
+            public string lastError = "";
+            public Process proc;
+            public DateTime startedAt;
+            public int restarts;
+        }
+
+        static readonly object Lock = new object();
+        public static readonly List<Mod> All = new List<Mod>();
+        static bool _loaded;
+
+        static string ModulesRoot()
+        {
+            string a = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "modules");
+            if (Directory.Exists(a)) return a;
+            string b = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                                    "NkHub", "modules");
+            return Directory.Exists(b) ? b : a;
+        }
+
+        static string StatePath()
+        {
+            return Path.Combine(Store.DataDir, "modules.json");
+        }
+
+        static Dictionary<string, bool> LoadEnabled()
+        {
+            var d = new Dictionary<string, bool>();
+            try
+            {
+                string p = StatePath();
+                if (!File.Exists(p)) return d;
+                var o = Store.Ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(p, Encoding.UTF8));
+                object arr;
+                if (o != null && o.TryGetValue("enabled", out arr))
+                {
+                    var m = arr as Dictionary<string, object>;
+                    if (m != null)
+                        foreach (var kv in m) d[kv.Key] = Convert.ToBoolean(kv.Value);
+                }
+            }
+            catch { }
+            return d;
+        }
+
+        static void SaveEnabled()
+        {
+            try
+            {
+                var m = new Dictionary<string, object>();
+                lock (Lock) foreach (var x in All) m[x.id] = x.autoStart;
+                var o = new Dictionary<string, object> { { "enabled", m } };
+                File.WriteAllText(StatePath(), Store.Ser.Serialize(o), new UTF8Encoding(false));
+            }
+            catch { }
+        }
+
+        public static void Init()
+        {
+            if (_loaded) return;
+            _loaded = true;
+            try
+            {
+                string root = ModulesRoot();
+                if (!Directory.Exists(root)) return;
+                var enabled = LoadEnabled();
+                foreach (var dir in Directory.GetDirectories(root))
+                {
+                    string mf = Path.Combine(dir, "module.json");
+                    if (!File.Exists(mf)) continue;
+                    try
+                    {
+                        var d = Store.Ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(mf, Encoding.UTF8));
+                        if (d == null) continue;
+                        var mo = new Mod
+                        {
+                            id = S(d, "id"), name = S(d, "name"), version = S(d, "version"),
+                            entry = S(d, "entry"), panel = S(d, "panel"), health = S(d, "health"),
+                            dir = dir
+                        };
+                        if (mo.id.Length == 0) mo.id = Path.GetFileName(dir);
+                        if (mo.name.Length == 0) mo.name = mo.id;
+                        if (mo.health.Length == 0) mo.health = "/health";
+                        object v;
+                        if (d.TryGetValue("autoStart", out v)) mo.autoStart = Convert.ToBoolean(v);
+                        object arr;
+                        if (d.TryGetValue("permissions", out arr))
+                        {
+                            var list = arr as System.Collections.IEnumerable;
+                            if (list != null)
+                                foreach (var x in list) mo.permissions.Add(Convert.ToString(x));
+                        }
+                        bool en;
+                        if (enabled.TryGetValue(mo.id, out en)) mo.autoStart = en;
+                        lock (Lock) All.Add(mo);
+                    }
+                    catch { }
+                }
+                foreach (var m in All.ToArray())
+                    if (m.autoStart) ThreadPool.QueueUserWorkItem(_ => { try { Start(m); } catch { } });
+            }
+            catch { }
+        }
+
+        static string S(Dictionary<string, object> d, string k)
+        {
+            object v;
+            return d != null && d.TryGetValue(k, out v) && v != null ? Convert.ToString(v) : "";
+        }
+
+        static int NextPort()
+        {
+            lock (Lock)
+            {
+                int p = 19100;
+                while (true)
+                {
+                    if (!All.Any(x => x.port == p)) return p;
+                    p++;
+                }
+            }
+        }
+
+        public static string Start(Mod m)
+        {
+            lock (Lock)
+            {
+                if (m.proc != null && !m.proc.HasExited) return "已在运行";
+                string exe = Path.Combine(m.dir, m.entry);
+                if (!File.Exists(exe)) { m.status = "error"; m.lastError = "找不到入口：" + exe; return m.lastError; }
+                int port = NextPort();
+                try
+                {
+                    var psi = new ProcessStartInfo(exe, "--port " + port);
+                    psi.WorkingDirectory = m.dir;
+                    psi.UseShellExecute = false;
+                    psi.CreateNoWindow = true;
+                    m.proc = Process.Start(psi);
+                    m.port = port;
+                    m.status = "running";
+                    m.lastError = "";
+                    m.startedAt = DateTime.Now;
+                    m.proc.EnableRaisingEvents = true;
+                    var captured = m;
+                    m.proc.Exited += (s, e) => OnExit(captured);
+                    // 健康检查（最多 6 秒）
+                    ThreadPool.QueueUserWorkItem(_ => HealthCheck(m));
+                    return "已启动 :" + port;
+                }
+                catch (Exception ex)
+                {
+                    m.status = "error";
+                    m.lastError = ex.Message;
+                    return "启动失败：" + ex.Message;
+                }
+            }
+        }
+
+        static void HealthCheck(Mod m)
+        {
+            for (int i = 0; i < 20; i++)
+            {
+                Thread.Sleep(300);
+                try
+                {
+                    string txt = Net.GetText("http://127.0.0.1:" + m.port + m.health, 64 * 1024, 1500);
+                    if (txt != null) { m.status = "running"; m.lastError = ""; return; }
+                }
+                catch { }
+                lock (Lock) { if (m.proc == null || m.proc.HasExited) break; }
+            }
+        }
+
+        static void OnExit(Mod m)
+        {
+            lock (Lock)
+            {
+                if (m.status == "stopped") return;      // 主动停止
+                m.status = "error";
+                m.lastError = "模块进程已退出（崩溃或被杀）";
+            }
+            // 自动重启（最多 3 次，避免死循环）
+            if (m.autoStart && m.restarts < 3)
+            {
+                m.restarts++;
+                Thread.Sleep(1500);
+                Start(m);
+            }
+        }
+
+        public static string Stop(Mod m)
+        {
+            lock (Lock)
+            {
+                m.status = "stopped";
+                try { if (m.proc != null && !m.proc.HasExited) m.proc.Kill(); } catch { }
+                m.proc = null;
+                return "已停止";
+            }
+        }
+
+        public static List<object> List()
+        {
+            lock (Lock)
+            {
+                return All.Select(m => (object)new
+                {
+                    id = m.id, name = m.name, version = m.version,
+                    status = m.status,
+                    running = m.proc != null && !m.proc.HasExited,
+                    port = m.port,
+                    autoStart = m.autoStart,
+                    restarts = m.restarts,
+                    lastError = m.lastError,
+                    hasPanel = !string.IsNullOrEmpty(m.panel),   // 面板由模块自己提供，不要求文件落在模块目录
+                    permissions = m.permissions
+                }).ToList();
+            }
+        }
+
+        public static Mod Find(string id)
+        {
+            lock (Lock) return All.FirstOrDefault(x => x.id == id);
+        }
+
+        /// <summary>反向代理：主程序不影响模块内部逻辑，只转发</summary>
+        public static void Proxy(HttpListenerContext ctx, string id, string rest)
+        {
+            Mod m = Find(id);
+            if (m == null) { Write(ctx, "module not found", "text/plain"); return; }
+            if (m.status != "running" || m.port == 0) { Write(ctx, "module not running", "text/plain"); return; }
+            string url = "http://127.0.0.1:" + m.port + "/" + (rest ?? "").TrimStart('/');
+            try
+            {
+                var req = (HttpWebRequest)WebRequest.Create(url);
+                req.Method = ctx.Request.HttpMethod;
+                req.Timeout = 15000;
+                req.ReadWriteTimeout = 15000;
+                if (ctx.Request.ContentLength64 > 0)
+                {
+                    using (var src = ctx.Request.InputStream)
+                    using (var ms = new MemoryStream())
+                    {
+                        src.CopyTo(ms);
+                        var body = ms.ToArray();
+                        req.ContentType = ctx.Request.ContentType ?? "application/json";
+                        req.ContentLength = body.Length;
+                        using (var rs = req.GetRequestStream()) rs.Write(body, 0, body.Length);
+                    }
+                }
+                using (var resp = req.GetResponse())
+                    CopyResponse(ctx, resp);
+            }
+            catch (WebException wex)
+            {
+                if (wex.Response != null) CopyResponse(ctx, wex.Response);
+                else Write(ctx, "module proxy error: " + wex.Message, "text/plain");
+            }
+            catch (Exception ex) { Write(ctx, "module proxy error: " + ex.Message, "text/plain"); }
+        }
+
+        static void CopyResponse(HttpListenerContext ctx, WebResponse resp)
+        {
+            try
+            {
+                ctx.Response.StatusCode = (int)((HttpWebResponse)resp).StatusCode;
+                string ct = resp.ContentType;
+                ctx.Response.ContentType = string.IsNullOrEmpty(ct) ? "application/json" : ct;
+                using (var s = resp.GetResponseStream())
+                using (var ms = new MemoryStream())
+                {
+                    s.CopyTo(ms);
+                    var b = ms.ToArray();
+                    ctx.Response.ContentLength64 = b.Length;
+                    ctx.Response.OutputStream.Write(b, 0, b.Length);
+                }
+                ctx.Response.OutputStream.Close();
+            }
+            catch { }
+        }
+
+        static void Write(HttpListenerContext ctx, string text, string ct)
+        {
+            var b = Encoding.UTF8.GetBytes(text);
+            try { ctx.Response.ContentType = ct; ctx.Response.ContentLength64 = b.Length; ctx.Response.OutputStream.Write(b, 0, b.Length); ctx.Response.OutputStream.Close(); } catch { }
+        }
+
+        public static string SetEnabled(string id, bool on)
+        {
+            Mod m = Find(id);
+            if (m == null) return "找不到模块";
+            m.autoStart = on;
+            SaveEnabled();
+            if (on) Start(m); else Stop(m);
+            return on ? "已启用并启动" : "已停用";
+        }
+
+        public static string Uninstall(string id)
+        {
+            Mod m = Find(id);
+            if (m == null) return "找不到模块";
+            Stop(m);
+            try
+            {
+                lock (Lock) All.Remove(m);
+                SaveEnabled();
+                Directory.Delete(m.dir, true);
+                return "已卸载（目录已删除）";
+            }
+            catch (Exception ex) { return "卸载失败：" + ex.Message; }
+        }
+
+    }
+
+    // ==================== 抓包引擎 ====================
+    public static class Capture
+    {
+        public const byte XorKey = 0xA5;
+
+        public static volatile bool Running;
+        public static Form MainWindow;
+        public static volatile bool ExitRequested;
+        public static bool CaptureChest = true;    // 箱子采集开关
+        public static bool CaptureChat = false;    // 聊天抓包开关
+
+        /// <summary>关窗行为：true = 最小化到托盘（默认），false = 直接退出</summary>
+        public static bool MinimizeToTray = true;
+        // v3.34：本地登录已移除，settings.json 里的 autoLogin / autoLoginUser 不再读写（老文件里的键会被忽略）
+        // v3.35：在线功能配置（空 = 不联网）
+        public static bool AutoImportChest = true;   // 抓包后自动写进箱子内容（v3.40）
+        public static bool AutoCapture = true;       // 开机立刻全量抓包（v3.47）
+        public static int LoginX = -1, LoginY = -1;  // v3.98 4399 登录框账号输入框的屏幕坐标
+        // v3.99：相对游戏窗口左上角的坐标，换窗口位置不用重新标定
+        public static int AccRX = -1, AccRY = -1, CloseRX = -1, CloseRY = -1;
+        public static bool AccSet, CloseSet;   // 是否已标定（相对坐标可能为负，不能用 -1 判断）
+        public static string ServerName = "";        // 当前区服名（聊天归属用，v3.40）
+        // v4.37：GitHub 为主源（发版会同步推上去），Gitee 镜像作备用；用户清空则完全不联网
+        // 之前 Gitee 为主，但镜像长期停在 3.45，导致更新检查永远看不到新版本
+        public static string UpdateBase = "https://raw.githubusercontent.com/YanTian-happy/NKhub/main/docs";
+        public static string UpdateBaseAlt = "https://gitee.com/YanT114514/nkhub/raw/main/docs";
+        public static string FeedbackUrl = "";
+        public static bool AutoCheckUpdate = true;
+        static string _settingsPath = "";
+
+        /// <summary>读取本地设置（%APPDATA%\NkHub\data\settings.json）</summary>
+        public static void InitSettings(string dataDir)
+        {
+            try
+            {
+                _settingsPath = Path.Combine(dataDir, "settings.json");
+                if (!File.Exists(_settingsPath)) return;
+                var d = Store.Ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(_settingsPath, Encoding.UTF8));
+                object v;
+                if (d != null && d.TryGetValue("minimizeToTray", out v))
+                    MinimizeToTray = Convert.ToBoolean(v);
+                if (d != null && d.TryGetValue("autoImportChest", out v))
+                    AutoImportChest = Convert.ToBoolean(v);
+                if (d != null && d.TryGetValue("autoCapture", out v))
+                    AutoCapture = Convert.ToBoolean(v);
+                if (d != null && d.TryGetValue("loginX", out v))
+                    LoginX = Convert.ToInt32(v);
+                if (d != null && d.TryGetValue("loginY", out v))
+                    LoginY = Convert.ToInt32(v);
+                if (d != null && d.TryGetValue("accRX", out v)) AccRX = Convert.ToInt32(v);
+                if (d != null && d.TryGetValue("accRY", out v)) AccRY = Convert.ToInt32(v);
+                if (d != null && d.TryGetValue("closeRX", out v)) CloseRX = Convert.ToInt32(v);
+                if (d != null && d.TryGetValue("closeRY", out v)) CloseRY = Convert.ToInt32(v);
+                if (d != null && d.TryGetValue("accSet", out v)) AccSet = Convert.ToBoolean(v);
+                if (d != null && d.TryGetValue("closeSet", out v)) CloseSet = Convert.ToBoolean(v);
+                if (d != null && d.TryGetValue("serverName", out v))
+                    ServerName = Convert.ToString(v) ?? "";
+                if (d != null && d.TryGetValue("updateBase", out v))
+                    UpdateBase = Convert.ToString(v) ?? "";
+                if (d != null && d.TryGetValue("updateBaseAlt", out v))
+                    UpdateBaseAlt = Convert.ToString(v) ?? "";
+                if (d != null && d.TryGetValue("feedbackUrl", out v))
+                    FeedbackUrl = Convert.ToString(v) ?? "";
+                if (d != null && d.TryGetValue("autoCheckUpdate", out v))
+                    AutoCheckUpdate = Convert.ToBoolean(v);
+            }
+            catch { }
+        }
+
+        /// <summary>保存设置并回写到 settings.json</summary>
+        public static object SaveSettings(Dictionary<string, object> d)
+        {
+            try
+            {
+                // 先算到局部变量：校验不过时不能把内存里的设置改脏（v3.35 踩过：
+                // 填了个 http://evil.example.com 被拒绝保存，界面却显示成这个地址）
+                bool minimize = MinimizeToTray;
+                bool autoCheck = AutoCheckUpdate;
+                string updateBase = UpdateBase ?? "";
+                string updateBaseAlt = UpdateBaseAlt ?? "";
+                string feedbackUrl = FeedbackUrl ?? "";
+
+                if (d != null && d.ContainsKey("minimizeToTray"))
+                    minimize = Convert.ToBoolean(d["minimizeToTray"]);
+                bool autoImport = AutoImportChest;
+                bool autoCapture = AutoCapture;
+                string serverName = ServerName ?? "";
+                if (d != null && d.ContainsKey("autoImportChest"))
+                    autoImport = Convert.ToBoolean(d["autoImportChest"]);
+                if (d != null && d.ContainsKey("autoCapture"))
+                    autoCapture = Convert.ToBoolean(d["autoCapture"]);
+                if (d != null && d.ContainsKey("serverName"))
+                    serverName = (Convert.ToString(d["serverName"]) ?? "").Trim();
+                if (d != null && d.ContainsKey("updateBase"))
+                    updateBase = Online.NormalizeBase(Convert.ToString(d["updateBase"]));
+                if (d != null && d.ContainsKey("updateBaseAlt"))
+                    updateBaseAlt = Online.NormalizeBase(Convert.ToString(d["updateBaseAlt"]));
+                if (d != null && d.ContainsKey("feedbackUrl"))
+                    feedbackUrl = (Convert.ToString(d["feedbackUrl"]) ?? "").Trim();
+                if (d != null && d.ContainsKey("autoCheckUpdate"))
+                    autoCheck = Convert.ToBoolean(d["autoCheckUpdate"]);
+
+                // 地址只接受 https（或本机 http），存之前就挡掉，别等到请求时才报错
+                if (updateBase.Length > 0 && !Net.Allowed(updateBase))
+                    return new { ok = false, message = "更新源必须是 https 地址（本机调试可用 http://127.0.0.1）" };
+                if (updateBaseAlt.Length > 0 && !Net.Allowed(updateBaseAlt))
+                    return new { ok = false, message = "备用更新源必须是 https 地址" };
+                if (feedbackUrl.Length > 0 && !Net.Allowed(feedbackUrl))
+                    return new { ok = false, message = "反馈地址必须是 https 地址（本机调试可用 http://127.0.0.1）" };
+
+                MinimizeToTray = minimize;
+                AutoImportChest = autoImport;
+                AutoCapture = autoCapture;
+                if (d != null && d.ContainsKey("loginX")) LoginX = Convert.ToInt32(d["loginX"]);
+                if (d != null && d.ContainsKey("loginY")) LoginY = Convert.ToInt32(d["loginY"]);
+                if (d != null && d.ContainsKey("accRX")) AccRX = Convert.ToInt32(d["accRX"]);
+                if (d != null && d.ContainsKey("accRY")) AccRY = Convert.ToInt32(d["accRY"]);
+                if (d != null && d.ContainsKey("closeRX")) CloseRX = Convert.ToInt32(d["closeRX"]);
+                if (d != null && d.ContainsKey("closeRY")) CloseRY = Convert.ToInt32(d["closeRY"]);
+                if (d != null && d.ContainsKey("accSet")) AccSet = Convert.ToBoolean(d["accSet"]);
+                if (d != null && d.ContainsKey("closeSet")) CloseSet = Convert.ToBoolean(d["closeSet"]);
+                ServerName = serverName;
+                AutoCheckUpdate = autoCheck;
+                UpdateBase = updateBase;
+                UpdateBaseAlt = updateBaseAlt;
+                FeedbackUrl = feedbackUrl;
+
+                if (_settingsPath.Length == 0)
+                    _settingsPath = Path.Combine(Store.DataDir, "settings.json");
+
+                var o = new Dictionary<string, object>
+                {
+                    { "minimizeToTray", MinimizeToTray },
+                    { "autoImportChest", AutoImportChest },
+                    { "autoCapture", AutoCapture },
+                    { "loginX", LoginX },
+                    { "loginY", LoginY },
+                    { "accRX", AccRX },
+                    { "accRY", AccRY },
+                    { "closeRX", CloseRX },
+                    { "closeRY", CloseRY },
+                    { "accSet", AccSet },
+                    { "closeSet", CloseSet },
+                    { "serverName", ServerName ?? "" },
+                    { "updateBase", UpdateBase ?? "" },
+                    { "updateBaseAlt", UpdateBaseAlt ?? "" },
+                    { "feedbackUrl", FeedbackUrl ?? "" },
+                    { "autoCheckUpdate", AutoCheckUpdate }
+                };
+                File.WriteAllText(_settingsPath, Store.Ser.Serialize(o), new UTF8Encoding(false));
+                string msg;
+                if (!MinimizeToTray) msg = "关窗将直接退出程序";
+                else msg = "关窗将最小化到托盘";
+                return new
+                {
+                    ok = true,
+                    message = msg,
+                    minimizeToTray = MinimizeToTray,
+                    autoImportChest = AutoImportChest,
+                autoCapture = AutoCapture,
+                loginX = LoginX,
+                loginY = LoginY,
+                    serverName = ServerName ?? "",
+                    updateBase = UpdateBase ?? "",
+                updateBaseAlt = UpdateBaseAlt ?? "",
+                    feedbackUrl = FeedbackUrl ?? "",
+                    autoCheckUpdate = AutoCheckUpdate
+                };
+            }
+            catch (Exception ex) { return new { ok = false, message = "保存失败：" + ex.Message }; }
+        }
+
+        public static object SettingsJson()
+        {
+            return new
+            {
+                minimizeToTray = MinimizeToTray,
+                autoImportChest = AutoImportChest,
+                autoCapture = AutoCapture,
+                serverName = ServerName ?? "",
+                updateBase = UpdateBase ?? "",
+                updateBaseAlt = UpdateBaseAlt ?? "",
+                feedbackUrl = FeedbackUrl ?? "",
+                autoCheckUpdate = AutoCheckUpdate,
+                chatDir = Store.ChatDir ?? ""      // 供前端回填，别在 HTML 里硬编码路径
+            };
+        }
+
+        /// <summary>v4.02：原始聊天候选（诊断频道编号用，最多 300 条）</summary>
+        public static readonly List<object> RawChatCandidates = new List<object>();
+
+        public static void AddRawCandidate(int ch, string content, string headHex)
+        {
+            lock (RawChatCandidates)
+            {
+                if (RawChatCandidates.Count > 300) RawChatCandidates.RemoveAt(0);
+                RawChatCandidates.Add(new
+                {
+                    t = DateTime.Now.ToString("HH:mm:ss"),
+                    ch,
+                    content = content ?? "",
+                    head = headHex ?? ""
+                });
+            }
+        }
+
+        public static readonly List<ChatEntry> LiveChats = new List<ChatEntry>();
+        static readonly HashSet<string> _chatSeen = new HashSet<string>();
+        public static readonly object ChatLock = new object();
+        public static string Status = "未启动";
+        public static string LearnDir = "";
+        public static long Packets, TcpFrames, Matched, Bytes;
+        public static DateTime StartedAt;
+        public static string FilterIp = "";
+        public static int FilterPort = 0;
+        public static bool AllTraffic;
+
+        static Socket _sock;
+        static Thread _th;
+        static Thread _flushTh;
+        static readonly object Lock = new object();
+        static StreamWriter _dump;
+        static readonly List<Candidate> Cand = new List<Candidate>();
+        static int _candId;
+
+        // ---- 流重组与箱子重建 ----
+        public static readonly Dictionary<string, StreamBuf> Streams = new Dictionary<string, StreamBuf>();
+        public static readonly Dictionary<string, CapturedChest> Chests = new Dictionary<string, CapturedChest>();
+        public const int MaxStreamBytes = 4 * 1024 * 1024;
+
+        /// <summary>v4.03：XMPP(5222) 单独缓冲，附近/队伍等频道走这里，XML 明文</summary>
+        public class XmppBuf
+        {
+            public byte[] Buf = new byte[0];
+            public int Scanned;
+        }
+
+        public static readonly Dictionary<string, XmppBuf> XmppStreams = new Dictionary<string, XmppBuf>();
+
+        public class StreamBuf
+        {
+            public MemoryStream Buf = new MemoryStream();
+            public int Scanned;                 // 容器扫描位置
+            public int ChatScanned;             // 聊天扫描位置
+            // 跨帧续接状态
+            public int pcx, pcy, pcz;
+            public bool HasPos;                 // 是否解析到过玩家位置（否则坐标未知）
+            // v3.70 重构：流式累积器（不依赖任何外层包裹格式）
+            public Dictionary<int, string[]> Items = new Dictionary<int, string[]>();
+            public Dictionary<int, string> Elf = new Dictionary<int, string>();
+            public int CurX, CurY, CurZ;
+            public bool CurHasPos;
+            public bool IsShelf;   // v4.30：这一段里出现了「价格物品」字段 → 杂货架
+            public Dictionary<int, int> Dur = new Dictionary<int, int>();      // v0.10.12 槽位→已损耗耐久
+            public Dictionary<int, string> Gems = new Dictionary<int, string>(); // v0.10.12 槽位→宝石载荷
+            public Dictionary<int, string> Ench = new Dictionary<int, string>(); // v0.10.13 槽位→词条 id 列表（逗号分隔）
+            public bool CurIsContainer;   // v4.32：坐标后面紧跟 0x12 长度域 = 容器报文（可能是空箱子）
+            public DateTime LastItemAt = DateTime.MinValue;
+            public int StreamScan;              // 已扫到的字节位置
+        }
+
+        public class CapturedChest
+        {
+            public string Sig = "";
+            public string Name = "";   // 用户命名
+            public int cx, cy, cz;     // 容器包自带的方块坐标（v3.37 起精确到箱子）
+            public bool HasCoord;      // false = 没解析到坐标，界面显示「未知」而不是 0,0,0
+            public bool Stall;         // v4.29：同一段字节里出现了摊位方块 id（default:stall*）
+            public Dictionary<int, string[]> Slots = new Dictionary<int, string[]>(); // slot -> [itemId, count]
+            public Dictionary<int, string> Elf = new Dictionary<int, string>();        // v3.91: slot -> code|suit|lvl|raw
+            public Dictionary<int, int> Dur = new Dictionary<int, int>();              // v0.10.12: slot -> 已损耗耐久
+            public Dictionary<int, string> Gems = new Dictionary<int, string>();       // v0.10.12: slot -> uid|id:lvl,...
+            public Dictionary<int, string> Ench = new Dictionary<int, string>();       // v0.10.13: slot -> 词条id,词条id
+            public DateTime First = DateTime.Now;
+            public DateTime Last = DateTime.Now;
+            public int CoordHits;
+            public string Coord { get { return cx + "," + cy + "," + cz; } }
+        }
+
+        // 物品 id：命名空间:名称，如 default:alcohol / farming:tomato
+        /// <summary>
+        /// v0.11.4：玩家装备栏/资料面板会被伪装成容器抓进来。
+        /// 判据（据游戏规则）：精灵装备 **等级 0 不绑定**（可以放进箱子），
+        /// **等级 ≥ 1 就绑定到玩家**，不可能出现在箱子里。
+        /// 所以只要发现「等级 ≥ 1 的精灵装备」，这个容器就是玩家面板，整段丢弃。
+        /// 数据里精灵等级来自 field19 的 elf 解析（code|suit|lvl|raw）。
+        /// </summary>
+        static bool LooksLikePlayerPanel(Dictionary<int, string[]> slots, Dictionary<int, string> elf)
+        {
+            if (slots == null) return false;
+            foreach (var kv in slots)
+            {
+                string id = (kv.Value != null && kv.Value.Length > 0) ? (kv.Value[0] ?? "") : "";
+                if (id.IndexOf("fairy_equip_", StringComparison.Ordinal) < 0) continue;
+                int lvl = 0;
+                string ev;
+                if (elf != null && elf.TryGetValue(kv.Key, out ev) && !string.IsNullOrEmpty(ev))
+                {
+                    var p = ev.Split('|');
+                    if (p.Length >= 3) int.TryParse(p[2], out lvl);
+                }
+                if (lvl >= 1) return true;   // 已绑定 → 玩家面板
+            }
+            // v0.11.5：玩家装备栏只有 6 个部位（头/身/腿/脚/副手/戒指），
+            // 且清一色是装备。真箱子最少 8 格、物品混杂。
+            if (false && slots.Count > 0 && slots.Count <= 6)   // v0.11.6 停用：真箱子只有 3~5 件装备时会被误删
+            {
+                bool allEquip = true;
+                foreach (var kv in slots)
+                {
+                    string id2 = (kv.Value != null && kv.Value.Length > 0) ? (kv.Value[0] ?? "") : "";
+                    if (!(id2.StartsWith("weaponry:", StringComparison.Ordinal) ||
+                          id2.StartsWith("armory:", StringComparison.Ordinal)))
+                    { allEquip = false; break; }
+                }
+                if (allEquip) return true;
+            }
+            return false;
+        }
+
+        /// <summary>被丢弃的「玩家装备栏」次数</summary>
+        public static long PlayerPanelSkipped = 0;
+        /// <summary>最近一个容器的类型值（7/8=30格储物箱，28=150格海盗箱；0=未知）</summary>
+        public static int ContainerType = 0;
+
+        static readonly Regex ItemRx = new Regex(
+            @"^[a-z][a-z0-9_]{1,15}:[a-z0-9_]+$", RegexOptions.Compiled);
+
+        // ---- 持久化 ----
+        static string _storePath = "";
+        static volatile bool _dirty;
+
+        public static void InitStorage(string baseDir)
+        {
+            string dir = Store.DataDir;
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            _storePath = Path.Combine(dir, "captured.json");
+            Load();
+        }
+
+        static void Load()
+        {
+            try
+            {
+                if (_storePath.Length == 0 || !File.Exists(_storePath)) return;
+                var d = Store.Ser.Deserialize<Dictionary<string, object>>(
+                    File.ReadAllText(_storePath, Encoding.UTF8));
+                object arr;
+                if (!d.TryGetValue("containers", out arr)) return;
+                var list = arr as System.Collections.IEnumerable;
+                if (list == null) return;
+                int n = 0;
+                foreach (var o in list)
+                {
+                    var m = o as Dictionary<string, object>;
+                    if (m == null) continue;
+                    var cc = new CapturedChest
+                    {
+                        Sig = Str(m, "key"),
+                        Name = Str(m, "name"),
+                        cx = Int(m, "x"), cy = Int(m, "y"), cz = Int(m, "z"),
+                        CoordHits = Int(m, "hits"),
+                        HasCoord = Str(m, "hasCoord") == "True"
+                    };
+                    // 老数据没有 hasCoord 字段：坐标非 0 就当成有效，避免升级后全显示「未知」
+                    if (!cc.HasCoord && (cc.cx != 0 || cc.cy != 0 || cc.cz != 0)) cc.HasCoord = true;
+                    DateTime dt;
+                    if (DateTime.TryParse(Str(m, "first"), out dt)) cc.First = dt;
+                    if (DateTime.TryParse(Str(m, "last"), out dt)) cc.Last = dt;
+                    object do2;
+                    if (m.TryGetValue("dur", out do2) && do2 is System.Collections.IEnumerable)
+                    {
+                        foreach (var di in (System.Collections.IEnumerable)do2)
+                        {
+                            var dm = di as Dictionary<string, object>;
+                            if (dm == null) continue;
+                            int dv = Int(dm, "val");
+                            if (dv > 0) cc.Dur[Int(dm, "slot")] = dv;
+                        }
+                    }
+                    object eo2;
+                    if (m.TryGetValue("ench", out eo2) && eo2 is System.Collections.IEnumerable)
+                    {
+                        foreach (var ei in (System.Collections.IEnumerable)eo2)
+                        {
+                            var em = ei as Dictionary<string, object>;
+                            if (em == null) continue;
+                            string ev = Str(em, "val");
+                            if (!string.IsNullOrEmpty(ev)) cc.Ench[Int(em, "slot")] = ev;
+                        }
+                    }
+                    object go2;
+                    if (m.TryGetValue("gems", out go2) && go2 is System.Collections.IEnumerable)
+                    {
+                        foreach (var gi in (System.Collections.IEnumerable)go2)
+                        {
+                            var gm = gi as Dictionary<string, object>;
+                            if (gm == null) continue;
+                            string gv = Str(gm, "val");
+                            if (!string.IsNullOrEmpty(gv)) cc.Gems[Int(gm, "slot")] = gv;
+                        }
+                    }
+                    object eo;
+                    if (m.TryGetValue("elf", out eo) && eo is System.Collections.IEnumerable)
+                    {
+                        foreach (var ei in (System.Collections.IEnumerable)eo)
+                        {
+                            var em = ei as Dictionary<string, object>;
+                            if (em == null) continue;
+                            string eval = Str(em, "val");
+                            if (!string.IsNullOrEmpty(eval)) cc.Elf[Int(em, "slot")] = eval;
+                        }
+                    }
+                    object so;
+                    if (m.TryGetValue("slots", out so) && so is System.Collections.IEnumerable)
+                    {
+                        foreach (var si in (System.Collections.IEnumerable)so)
+                        {
+                            var sm = si as Dictionary<string, object>;
+                            if (sm == null) continue;
+                            int slot = Int(sm, "slot");
+                            cc.Slots[slot] = new[] { Str(sm, "id"), Int(sm, "count").ToString() };
+                        }
+                    }
+                    if (cc.Sig.Length > 0 && cc.Slots.Count > 0) { Chests[cc.Sig] = cc; n++; }
+                }
+                Status = n > 0 ? ("已载入 " + n + " 个历史箱子") : Status;
+            }
+            catch { /* 损坏则忽略 */ }
+        }
+
+        static string Str(Dictionary<string, object> m, string k)
+        {
+            object v; return (m.TryGetValue(k, out v) && v != null) ? Convert.ToString(v) : "";
+        }
+        static int Int(Dictionary<string, object> m, string k)
+        {
+            object v; if (!m.TryGetValue(k, out v) || v == null) return 0;
+            int x; int.TryParse(Convert.ToString(v), out x); return x;
+        }
+
+        public static void Save(bool force = false)
+        {
+            if (_storePath.Length == 0) return;
+            if (!_dirty && !force) return;
+            try
+            {
+                List<object> list;
+                lock (Lock)
+                {
+                    list = Chests.Values.Select(c => (object)new
+                    {
+                        key = c.Sig,
+                        name = c.Name,
+                        x = c.cx, y = c.cy, z = c.cz,
+                        hasCoord = c.HasCoord,
+                        first = c.First.ToString("o"),
+                        last = c.Last.ToString("o"),
+                        hits = c.CoordHits,
+                        slots = c.Slots.OrderBy(k => k.Key)
+                                 .Select(k => new { slot = k.Key, id = k.Value[0], count = long.Parse(k.Value[1]) })
+                                 .ToList(),
+                        // v0.10.08：附魔/宝石信息也要落盘，否则重启后装备详情全空
+                        elf = c.Elf.OrderBy(k => k.Key)
+                                 .Select(k => new { slot = k.Key, val = k.Value }).ToList(),
+                        // v0.10.12：耐久（已损耗）与宝石载荷也要落盘
+                        dur = c.Dur.OrderBy(k => k.Key)
+                                 .Select(k => new { slot = k.Key, val = k.Value }).ToList(),
+                        gems = c.Gems.OrderBy(k => k.Key)
+                                 .Select(k => new { slot = k.Key, val = k.Value }).ToList(),
+                        ench = c.Ench.OrderBy(k => k.Key)
+                                 .Select(k => new { slot = k.Key, val = k.Value }).ToList()
+                    }).ToList();
+                }
+                var json = Store.Ser.Serialize(new { version = 1, savedAt = DateTime.Now.ToString("o"), containers = list });
+                string tmp = _storePath + ".tmp";
+                File.WriteAllText(tmp, json, new UTF8Encoding(false));
+                if (File.Exists(_storePath)) File.Delete(_storePath);
+                File.Move(tmp, _storePath);
+                _dirty = false;
+            }
+            catch { }
+        }
+
+        public static string Rename(string key, string name)
+        {
+            lock (Lock)
+            {
+                CapturedChest c;
+                if (!Chests.TryGetValue(key, out c)) return "未找到该箱子";
+                c.Name = (name ?? "").Trim();
+                _dirty = true;
+            }
+            Save();
+            return "已命名";
+        }
+
+        public static string Delete(string key)
+        {
+            lock (Lock)
+            {
+                if (!Chests.Remove(key)) return "未找到该箱子";
+                _dirty = true;
+            }
+            Save();
+            return "已删除";
+        }
+
+        /// <summary>v3.54：按连接统计流量，用来判断「开箱数据走哪条连接」</summary>
+        public class FlowStat
+        {
+            public string key;
+            public string remote;      // 对端 ip:port（只保留服务器一侧）
+            public long frames, bytes, hits;
+            public DateTime first, last;
+        }
+
+        public static readonly Dictionary<string, FlowStat> Flows = new Dictionary<string, FlowStat>();
+
+        public class Candidate
+        {
+            public int id;
+            public string time;
+            public string dir;
+            public int length;
+            public int itemHits;
+            public string sample;      // 提取到的 default: 串
+            public string hexHead;
+        }
+
+        /// <summary>
+        /// v3.47：开机即抓包。新手不用理解 IP/端口/开关，直接全量抓，箱子聊天一起收。
+        /// 失败（没管理员权限等）只记状态，不弹窗、不影响启动。
+        /// </summary>
+        public static string AutoStart()
+        {
+            try
+            {
+                if (!AutoCapture) return "已关闭开机抓包";
+                if (Running) return "已在抓包";
+                CaptureChest = true;
+                CaptureChat = true;
+                return Start("", 0, true);
+            }
+            catch (Exception ex) { return "自动抓包失败：" + ex.Message; }
+        }
+
+        public static string Start(string serverIp, int port, bool all)
+        {
+            if (Running) return "已在运行";
+            FilterIp = serverIp ?? "";
+            FilterPort = port;
+            AllTraffic = all;
+            // 记录当前目标服务器名（聊天报文本身不含服务器字段，用连接目标归属）
+            CurrentServerName = GuessServerByIp(FilterIp);
+
+            try
+            {
+                string localIp = LocalIpFor(FilterIp.Length > 0 ? FilterIp : "223.5.5.5");
+                _sock = new Socket(AddressFamily.InterNetwork, SocketType.Raw, ProtocolType.IP);
+                _sock.Bind(new IPEndPoint(IPAddress.Parse(localIp), 0));
+                _sock.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.HeaderIncluded, true);
+                // SIO_RCVALL
+                _sock.IOControl(unchecked((int)0x98000001), new byte[] { 1, 0, 0, 0 }, null);
+                _sock.ReceiveBufferSize = 8 * 1024 * 1024;
+            }
+            catch (Exception ex)
+            {
+                Status = "启动失败: " + ex.Message;
+                return "启动失败（需要管理员权限）: " + ex.Message;
+            }
+
+            LearnDir = Path.Combine(Store.DataDir, "dump");
+            Directory.CreateDirectory(LearnDir);
+            string fp = Path.Combine(LearnDir,
+                "capture_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".log");
+            _dump = new StreamWriter(fp, false, new UTF8Encoding(false)) { AutoFlush = true };
+            _dump.WriteLine("# NkHub capture  " + DateTime.Now);
+            _dump.WriteLine("# filterIp=" + FilterIp + " port=" + FilterPort + " all=" + AllTraffic);
+
+            lock (Lock) { Cand.Clear(); _candId = 0; }
+            lock (Flows) Flows.Clear();
+            Packets = TcpFrames = Matched = Bytes = 0;
+            StartedAt = DateTime.Now;
+            Running = true;
+            Status = "抓包中（" + (CaptureChest ? "箱子" : "") + (CaptureChat ? (CaptureChest ? "＋聊天" : "聊天") : "") + "）";
+
+            // v3.70：空闲流冲刷（箱子只有最后一帧时也要落库）
+            _flushTh = new Thread(() =>
+            {
+                while (Running)
+                {
+                    Thread.Sleep(120);   // v0.12.3：原来 700ms，大箱子（150格）落盘要等一整拍，体感明显延迟
+                    try
+                    {
+                        List<StreamBuf> snapshot;
+                        lock (Lock) snapshot = Streams.Values.ToList();
+                        foreach (var sb in snapshot)
+                        {
+                            lock (sb) { FlushStreamIfIdle(sb, false); }
+                        }
+                    }
+                    catch { }
+                }
+            }) { IsBackground = true, Name = "nk-flush" };
+            _flushTh.Start();
+
+            _th = new Thread(Loop) { IsBackground = true, Name = "nk-capture" };
+            _th.Start();
+
+            return "已开始 · 输出 " + fp;
+        }
+
+        public static string Stop()
+        {
+            if (!Running) return "未在运行";
+            Running = false;
+            try { if (_sock != null) _sock.Close(); } catch { }
+            try { if (_dump != null) { _dump.WriteLine("# stop " + DateTime.Now); _dump.Flush(); _dump.Close(); } } catch { }
+            Status = "已停止";
+            return "已停止";
+        }
+
+        static string LocalIpFor(string dst)
+        {
+            try
+            {
+                using (var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp))
+                {
+                    s.Connect(dst, 53);
+                    return ((IPEndPoint)s.LocalEndPoint).Address.ToString();
+                }
+            }
+            catch { return "0.0.0.0"; }
+        }
+
+        static void Loop()
+        {
+            var buf = new byte[65535];
+            while (Running)
+            {
+                int n;
+                try { n = _sock.Receive(buf); }
+                catch { if (!Running) break; continue; }
+
+                Packets++;
+                Bytes += n;
+                if (n < 20) continue;
+
+                int ihl = (buf[0] & 0x0F) * 4;
+                if (buf[9] != 6) continue;                    // 只处理 TCP
+                string src = new IPAddress(buf.Skip(12).Take(4).ToArray()).ToString();
+                string dst = new IPAddress(buf.Skip(16).Take(4).ToArray()).ToString();
+
+                if (!AllTraffic)
+                {
+                    if (FilterIp.Length > 0 && src != FilterIp && dst != FilterIp) continue;
+                }
+
+                int tcp = ihl;
+                if (n < tcp + 20) continue;
+                int sport = (buf[tcp] << 8) | buf[tcp + 1];
+                int dport = (buf[tcp + 2] << 8) | buf[tcp + 3];
+                int off = ((buf[tcp + 12] >> 4) & 0x0F) * 4;
+                int plen = n - tcp - off;
+                if (plen <= 0) continue;
+
+                if (FilterPort > 0 && sport != FilterPort && dport != FilterPort) continue;
+
+                TcpFrames++;
+
+                var payload = new byte[plen];
+                Buffer.BlockCopy(buf, tcp + off, payload, 0, plen);
+                var dec = new byte[plen];
+                for (int k = 0; k < plen; k++) dec[k] = (byte)(payload[k] ^ XorKey);
+
+                // v4.03：5222 是 XMPP（附近/队伍/私聊），明文 XML，单独喂
+                if (sport == 5222 || dport == 5222)
+                {
+                    try { FeedXmpp(src + ":" + sport + "->" + dst + ":" + dport, payload); } catch { }
+                }
+
+                var hits = FindItemIds(dec);
+                bool isCandidate = hits.Count > 0;
+                if (isCandidate) Matched++;
+
+                // 把帧喂给流重组（箱子 + 聊天都从这里进去）
+                bool targetedNow = FilterIp.Length > 0 || FilterPort > 0;
+                // v3.86：全量抓包时必须喂「所有」帧。
+                // 之前判断写在里层，外层还要求 isCandidate（帧里得有物品 id），
+                // 结果聊天帧永远进不来 → 聊天一条都抓不到。
+                bool feedAll = FilterIp.Length == 0 && FilterPort == 0;
+                if (isCandidate || targetedNow || feedAll)
+                {
+                    string skey = src + ":" + sport + "->" + dst + ":" + dport;
+                    if (feedAll || src == FilterIp || dport == FilterPort || sport == FilterPort)
+                        Feed(skey, dec);
+                }
+
+                string dirTag = (src == FilterIp) ? "S>C" : "C>S";
+                _dump.WriteLine(string.Format("{0} {1} {2}:{3}->{4}:{5} len={6} hits={7}",
+                    DateTime.Now.ToString("HH:mm:ss.fff"), dirTag, src, sport, dst, dport, plen, hits.Count));
+                _dump.WriteLine("  HEX " + Hex(payload, 160));
+                _dump.WriteLine("  XOR " + Hex(dec, 160));
+                if (isCandidate)
+                    _dump.WriteLine("  ITEM " + string.Join(" | ", hits.Take(12).ToArray()));
+
+                // 定向模式（指定了 IP 或端口）时全帧写完整解密数据，保证流重组不断档
+                bool targeted = FilterIp.Length > 0 || FilterPort > 0;
+                if (isCandidate || targeted)
+                    _dump.WriteLine("  FULL " + Hex(dec, dec.Length));
+
+                // v3.54：累计每条连接的帧数/字节/命中数
+                try
+                {
+                    string flowKey = src + ":" + sport + ">" + dst + ":" + dport;
+                    string remote;
+                    if (dport == 4001 || dport < sport) remote = dst + ":" + dport;
+                    else remote = src + ":" + sport;
+                    lock (Flows)
+                    {
+                        FlowStat fs;
+                        if (!Flows.TryGetValue(flowKey, out fs))
+                        {
+                            fs = new FlowStat { key = flowKey, remote = remote, first = DateTime.Now };
+                            Flows[flowKey] = fs;
+                        }
+                        fs.frames++;
+                        fs.bytes += plen;
+                        if (hits.Count > 0) fs.hits++;
+                        fs.last = DateTime.Now;
+                    }
+                }
+                catch { }
+
+                if (isCandidate && Cand.Count < 3000)
+                {
+                    lock (Lock)
+                    {
+                        Cand.Add(new Candidate
+                        {
+                            id = ++_candId,
+                            time = DateTime.Now.ToString("HH:mm:ss"),
+                            dir = dirTag,
+                            length = plen,
+                            itemHits = hits.Count,
+                            sample = string.Join(",", hits.Take(6).ToArray()),
+                            hexHead = Hex(dec, 96)
+                        });
+                    }
+                }
+            }
+        }
+
+        /// <summary>在解密后的字节里找 命名空间:名称 形式的物品 id</summary>
+        static List<string> FindItemIds(byte[] data)
+        {
+            var res = new List<string>();
+            int i = 0, n = data.Length;
+            while (i < n)
+            {
+                byte c = data[i];
+                bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                          (c >= '0' && c <= '9') || c == '_' || c == ':';
+                if (!ok) { i++; continue; }
+                int s = i;
+                while (i < n)
+                {
+                    byte d = data[i];
+                    if ((d >= 'a' && d <= 'z') || (d >= 'A' && d <= 'Z') ||
+                        (d >= '0' && d <= '9') || d == '_' || d == ':') i++;
+                    else break;
+                }
+                if (i - s >= 8 && i - s <= 48)
+                {
+                    string cand = Encoding.ASCII.GetString(data, s, i - s);
+                    if (ItemRx.IsMatch(cand) && !res.Contains(cand)) res.Add(cand);
+                }
+            }
+            return res;
+        }
+
+        static string Hex(byte[] b, int max)
+        {
+            int n = Math.Min(b.Length, max);
+            var sb = new StringBuilder(n * 2);
+            for (int i = 0; i < n; i++) sb.Append(b[i].ToString("x2"));
+            if (b.Length > max) sb.Append("…");
+            return sb.ToString();
+        }
+
+        /// <summary>把解密后的下行数据追加到流缓冲，按长度块解析容器内容</summary>
+        static void Feed(string key, byte[] dec)
+        {
+            StreamBuf sb;
+            lock (Lock)
+            {
+                if (!Streams.TryGetValue(key, out sb))
+                {
+                    sb = new StreamBuf();
+                    Streams[key] = sb;
+                }
+            }
+
+            lock (sb)
+            {
+                int oldLen = (int)sb.Buf.Length;
+                if (oldLen > MaxStreamBytes)
+                {
+                    byte[] all = sb.Buf.ToArray();
+                    int keep = MaxStreamBytes / 2;
+                    sb.Buf = new MemoryStream();
+                    sb.Buf.Write(all, all.Length - keep, keep);
+                    sb.Scanned = 0;
+                    sb.StreamScan = Math.Max(0, sb.StreamScan - (all.Length - keep));
+                    if (sb.StreamScan < 0) sb.StreamScan = 0;
+                    // v3.85: trim must also rewind ChatScanned, otherwise it stays
+                    // larger than total and ScanChat never scans anything again.
+                    sb.ChatScanned = Math.Max(0, sb.ChatScanned - (all.Length - keep));
+                }
+                sb.Buf.Write(dec, 0, dec.Length);
+                // v4.29：杂货架（摊位方块）的 id 若出现在这段字节里，就记下来，
+                // 随后 EmitContainer 会把同段的容器标成货架 —— 不依赖容量/格子数
+                if (HasStallBlockId(dec)) _stallSeenAt = DateTime.UtcNow;
+
+                byte[] buf = sb.Buf.GetBuffer();
+                int total = (int)sb.Buf.Length;
+
+                // 2) 聊天抓包（v3.86：v3.70 重写箱子扫描时误删了这行，
+                //    导致聊天一条都进不来——箱子能抓、聊天全丢）
+                if (CaptureChat) ScanChat(sb, buf, total);
+
+                // ===== v3.70 重构：流式物品扫描（不依赖包裹格式）=====
+                // 旧实现要求「12 大块 + 0x0A 开头 + 长度>=200」，换个箱子格式就全丢。
+                // 新实现直接在字节流里收集两类东西：
+                //   1) 坐标头 08 x 10 y 18 z（裸的或包着的都能认）
+                //   2) 物品记录 12 len [08 格 12 物品id 18 数量]
+                // 收集到的东西按「最近一次坐标」归属，流空闲 1.2 秒就落库。
+                if (CaptureChest)
+                {
+                    Server.FramesScanned++;
+                    int from = Math.Max(0, sb.StreamScan - 64);
+                    if (from < total)
+                        ScanStreamItems(sb, buf, from, total);
+                    sb.StreamScan = total;
+                    // v3.76：不等空闲——这一帧解析到东西就立刻落库并推送，
+                    // 同一箱子后续帧按坐标合并，界面能看到逐步填充。
+                    if (sb.Items.Count > 0) FlushStreamIfIdle(sb, true);
+                    else FlushStreamIfIdle(sb, false);
+                }
+                sb.Scanned = total;
+            }
+        }
+
+        // v4.29：摊位方块 id（杂货架及其变种）；命中则把同段容器标成货架
+        static DateTime _stallSeenAt = DateTime.MinValue;
+        public static long StallSkipped = 0;    // v4.31：被丢弃的货架次数
+        public static long CoordsSeen = 0;      // v4.34：扫到坐标的次数
+        public static long ContainerFlags = 0;  // v4.34：坐标后紧跟 0x12 长度域（判定为容器报文）
+        public static long EmptyEmitted = 0;    // v4.34：0 件容器也落库的次数
+        public static System.Collections.Concurrent.ConcurrentQueue<string> CoordSamples =
+            new System.Collections.Concurrent.ConcurrentQueue<string>();   // v4.35：坐标前后字节样本
+        static readonly string[] StallIds = { "default:stall", "stall_active", "stall_buy" };
+
+        /// <summary>v4.31：在一条物品记录 [from,to) 内部找价格字段</summary>
+        static bool HasPriceField(byte[] b, int from, int to)
+        {
+            for (int k = from; k + 3 < to; k++)
+                if (b[k] == 0x7A && LooksLikePriceItem(b, k, to)) return true;
+            return false;
+        }
+
+        /// <summary>v4.30：0x7A <len> "<ns:name>" —— 杂货架商品的价格物品字段</summary>
+        static bool LooksLikePriceItem(byte[] b, int i, int n)
+        {
+            if (i + 3 >= n) return false;
+            int len = b[i + 1];
+            if (len < 4 || len > 64 || i + 2 + len > n) return false;
+            int colon = -1;
+            for (int k = i + 2; k < i + 2 + len; k++)
+            {
+                byte c = b[k];
+                if (c == (byte)':') { colon = k - (i + 2); continue; }
+                bool ok = (c >= (byte)'a' && c <= (byte)'z') || (c >= (byte)'0' && c <= (byte)'9') || c == (byte)'_';
+                if (!ok) return false;
+            }
+            return colon > 0 && colon < len - 1;   // 必须是 "命名空间:名称" 形状
+        }
+
+        static bool HasStallBlockId(byte[] buf)
+        {
+            if (buf == null || buf.Length < 16) return false;
+            string t = Encoding.ASCII.GetString(buf, 0, Math.Min(buf.Length, 4096));
+            for (int i = 0; i < StallIds.Length; i++)
+                if (t.IndexOf(StallIds[i], StringComparison.Ordinal) >= 0) return true;
+            return false;
+        }
+
+        /// <summary>登记一个容器观测：按内容签名去重</summary>
+        static void EmitContainer(Dictionary<int, string[]> slots, int px, int py, int pz, bool hasCoord,
+                                  Dictionary<int, string> elf = null, bool isShelf = false,
+                                  Dictionary<int, int> dur = null, Dictionary<int, string> gems = null,
+                                  Dictionary<int, string> ench = null)
+        {
+            // v0.10.09：解析诊断（默认关）
+            try { LogParse(px, py, pz, slots ?? new Dictionary<int, string[]>(), isShelf); } catch { }
+
+            // v0.12.2：收礼箱 / 发礼箱（30 格，容量白名单挡不住）—— 出现即整段丢弃
+            try
+            {
+                foreach (var kv in slots)
+                {
+                    string iid = (kv.Value != null && kv.Value.Length > 0) ? (kv.Value[0] ?? "") : "";
+                    if (iid == "default:receive_gift_box" || iid == "default:send_gift_box"
+                        || iid.IndexOf("gift", StringComparison.OrdinalIgnoreCase) >= 0)
+                    { PlayerPanelSkipped++; return; }
+                }
+            }
+            catch { }
+
+            // v0.12.1：容量白名单 —— 只接受 30 格储物箱(7/8) 与 150 格海盗箱(28)。
+            // 玩家装备栏没有这个字段，因此自动被挡在外面（v2.5 也是这么过滤的）。
+            if (ContainerType > 0 && ContainerType != 7 && ContainerType != 8 && ContainerType != 28)
+            { PlayerPanelSkipped++; return; }
+
+            // v0.11.4：等级 ≥1 的精灵装备是绑定的 → 说明这是玩家装备栏，整段丢弃
+            if (LooksLikePlayerPanel(slots, elf)) { PlayerPanelSkipped++; return; }
+
+            // v4.32：货架连 captured.json 都不写，否则下次启动又被导入回箱子列表
+            if (isShelf) { StallSkipped++; return; }
+            var keys = slots.Keys.OrderBy(k => k)
+                .Select(k => k + ":" + slots[k][0] + ":" + slots[k][1]);
+            // v4.32：空箱子内容为空，签名必须带坐标，否则所有空箱会算成同一个
+            string raw = px + "," + py + "," + pz + "|" + string.Join("|", keys);
+            string sig;
+            using (var md5 = System.Security.Cryptography.MD5.Create())
+            {
+                var h = md5.ComputeHash(Encoding.UTF8.GetBytes(raw));
+                sig = BitConverter.ToString(h).Replace("-", "").Substring(0, 12).ToLowerInvariant();
+            }
+
+            lock (Lock)
+            {
+                CapturedChest cc = null;
+                // v3.64：扁平格式一个箱子会分成好几帧（0-46 / 47-106…），
+                // 按坐标合并成同一个箱子，否则会被当成好几个残缺箱子。
+                if (hasCoord)
+                    cc = Chests.Values.FirstOrDefault(x => x.HasCoord && x.cx == px && x.cy == py && x.cz == pz);
+                if (cc == null && !Chests.TryGetValue(sig, out cc))
+                {
+                    cc = new CapturedChest { Sig = sig, cx = px, cy = py, cz = pz, First = DateTime.Now };
+                    Chests[sig] = cc;
+                }
+                cc.Last = DateTime.Now;
+                if (dur != null) foreach (var kv in dur) cc.Dur[kv.Key] = kv.Value;   // v0.10.12
+                if (gems != null) foreach (var kv in gems) cc.Gems[kv.Key] = kv.Value;
+                if (ench != null) foreach (var kv in ench) cc.Ench[kv.Key] = kv.Value;   // v0.10.13
+                if (isShelf) cc.Stall = true;                                            // v4.30：价格字段
+                if ((DateTime.UtcNow - _stallSeenAt).TotalSeconds < 2) cc.Stall = true;   // v4.29：方块 id 兜底
+                if (hasCoord)
+                {
+                    cc.CoordHits++;
+                    cc.cx = px; cc.cy = py; cc.cz = pz;
+                    cc.HasCoord = true;
+                }
+                _dirty = true;
+                try
+                {
+                    Server.BoxSyncCount++;
+                    Server.LastBoxSync = DateTime.Now.ToString("HH:mm:ss.fff") + " (" + px + "," + py + "," + pz + ")";
+                    Server.Broadcast("box_sync", new { cx = px, cy = py, cz = pz, slots = slots.Count });
+                }
+                catch { }
+                // v3.64：按槽位并集合并（跨帧补齐），不再单纯「保留更多的那次」
+                if (hasCoord)
+                {
+                    foreach (var kv in slots) cc.Slots[kv.Key] = kv.Value;
+                    if (elf != null) foreach (var kv in elf) cc.Elf[kv.Key] = kv.Value;
+                }
+                else if (slots.Count > cc.Slots.Count)
+                {
+                    // 保留更完整的一次观测
+                    cc.Slots = new Dictionary<int, string[]>();
+                    foreach (var kv in slots) cc.Slots[kv.Key] = kv.Value;
+                }
+            }
+            MaybeAutoImport();
+        }
+
+        static DateTime _lastAutoImport = DateTime.MinValue;
+        static readonly object _autoLock = new object();
+
+        /// <summary>v3.40：抓到容器后自动写进「箱子内容」（节流 3 秒，后台线程，失败静默）</summary>
+        static void MaybeAutoImport()
+        {
+            if (!AutoImportChest) return;
+            lock (_autoLock)
+            {
+                if ((DateTime.Now - _lastAutoImport).TotalMilliseconds < 60) return;   // v3.75：0.3s -> 0.12s
+                _lastAutoImport = DateTime.Now;
+            }
+            ThreadPool.QueueUserWorkItem(_ => { try { ImportToStore(); } catch { } });
+        }
+
+        /// <summary>在 [start,end) 内找下一个坐标三元组</summary>
+        static int FindCoord(byte[] b, int start, int end, out int cx, out int cy, out int cz, out int after)
+        {
+            cx = cy = cz = after = 0;
+            for (int i = Math.Max(0, start - 24); i < end - 12; i++)
+            {
+                if (TryReadCoords(b, i, end, out cx, out cy, out cz, out after)) return i;
+            }
+            return -1;
+        }
+
+        static void MergeItems(int cx, int cy, int cz, Dictionary<int, string[]> slots)
+        {
+            if (slots == null || slots.Count == 0) return;
+            lock (Lock)
+            {
+                string ck = cx + "," + cy + "," + cz;
+                CapturedChest cc;
+                if (!Chests.TryGetValue(ck, out cc))
+                {
+                    cc = new CapturedChest { cx = cx, cy = cy, cz = cz };
+                    Chests[ck] = cc;
+                }
+                cc.Last = DateTime.Now;
+                foreach (var kv in slots) cc.Slots[kv.Key] = kv.Value;
+            }
+        }
+
+        /// <summary>读取 08 cx 10 cy 18 cz（cy 允许 int64 负数）</summary>
+        /// <summary>
+        /// 从容器块位置往前找「0a len 08 x 10 y 18 z」——容器包自带的方块坐标。
+        /// v3.37 的关键修正：不再依赖「最后观测到的玩家位置」。
+        /// </summary>
+        /// <summary>
+        /// v3.65：找裸的 08 x 10 y 18 z（扁平箱子格式，坐标前面没有 0a len 包裹）
+        /// </summary>
+        static bool TryFlatPos(byte[] b, int from, int n, out int cx, out int cy, out int cz)
+        {
+            cx = cy = cz = 0;
+            int start = Math.Max(0, from);
+            int end = Math.Min(n - 4, start + 8192);
+            for (int i = start; i < end; i++)
+            {
+                if (b[i] != 0x08) continue;
+                int p = i + 1; long x;
+                if (!ReadVarint(b, ref p, n, out x)) continue;
+                if (p >= n || b[p] != 0x10) continue;
+                int q = p + 1; long y;
+                if (!ReadVarint(b, ref q, n, out y)) continue;
+                if (q >= n || b[q] != 0x18) continue;
+                int r = q + 1; long z;
+                if (!ReadVarint(b, ref r, n, out z)) continue;
+                int tx = (int)x, ty = (int)y, tz = (int)z;
+                if (Math.Abs(tx) < 200000 && Math.Abs(tz) < 200000 && Math.Abs(ty) < 8192)
+                {
+                    cx = tx; cy = ty; cz = tz;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        static bool TryPosBefore(byte[] b, int blockStart, out int cx, out int cy, out int cz)
+        {
+            cx = cy = cz = 0;
+            int from = Math.Max(0, blockStart - 96);
+            for (int i = from; i < blockStart; i++)
+            {
+                if (b[i] != 0x0A) continue;
+                int p = i + 1;
+                long L;
+                if (!ReadVarint(b, ref p, blockStart, out L)) continue;
+                if (L < 6 || L > 40) continue;
+                int end = p + (int)L;
+                if (end > blockStart) continue;
+                if (p >= end || b[p] != 0x08) continue;
+                int q = p + 1;
+                long x;
+                if (!ReadVarint(b, ref q, end, out x)) continue;
+                if (q >= end || b[q] != 0x10) continue;
+                q++;
+                long rawY;
+                if (!ReadVarint(b, ref q, end, out rawY)) continue;
+                // ReadVarint 已经把 10 字节补码原样拼进 long，这里直接用；
+                // 以前写的是 rawY - (1L << 64)，而 C# 里 1L << 64 == 1（移位掩码），
+                // 结果负数 Y 全部少 1（-5 变成 -6），坐标一直是错的。
+                long y = rawY;
+                if (q >= end || b[q] != 0x18) continue;
+                q++;
+                long z;
+                if (!ReadVarint(b, ref q, end, out z)) continue;
+                if (!PlausibleCoord(x, y, z)) continue;
+                cx = (int)x; cy = (int)y; cz = (int)z;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>坐标合理性校验：只排除明显不是坐标的值，不再按地图写死范围</summary>
+        static bool PlausibleCoord(long x, long y, long z)
+        {
+            return x > -1000000 && x < 1000000
+                && y > -4096 && y < 4096
+                && z > -1000000 && z < 1000000;
+        }
+
+        static bool TryReadCoords(byte[] b, int i, int n, out int cx, out int cy, out int cz, out int after)
+        {
+            cx = cy = cz = after = 0;
+            if (i + 12 > n || b[i] != 0x08) return false;
+            int p = i + 1;
+            long v;
+            if (!ReadVarint(b, ref p, n, out v)) return false;
+            cx = (int)v;
+            if (p >= n || b[p] != 0x10) return false;
+            p++;
+            long rawY;
+            if (!ReadVarint(b, ref p, n, out rawY)) return false;
+            long y = rawY;   // 10 字节补码已由 ReadVarint 拼进 long，不要再减 2^64
+            if (p >= n || b[p] != 0x18) return false;
+            p++;
+            long z;
+            if (!ReadVarint(b, ref p, n, out z)) return false;
+            if (!PlausibleCoord(v, y, z)) return false;
+            cy = (int)y;
+            cz = (int)z;
+            after = p;
+            return true;
+        }
+
+        /// <summary>解析 12 len 08 slot 12 len "id" 18 count 28 x 结构</summary>
+        /// <summary>v3.70：解析一条物品记录 12 len [08 格 12 id 18 数量]</summary>
+        static bool ParseOneItem(byte[] b, int i, int n, out int end, out int slot, out string id, out long cnt,
+                                 out string elfCode, out int elfSuit, out int elfLevel, out string elfRaw)
+        {
+            end = i; slot = 0; id = null; cnt = 0;
+            elfCode = null; elfSuit = 0; elfLevel = 0; elfRaw = null;
+            LastDurable = 0; LastGems = ""; EnchIds.Clear(); GemPayloads.Clear();
+            if (i + 4 >= n || b[i] != 0x12) return false;
+            int p = i + 1; long L;
+            if (!ReadVarint(b, ref p, n, out L) || L < 6 || p + L > n) return false;
+            int e = p + (int)L;
+            if (b[p] != 0x08) return false;
+            int q = p + 1; long sl;
+            if (!ReadVarint(b, ref q, e, out sl)) return false;
+            if (q >= e || b[q] != 0x12) return false;
+            q++; long L2;
+            if (!ReadVarint(b, ref q, e, out L2) || q + L2 > e) return false;
+            string sid = Encoding.ASCII.GetString(b, q, (int)L2);
+            if (!ItemRx.IsMatch(sid)) return false;
+            int r = q + (int)L2;
+            long c = 0;
+            if (r < e && b[r] == 0x18) { int rr = r + 1; ReadVarint(b, ref rr, e, out c); }
+            end = e; slot = (int)sl; id = sid; cnt = c;
+            // v0.10.13：正确扫字段（先用 ReadVarint 跳过 count 的值）
+            //   field5(0x28)  = 耐久（已损耗，越大越破）
+            //   field6(0x30)  = 词条 id，重复出现几个就有几条词条
+            //   field19(9a01) = 宝石 {uid,[{效果id,等级}...]}
+            try
+            {
+                EnchIds.Clear();
+                int k2 = r + 1; long skipCnt;
+                ReadVarint(b, ref k2, e, out skipCnt);
+                while (k2 < e)
+                {
+                    long tag; int p3 = k2;
+                    if (!ReadVarint(b, ref p3, e, out tag)) break;
+                    int fld = (int)(tag >> 3), wt = (int)(tag & 7);
+                    if (wt == 0)
+                    {
+                        long v;
+                        if (!ReadVarint(b, ref p3, e, out v)) break;
+                        if (fld == 5) LastDurable = (int)v;
+                        else if (fld == 6) EnchIds.Add((int)v);
+                        k2 = p3;
+                    }
+                    else if (wt == 2)
+                    {
+                        long L3;
+                        if (!ReadVarint(b, ref p3, e, out L3)) break;
+                        int e3 = (int)Math.Min(p3 + L3, e);
+                        if (fld == 19)
+                        {
+                            string gp = ParseGemPayload(b, p3, e3);
+                            if (!string.IsNullOrEmpty(gp))
+                            {
+                                GemPayloads.Add(gp);
+                                LastGems = string.Join(";", GemPayloads.ToArray());
+                            }
+                        }
+                        k2 = e3;
+                    }
+                    else if (wt == 5) { k2 = p3 + 4; }
+                    else if (wt == 1) { k2 = p3 + 8; }
+                    else break;
+                }
+            }
+            catch { }
+            // v3.91：在记录剩余部分里找精灵词条 0a len <CODE> 10 <suit> [18 x] [20 lvl]
+            int scanEnd = Math.Min(n, e + 64);
+            for (int k = Math.Max(r + 1, q + (int)L2 + 1); k < scanEnd - 6; k++)
+            {
+                if (b[k] != 0x0A) continue;
+                int p2 = k + 1; long len2;
+                if (!ReadVarint(b, ref p2, scanEnd, out len2) || len2 < 2 || len2 > 12) continue;
+                int e2 = p2 + (int)len2;
+                if (e2 + 3 > scanEnd) continue;
+                bool ascii = true;
+                for (int t = p2; t < e2; t++)
+                    if (b[t] < 0x20 || b[t] > 0x7E) { ascii = false; break; }
+                if (!ascii || b[e2] != 0x10) continue;
+                int q2 = e2 + 1; long suit;
+                if (!ReadVarint(b, ref q2, scanEnd, out suit)) continue;
+                int rr = q2; int lv = 0;
+                if (rr < scanEnd && b[rr] == 0x18) { int t = rr + 1; long f3; ReadVarint(b, ref t, scanEnd, out f3); rr = t; }
+                if (rr < scanEnd && b[rr] == 0x20) { int t = rr + 1; long l2; ReadVarint(b, ref t, scanEnd, out l2); lv = (int)l2; rr = t; }
+                elfCode = Encoding.ASCII.GetString(b, p2, (int)len2);
+                elfSuit = (int)suit;
+                elfLevel = lv;
+                { int take = Math.Min(rr - k, 32); var tmp = new byte[take]; Array.Copy(b, k, tmp, 0, take); elfRaw = Hex(tmp, take); }
+                break;
+            }
+            return true;
+        }
+
+        /// <summary>field19 里的 durable / gems 暂存（每次 ParseOneItem 重置）</summary>
+        static int LastDurable = 0;
+        static string LastGems = "";
+        static readonly List<string> GemPayloads = new List<string>();   // v0.10.18：field19 每出现一次 = 一颗宝石
+        static readonly List<int> EnchIds = new List<int>();   // v0.10.13：field6 重复 = 词条 id
+
+        /// <summary>v0.10.12：解析 field19 —— 08 uid 12 04 08 id 10 lvl [12 04 08 id 10 lvl]…
+        /// 返回 "uid|id:lvl,id:lvl" 形式，供后续映射名字</summary>
+        static string ParseGemPayload(byte[] b, int start, int end)
+        {
+            try
+            {
+                long uid = 0;
+                var eff = new List<string>();
+                int i = start;
+                while (i < end)
+                {
+                    byte t = b[i];
+                    if (t == 0x08)
+                    {
+                        int p = i + 1; long v;
+                        if (!ReadVarint(b, ref p, end, out v)) break;
+                        uid = v; i = p;
+                    }
+                    else if (t == 0x12)
+                    {
+                        int p = i + 1; long L;
+                        if (!ReadVarint(b, ref p, end, out L)) break;
+                        int e2 = Math.Min(p + (int)L, end);
+                        long id = 0, lvl = 0;
+                        int q = p;
+                        while (q < e2)
+                        {
+                            if (b[q] == 0x08) { int q2 = q + 1; long v; if (!ReadVarint(b, ref q2, e2, out v)) break; id = v; q = q2; }
+                            else if (b[q] == 0x10) { int q2 = q + 1; long v; if (!ReadVarint(b, ref q2, e2, out v)) break; lvl = v; q = q2; }
+                            else break;
+                        }
+                        if (id > 0) eff.Add(id + ":" + lvl);
+                        i = e2;
+                    }
+                    else break;
+                }
+                if (eff.Count == 0) return "";
+                return uid + "|" + string.Join(",", eff.ToArray());
+            }
+            catch { return ""; }
+        }
+
+        /// <summary>v0.10.11：诊断用 —— 把物品记录的原始字节写进 parse.log</summary>
+        static void LogItemRaw(byte[] b, int start, int end, string id, int slot, long count)
+        {
+            if (!ParseItemRawLog) return;
+            try
+            {
+                var sb2 = new StringBuilder();
+                sb2.Append(DateTime.Now.ToString("HH:mm:ss.fff")).Append(" ITEM slot=").Append(slot)
+                   .Append(" id=").Append(id).Append(" cnt=").Append(count).Append(" hex=");
+                for (int k = start; k < end && k < start + 200; k++) sb2.Append(b[k].ToString("x2"));
+                sb2.AppendLine();
+                lock (_plLock)
+                {
+                    File.AppendAllText(Path.Combine(Store.DataDir, "parse.log"), sb2.ToString(), new UTF8Encoding(false));
+                }
+            }
+            catch { }
+        }
+
+        /// <summary>v3.70：在流里收集坐标头与物品记录</summary>
+        static void ScanStreamItems(StreamBuf sb, byte[] b, int from, int n)
+        {
+            int i = from;
+            while (i < n - 6)
+            {
+                byte t = b[i];
+                if (t == 0x08)
+                {
+                    int fx, fy, fz;
+                    if (TryFlatPos(b, i, n, out fx, out fy, out fz))
+                    {
+                        // v0.11.2：诊断——记录容器头部的原始字节（用于区分真箱子和玩家背包）
+                        if (ParseItemRawLog)
+                        {
+                            try
+                            {
+                                // v0.11.7：只记「像容器」的（坐标后紧跟的 field2 长度 > 64 字节），
+                                // 否则日志会被地图地形数据淹没
+                                int q2 = i;
+                                long tv;
+                                bool big = false;
+                                for (int skip = 0; skip < 6; skip++)
+                                {
+                                    if (!ReadVarint(b, ref q2, n, out tv)) break;
+                                    if (q2 >= n) break;
+                                    byte tag = b[q2];
+                                    q2++;
+                                    if (tag == 0x12)
+                                    {
+                                        long L2;
+                                        if (ReadVarint(b, ref q2, n, out L2) && L2 > 64) big = true;
+                                        break;
+                                    }
+                                }
+                                // v0.11.8：地图地形块的坐标都是三位数（538~546），直接跳过
+                                // v0.12.0：解析容器类型 -> 08 x 10 y 18 z 12 len 0a len 08 type
+                                int ctype = -1;
+                                try
+                                {
+                                    int qq = i; long tv2;
+                                    for (int sk = 0; sk < 3; sk++)
+                                    {
+                                        ReadVarint(b, ref qq, n, out tv2);   // tag
+                                        ReadVarint(b, ref qq, n, out tv2);   // value (x/y/z)
+                                    }
+                                    ReadVarint(b, ref qq, n, out tv2);       // tag 0x12
+                                    ReadVarint(b, ref qq, n, out tv2);       // container len
+                                    ReadVarint(b, ref qq, n, out tv2);       // tag 0x0a
+                                    ReadVarint(b, ref qq, n, out tv2);       // inner len
+                                    ReadVarint(b, ref qq, n, out tv2);       // tag 0x08
+                                    long v5; ReadVarint(b, ref qq, n, out v5);
+                                    ctype = (int)v5;
+                                    ContainerType = ctype;
+                                }
+                                catch { }
+                                if (big && Math.Abs(fx) > 1000)
+                                {
+                                    int hl = Math.Min(96, n - i);
+                                    var hb = new StringBuilder();
+                                    for (int k = i; k < i + hl; k++) hb.Append(b[k].ToString("x2"));
+                                    lock (_plLock)
+                                    {
+                                        File.AppendAllText(Path.Combine(Store.DataDir, "parse.log"),
+                                            DateTime.Now.ToString("HH:mm:ss.fff") + " CTX " + fx + "," + fy + "," + fz + " type=" + ctype +
+                                            " hex=" + hb.ToString() + Environment.NewLine, new UTF8Encoding(false));
+                                    }
+                                }
+                            }
+                            catch { }
+                        }
+                        if (sb.Items.Count >= 1 || sb.CurIsContainer) FlushStream(sb);   // 换箱子前先落上一个（v4.32：空箱也记）
+                        CoordsSeen++;
+                        try {
+                            int z0 = i; // 记录坐标起点的后 16 字节，便于排查为什么不认容器
+                            if (CoordSamples.Count < 30)
+                                CoordSamples.Enqueue(fx + "," + fy + "," + fz + " => " + BitConverter.ToString(b, z0, Math.Min(16, n - z0)));
+                        } catch { }
+                        sb.CurX = fx; sb.CurY = fy; sb.CurZ = fz; sb.CurHasPos = true;
+                        // v4.32：容器报文 = 坐标后面紧跟 field2(0x12) 长度域；有它才是箱子（可能是 0 件）
+                        // v4.35：原来最后多了一个 q++，跳过 0x12 本身，导致容器判定永远不成立
+                        int q = i + 1; long tmp;
+                        ReadVarint(b, ref q, n, out tmp); q++;   // 跳过 0x10
+                        ReadVarint(b, ref q, n, out tmp); q++;   // 跳过 0x18
+                        ReadVarint(b, ref q, n, out tmp);        // 读完 z，q 正好指向 z 后面的字节
+                        if (q < n && b[q] == 0x12 && q + 1 < n && Math.Abs(fy) <= 400 && fx > 0 && fx < 20000 && fz > 0 && fz < 20000)
+                        {
+                            long plen; int q2 = q + 1;
+                            // v4.35：真实容器报文是 12 <len> 0a <blob>，payload 第一个字节必须是 0x0A，
+                            // 否则聊天/方块更新里的数字串会被误当成容器（曾生成一批假空箱）
+                            if (ReadVarint(b, ref q2, n, out plen) && plen >= 4 && plen <= 200000
+                                && q2 < n && b[q2] == 0x0A)
+                            { sb.CurIsContainer = true; ContainerFlags++; }
+                        }
+                        int p = i + 1; long v;
+                        ReadVarint(b, ref p, n, out v); p++;
+                        ReadVarint(b, ref p, n, out v); p++;
+                        ReadVarint(b, ref p, n, out v);
+                        i = Math.Min(n, p);
+                        continue;
+                    }
+                }
+                else if (t == 0x7A)
+                {
+                    // v4.30：杂货架的商品记录带 field15 价格物品（7a <len> "default:diamond"），普通箱子没有
+                    if (LooksLikePriceItem(b, i, n)) sb.IsShelf = true;
+                }
+                else if (t == 0x12)
+                {
+                    int end, slot; string id; long cnt;
+                    string ecode, eraw; int esuit, elvl;
+                    if (ParseOneItem(b, i, n, out end, out slot, out id, out cnt,
+                                     out ecode, out esuit, out elvl, out eraw))
+                    {
+                        // v4.31：价格字段在物品记录**内部**，外层循环看不到 0x7A，
+                        // 所以要在 [i, end) 这段记录里找
+                        if (!sb.IsShelf && HasPriceField(b, i, end)) sb.IsShelf = true;
+                        sb.Items[slot] = new[] { id, cnt.ToString() };
+                        if (LastDurable > 0) sb.Dur[slot] = LastDurable;
+                        if (!string.IsNullOrEmpty(LastGems)) sb.Gems[slot] = LastGems;
+                        if (EnchIds.Count > 0) sb.Ench[slot] = string.Join(",", EnchIds.Select(x => x.ToString()).ToArray());
+                        try { LogItemRaw(b, i, end, id, slot, cnt); } catch { }
+                        if (ecode != null) sb.Elf[slot] = ecode + "|" + esuit + "|" + elvl + "|" + eraw;
+                        sb.LastItemAt = DateTime.Now;
+                        i = end;
+                        continue;
+                    }
+                }
+                i++;
+            }
+        }
+
+        /// <summary>v3.70：流空闲就把累积的物品落成一个箱子</summary>
+        static void FlushStreamIfIdle(StreamBuf sb, bool force)
+        {
+            if (sb.Items.Count < 1 && !sb.CurIsContainer) return;   // v4.32：空箱子（0 件）也要记
+            if (!force && (DateTime.Now - sb.LastItemAt).TotalMilliseconds < 120) return;
+            FlushStream(sb);
+        }
+
+        static void FlushStream(StreamBuf sb)
+        {
+            if (sb.Items.Count < 1 && !sb.CurIsContainer) { sb.Items.Clear(); return; }   // v4.32
+            var snapshot = new Dictionary<int, string[]>();
+            foreach (var kv in sb.Items) snapshot[kv.Key] = kv.Value;
+            int px = sb.CurX, py = sb.CurY, pz = sb.CurZ;
+            bool hp = sb.CurHasPos;
+            var elfSnap = new Dictionary<int, string>(sb.Elf);
+            var durSnap = new Dictionary<int, int>(sb.Dur);          // v0.10.12
+            var gemSnap = new Dictionary<int, string>(sb.Gems);
+            var enchSnap = new Dictionary<int, string>(sb.Ench);      // v0.10.13
+            sb.Dur.Clear(); sb.Gems.Clear(); sb.Ench.Clear();
+            bool isShelf = sb.IsShelf;              // v4.30
+            sb.IsShelf = false;
+            sb.CurIsContainer = false;              // v4.32
+            sb.Items.Clear();
+            sb.Elf.Clear();
+            // v4.31：货架直接丢弃，不进箱子列表（用户要求：删掉不记录）
+            if (isShelf) { StallSkipped++; return; }
+            sb.Elf.Clear();
+            if (!hp) return;                       // 没坐标的观测没法归属，丢弃
+            if (snapshot.Count == 0) EmptyEmitted++;   // v4.34
+            try { EmitContainer(snapshot, px, py, pz, true, elfSnap, isShelf, durSnap, gemSnap, enchSnap); } catch { }
+        }
+
+        static Dictionary<int, string[]> ParseItems(byte[] b, int start, int n)
+        {
+            var res = new Dictionary<int, string[]>();
+            int i = start;
+            while (i < n - 8)
+            {
+                if (b[i] != 0x12) { i++; continue; }
+                int p = i + 1;
+                long L;
+                if (!ReadVarint(b, ref p, n, out L) || L < 8 || p + L > n) { i++; continue; }
+                int end = p + (int)L;
+                if (b[p] != 0x08) { i++; continue; }
+                int q = p + 1;
+                long slot;
+                if (!ReadVarint(b, ref q, end, out slot)) { i++; continue; }
+                if (q >= end || b[q] != 0x12) { i++; continue; }
+                q++;
+                long L2;
+                if (!ReadVarint(b, ref q, end, out L2) || q + L2 > end) { i++; continue; }
+                string sid = Encoding.ASCII.GetString(b, q, (int)L2);
+                if (!ItemRx.IsMatch(sid)) { i++; continue; }
+                int r = q + (int)L2;
+                if (r >= end || b[r] != 0x18) { i++; continue; }
+                int rr = r + 1;
+                long cnt;
+                if (!ReadVarint(b, ref rr, end, out cnt)) { i++; continue; }
+                res[(int)slot] = new[] { sid, cnt.ToString() };
+                i = end;
+            }
+            return res;
+        }
+
+        static bool ReadVarint(byte[] b, ref int i, int n, out long val)
+        {
+            val = 0;
+            int shift = 0;
+            while (i < n)
+            {
+                byte c = b[i++];
+                val |= (long)(c & 0x7F) << shift;
+                if ((c & 0x80) == 0) return true;
+                shift += 7;
+                if (shift > 63) return false;
+            }
+            return false;
+        }
+
+        public static object ChestsJson()
+        {
+            List<object> list;
+            lock (Lock)
+            {
+                list = Chests.Values
+                    .OrderByDescending(c => c.Last)
+                    .Select(c =>
+                    {
+                        var m = MatchChest(c);
+                        string dispName = c.Name.Length > 0 ? c.Name : (m.Item2.Length > 0 ? m.Item2 : "");
+                        return (object)new
+                        {
+                            key = c.Sig,
+                            name = dispName,
+                            customName = c.Name,
+                            first = c.First.ToString("MM-dd HH:mm"),
+                            coord = c.HasCoord ? c.Coord : "",   // 没坐标就留空，前端显示「未知」
+                            hasCoord = c.HasCoord,
+                            cx = c.cx, cy = c.cy, cz = c.cz,
+                            slots = c.Slots.Count,
+                            total = c.Slots.Values.Sum(v => { long x; long.TryParse(v[1], out x); return x; }),
+                            hits = c.CoordHits,
+                            last = c.Last.ToString("HH:mm:ss"),
+                            matchCoord = m.Item1,
+                            matchLabel = m.Item2,
+                            matchScore = m.Item3
+                        };
+                    }).ToList();
+            }
+            return new { count = list.Count, library = Store.Items.Count, chests = list };
+        }
+
+        /// <summary>
+        /// v3.38：把抓到的容器导入「箱子内容」（Store.Chests / Store.Items）并落盘 chests.json。
+        /// 只导入解析到坐标的容器；同名坐标重复导入时整箱替换，避免物品叠加。
+        /// </summary>
+        /// <summary>
+        /// v3.56：直接读「仓库管理中枢」的 warehouse.db（SQLite），导入箱子与物品。
+        /// 用自研 MiniSqlite 只读解析，不依赖它是否在运行、也不受它 1000 条接口限制。
+        /// </summary>
+        public static object ImportFromWarehouse(string dbPath)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(dbPath)) dbPath = DefaultWarehousePath();
+                if (!File.Exists(dbPath))
+                    return new { ok = false, message = "找不到 warehouse.db：" + dbPath };
+
+                var db = new MiniSqlite(dbPath);
+                var tables = db.ReadMaster();
+                int newChests = 0, items = 0, ench = 0, gem = 0;
+                double now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+                var tChests = tables.Find(t => t.Name == "chests");
+                var tItems = tables.Find(t => t.Name == "chest_items");
+                if (tChests == null || tItems == null)
+                    return new { ok = false, message = "这个库里没有 chests / chest_items 表" };
+
+                var chestRows = db.WalkTable((int)tChests.RootPage);
+                var itemRows = db.WalkTable((int)tItems.RootPage);
+
+                lock (Store.ChestLock)
+                {
+                    foreach (var r in chestRows)
+                    {
+                        int cx = r.Int(0), cy = r.Int(1), cz = r.Int(2);
+                        var ch = Store.Chests.FirstOrDefault(x => x.cx == cx && x.cy == cy && x.cz == cz);
+                        if (ch == null)
+                        {
+                            ch = new Chest { cx = cx, cy = cy, cz = cz };
+                            Store.Chests.Add(ch);
+                            newChests++;
+                        }
+                        ch.label = r.Str(3);
+                        ch.slotCount = r.Int(4);
+                        ch.capacity = r.Int(4);   // v4.27：库里的 slot_count 其实是容量
+                        ch.itemEntries = r.Int(5);
+                        ch.firstSeen = r.Dbl(6);
+                        ch.lastSeen = r.Dbl(7);
+                        ch.syncCount = r.Int(8);
+                        if (ch.firstSeen <= 0) ch.firstSeen = now;
+                        if (ch.lastSeen <= 0) ch.lastSeen = now;
+                    }
+
+                    foreach (var r in itemRows)
+                    {
+                        int cx = r.Int(0), cy = r.Int(1), cz = r.Int(2), slot = r.Int(3);
+                        string iid = r.Str(4);
+                        if (iid.Length == 0) continue;
+                        string nm = r.Str(5);
+                        int count = r.Int(6), durable = r.Int(7);
+                        string attrs = r.Str(8), gems = r.Str(9);
+                        int gemCount = r.Int(10);
+
+                        var it = Store.Items.FirstOrDefault(x =>
+                            x.cx == cx && x.cy == cy && x.cz == cz && x.slot == slot);
+                        if (it == null)
+                        {
+                            it = new ChestItem { cx = cx, cy = cy, cz = cz, slot = slot };
+                            Store.Items.Add(it);
+                        }
+                        it.itemId = Store.NormalizeId(iid);
+                        it.count = count;
+                        it.durable = durable;
+                        it.name = nm.Length > 0 ? nm : (Store.Lookup(iid) != null ? Store.Lookup(iid).name : "");
+                        it.gemCount = gemCount;
+                        if (gemCount > 0) gem++;
+                        if (!string.IsNullOrEmpty(attrs) && attrs != "[]" && attrs != "null") ench++;
+                        if (durable > 0)
+                        {
+                            string key = iid.ToLowerInvariant();
+                            long cur;
+                            if (!Store.DurabilityMax.TryGetValue(key, out cur) || durable > cur)
+                                Store.DurabilityMax[key] = durable;
+                        }
+                        items++;
+                    }
+                }
+                string save = Store.SaveChests();
+                try { Server.Broadcast("chest_import", new { added = newChests, updated = 0, items = items }); } catch { }
+                return new
+                {
+                    ok = true, chests = newChests, items, ench, gem, save,
+                    message = "已从 warehouse.db 导入：" + items + " 条物品 / 新增箱子 " + newChests +
+                              " 个（宝石 " + gem + " 条，附魔 " + ench + " 条）"
+                };
+            }
+            catch (Exception ex) { return new { ok = false, message = "导入失败：" + ex.Message }; }
+        }
+
+        /// <summary>默认 warehouse.db 路径（仓库管理中枢的默认数据目录）</summary>
+        public static string DefaultWarehousePath()
+        {
+            try
+            {
+                string dl = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+                string p1 = Path.Combine(dl, "data", "warehouse.db");
+                if (File.Exists(p1)) return p1;
+            }
+            catch { }
+            return "";
+        }
+
+        /// <summary>v3.91：把 code|suit|lvl|raw 写进物品</summary>
+        /// <summary>v0.10.13：词条 id 列表 → 名字（名字取自 enchant_map.json）</summary>
+        static void ApplyEnchants(ChestItem it, string val)
+        {
+            if (string.IsNullOrEmpty(val)) return;
+            try
+            {
+                var list = new List<EnchantInfo>();
+                foreach (var seg in val.Split(','))
+                {
+                    int eid;
+                    if (!int.TryParse(seg, out eid)) continue;
+                    string nm;
+                    if (!Store.EnchantMap.TryGetValue(eid.ToString(), out nm) || string.IsNullOrEmpty(nm))
+                        nm = "#" + eid;
+                    list.Add(new EnchantInfo { id = eid, name = nm });
+                }
+                if (list.Count > 0) it.enchants = list;
+            }
+            catch { }
+        }
+
+        /// <summary>v0.10.12：把 "uid|id:lvl,id:lvl" 解析成宝石列表（名字待映射）</summary>
+        static void ApplyGems(ChestItem it, string val)
+        {
+            if (string.IsNullOrEmpty(val)) return;
+            try
+            {
+                // v0.10.18：多颗宝石用 ";" 分隔
+                var all = new List<GemInfo>();
+                foreach (var one in val.Split(';'))
+                {
+                    var gi = ApplyOneGem(one);
+                    if (gi != null) all.Add(gi);
+                }
+                if (all.Count > 0)
+                {
+                    it.gems = all;
+                    it.gemCount = all.Count;
+                }
+            }
+            catch { }
+        }
+
+        /// <summary>v0.10.18：单颗宝石 "uid|id:lvl,id:lvl" → GemInfo</summary>
+        static GemInfo ApplyOneGem(string val)
+        {
+            if (string.IsNullOrEmpty(val)) return null;
+            try
+            {
+                var parts = val.Split('|');
+                if (parts.Length < 2) return null;
+                long uid;
+                long.TryParse(parts[0], out uid);
+                var list = new List<GemInfo>();
+                foreach (var seg in parts[1].Split(','))
+                {
+                    if (string.IsNullOrEmpty(seg)) continue;
+                    var kv2 = seg.Split(':');
+                    if (kv2.Length != 2) continue;
+                    int eid, elvl;
+                    if (!int.TryParse(kv2[0], out eid)) continue;
+                    int.TryParse(kv2[1], out elvl);
+                    string gname, ename;
+                    Store.GemNames.TryGetValue(uid.ToString(), out gname);
+                    Store.GemEffectNames.TryGetValue(eid.ToString(), out ename);
+                    if (list.Count == 0)
+                    {
+                        list.Add(new GemInfo
+                        {
+                            gem_id = (int)uid,
+                            name = gname ?? "",
+                            effects = new List<GemEffect> { new GemEffect { id = eid, level = elvl, name = ename ?? "" } }
+                        });
+                    }
+                    else
+                    {
+                        list[0].effects.Add(new GemEffect { id = eid, level = elvl, name = ename ?? "" });
+                    }
+                }
+                return list.Count > 0 ? list[0] : null;
+            }
+            catch { return null; }
+        }
+
+        static void ApplyElf(ChestItem it, string val)
+        {
+            if (string.IsNullOrEmpty(val)) return;
+            var p = val.Split('|');
+            if (p.Length < 3) return;
+            it.elfCode = p[0];
+            int suit, lvl;
+            int.TryParse(p[1], out suit);
+            int.TryParse(p[2], out lvl);
+            it.elfSuit = suit;
+            it.elfLevel = lvl;
+            it.elfRaw = p.Length > 3 ? p[3] : "";
+        }
+
+        public static object ImportToStore()
+        {
+            List<CapturedChest> snapshot;
+            lock (Lock) snapshot = Chests.Values.ToList();
+            if (snapshot.Count == 0)
+                return new { ok = false, message = "还没抓到箱子，先开一次箱子", importable = 0, skipped = 0 };
+
+            int added = 0, updated = 0, items = 0, skipped = 0;
+            double now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            // v0.12.5：把「这次真的变了哪些箱子」算出来一起推给界面。
+            // 之前事件只有 3 个数字，前端只能整表重拉 /api/chests + 明细，150 件的箱子要等两轮 400ms。
+            var changedChests = new List<object>();
+            var seenChests = new List<object>();
+
+            lock (Store.ChestLock)
+            {
+                foreach (var c in snapshot)
+                {
+                    if (!c.HasCoord) { skipped++; continue; }
+                    string label = c.Name;
+                    if (string.IsNullOrEmpty(label)) label = MatchChest(c).Item2;
+
+                    var chest = Store.Chests.FirstOrDefault(x => x.cx == c.cx && x.cy == c.cy && x.cz == c.cz);
+                    bool isNewChest = false;
+                    string oldLabel = null;
+                    int oldCapacity = 0;
+                    if (chest == null)
+                    {
+                        chest = new Chest { cx = c.cx, cy = c.cy, cz = c.cz, firstSeen = now };
+                        Store.Chests.Add(chest);
+                        added++;
+                        isNewChest = true;
+                    }
+                    else
+                    {
+                        updated++;
+                        oldLabel = chest.label;
+                        oldCapacity = chest.capacity;
+                    }
+
+                    if (!string.IsNullOrEmpty(label)) chest.label = label;
+                    // v3.71：先比对新旧内容，只有真的变了才刷新时间，
+                    // 否则每次导入把所有箱子时间刷成同一个 → 排序永远是乱的。
+                    bool changed = chest.itemEntries != c.Slots.Count;
+                    if (!changed && chest.itemEntries > 0)
+                    {
+                        int same = 0;
+                        foreach (var kv in c.Slots)
+                        {
+                            long cc2; long.TryParse(kv.Value[1], out cc2);
+                            var old = Store.Items.FirstOrDefault(x =>
+                                x.cx == c.cx && x.cy == c.cy && x.cz == c.cz && x.slot == kv.Key);
+                            if (old != null && old.itemId == kv.Value[0] && old.count == (int)cc2) same++;
+                            else { changed = true; break; }
+                        }
+                    }
+                    // v4.35：0 件的空观测不许把已有物品的箱子清空（只用于登记新空箱）
+                    if (c.Slots.Count == 0 && chest.itemEntries > 0) { skipped++; continue; }
+                    chest.slotCount = c.Slots.Count;      // 占用格数
+                    chest.itemEntries = c.Slots.Count;
+                    // v4.29：认出摊位方块 → 直接记成 8 格货架（capacity=8 时列表默认隐藏）
+                    if (c.Stall && chest.capacity != 150 && chest.capacity != 30) chest.capacity = 8;
+                    // v4.27：容量只在库导入时已知，实时抓包不覆盖
+                    // v3.72：只要本次观测到它，就用「抓到它的时刻」刷新，
+                    // 不要求内容变化——否则同一个箱子反复开也不会排到前面。
+                    // 每个箱子用各自的 c.Last，所以时间不会全变成一样。
+                    chest.lastSeen = c.Last > new DateTime(2000, 1, 1)
+                        ? new DateTimeOffset(c.Last).ToUnixTimeSeconds() : now;
+                    if (changed) chest.syncCount++;
+                    if (chest.firstSeen <= 0)
+                        chest.firstSeen = c.First > new DateTime(2000, 1, 1)
+                            ? new DateTimeOffset(c.First).ToUnixTimeSeconds() : now;
+
+                    // v0.12.5：变了 / 新出现的箱子才带上完整摘要（通常就 1 个），
+                    // 只是「又开了一次」的箱子只带坐标+时间，够界面重排就够了。
+                    // 注意：上面只比了 itemId/count，宝石、附魔、耐久变了它是看不出来的，
+                    // 所以「刚抓到的箱子」（c.Last 就是这一刻）也一律算变——重新开同一个箱子时
+                    // 明细必须重拉，否则界面会留着上一次的宝石/耐久。
+                    bool fresh = c.Last > DateTime.Now.AddSeconds(-3);
+                    if (isNewChest || changed || fresh || !string.Equals(oldLabel, chest.label) || oldCapacity != chest.capacity)
+                        changedChests.Add(Store.ChestSummary(chest));
+                    seenChests.Add(new { coord = chest.cx + "," + chest.cy + "," + chest.cz, t = (long)(chest.lastSeen * 1000) });
+
+                    // v3.55 增量合并（借鉴仓库管理中枢）：
+                    //   按 (坐标,槽位) 就地更新，而不是整箱删除重建；
+                    //   本次观测里消失的槽位才移除，避免来回开箱丢数据。
+                    var existing = Store.Items
+                        .Where(i => i.cx == c.cx && i.cy == c.cy && i.cz == c.cz)
+                        .GroupBy(i => i.slot)
+                        .ToDictionary(g => g.Key, g => g.First());
+
+                    // v3.90: snapshot before merge, used to compute "last change"
+                    var oldSnap = existing.ToDictionary(
+                        kv => kv.Key, kv => kv.Value.itemId + "|" + kv.Value.count);
+
+                    foreach (var kv in c.Slots)
+                    {
+                        long cnt;
+                        long.TryParse(kv.Value[1], out cnt);
+                        var meta = Store.Lookup(kv.Value[0]);
+                        ChestItem it;
+                        string elfVal;
+                        c.Elf.TryGetValue(kv.Key, out elfVal);
+                        int durVal = 0;
+                        c.Dur.TryGetValue(kv.Key, out durVal);
+                        string gemVal;
+                        c.Gems.TryGetValue(kv.Key, out gemVal);
+                        string enchVal;
+                        c.Ench.TryGetValue(kv.Key, out enchVal);
+                        if (existing.TryGetValue(kv.Key, out it))
+                        {
+                            it.itemId = kv.Value[0];
+                            it.count = (int)cnt;
+                            it.name = meta != null ? (meta.name ?? "") : "";
+                            // v0.10.08：新数据没有附魔/宝石时，保留已有的（否则每次重启都会被清空）
+                            if (!string.IsNullOrEmpty(elfVal)) ApplyElf(it, elfVal);
+                            if (durVal > 0) it.durable = durVal;                       // v0.10.12
+                            ApplyGems(it, gemVal);
+                            ApplyEnchants(it, enchVal);                                // v0.10.13
+                            existing.Remove(kv.Key);
+                        }
+                        else
+                        {
+                            var ni = new ChestItem
+                            {
+                                cx = c.cx, cy = c.cy, cz = c.cz,
+                                slot = kv.Key,
+                                itemId = kv.Value[0],
+                                count = (int)cnt,
+                                name = meta != null ? (meta.name ?? "") : ""
+                            };
+                            ApplyElf(ni, elfVal);
+                            if (durVal > 0) ni.durable = durVal;
+                            ApplyGems(ni, gemVal);
+                            ApplyEnchants(ni, enchVal);
+                            Store.Items.Add(ni);
+                        }
+                        items++;
+                    }
+
+                    // v3.90: compute latest change (largest delta) before removing stale slots
+                    try
+                    {
+                        string bestKind = null, bestItem = null;
+                        int bestSlot = 0, bestCount = 0, bestMag = 0;
+                        foreach (var kv in c.Slots)
+                        {
+                            long cnt; long.TryParse(kv.Value[1], out cnt);
+                            string nv = kv.Value[0] + "|" + cnt;
+                            string ov;
+                            if (!oldSnap.TryGetValue(kv.Key, out ov))
+                            {
+                                if (Math.Abs((int)cnt) > bestMag)
+                                {
+                                    bestMag = Math.Abs((int)cnt);
+                                    bestKind = "added"; bestSlot = kv.Key;
+                                    bestItem = kv.Value[0]; bestCount = (int)cnt;
+                                }
+                            }
+                            else if (ov != nv)
+                            {
+                                int oldCnt = 0;
+                                int.TryParse(ov.Substring(ov.LastIndexOf('|') + 1), out oldCnt);
+                                int delta = (int)cnt - oldCnt;
+                                if (Math.Abs(delta) > bestMag)
+                                {
+                                    bestMag = Math.Abs(delta);
+                                    bestKind = "changed"; bestSlot = kv.Key;
+                                    bestItem = kv.Value[0]; bestCount = delta;
+                                }
+                            }
+                        }
+                        // v3.90：观测可能是「部分帧」（只发了一部分槽位），
+                        // 这种情况下消失的槽位不算被拿走，否则会刷出一堆假 removed。
+                        bool fullObs = c.Slots.Count >= oldSnap.Count;
+                        foreach (var kv in oldSnap)
+                        {
+                            if (!fullObs) break;
+                            if (c.Slots.ContainsKey(kv.Key)) continue;
+                            int oldCnt = 0;
+                            int.TryParse(kv.Value.Substring(kv.Value.LastIndexOf('|') + 1), out oldCnt);
+                            if (Math.Abs(oldCnt) > bestMag)
+                            {
+                                bestMag = Math.Abs(oldCnt);
+                                bestKind = "removed"; bestSlot = kv.Key;
+                                bestItem = kv.Value.Substring(0, kv.Value.LastIndexOf('|'));
+                                bestCount = oldCnt;
+                            }
+                        }
+                        if (bestKind != null)
+                        {
+                            var bm = Store.Lookup(bestItem);
+                            chest.lastKind = bestKind;
+                            chest.lastSlot = bestSlot;
+                            chest.lastItemId = bestItem;
+                            chest.lastName = bm != null ? (bm.name ?? "") : bestItem;
+                            chest.lastCount = bestCount;
+                            chest.lastAt = c.Last > new DateTime(2000, 1, 1)
+                                ? new DateTimeOffset(c.Last).ToUnixTimeSeconds() : now;
+                        }
+                    }
+                    catch { }
+                    // 剩下的就是本次没见到的槽位（箱子被清空/移动）
+                    foreach (var gone in existing.Values) Store.Items.Remove(gone);
+                }
+            }
+
+            if (added + updated == 0)
+                return new { ok = false, message = "所有箱子都没有坐标，无法放进箱子内容", importable = 0, skipped };
+
+            // v3.75：先让界面拿到数据，磁盘写盘放到后台（1MB JSON 同步写要 300-400ms）
+            string save = "后台保存";
+            ThreadPool.QueueUserWorkItem(_ => { try { Store.SaveChests(); } catch { } });
+            try
+            {
+                Server.ImportCount++;
+                Server.LastImport = DateTime.Now.ToString("HH:mm:ss.fff") + " (+" + added + "/~" + updated + " " + items + "件)";
+                Server.Broadcast("chest_import", new { added = added, updated = updated, items = items, changed = changedChests, seen = seenChests });
+            }
+            catch { }
+            return new
+            {
+                ok = true,
+                added,
+                updated,
+                items,
+                skipped,
+                chests = Store.Chests.Count,
+                save,
+                message = "已导入箱子内容：新增 " + added + " 个、更新 " + updated + " 个，物品 " + items + " 条" +
+                          (skipped > 0 ? "（" + skipped + " 个没坐标已跳过）" : "")
+            };
+        }
+
+        /// <summary>用内容指纹在 warehouse.db 快照里反查这是哪个箱子</summary>
+        static Tuple<string, string, int> MatchChest(CapturedChest cap)
+        {
+            if (cap.Slots.Count == 0 || Store.Items.Count == 0) return Tuple.Create("", "", 0);
+
+            // 按坐标聚合快照
+            var byChest = Store.Items
+                .GroupBy(i => i.cx + "," + i.cy + "," + i.cz)
+                .ToDictionary(g => g.Key, g => g.ToDictionary(i => i.slot, i => i.itemId));
+
+            string bestCoord = "";
+            string bestLabel = "";
+            double bestScore = 0;
+
+            foreach (var kv in byChest)
+            {
+                var dbSlots = kv.Value;
+                if (dbSlots.Count == 0) continue;
+                int hit = 0;
+                foreach (var s in cap.Slots)
+                {
+                    string id;
+                    if (dbSlots.TryGetValue(s.Key, out id) && id == s.Value[0]) hit++;
+                }
+                double score = (double)hit / cap.Slots.Count;
+                if (score > bestScore) { bestScore = score; bestCoord = kv.Key; }
+            }
+
+            if (bestScore < 0.5) return Tuple.Create("", "", (int)(bestScore * 100));
+
+            var chest = Store.Chests.FirstOrDefault(c => c.cx + "," + c.cy + "," + c.cz == bestCoord);
+            if (chest != null) bestLabel = chest.label;
+            return Tuple.Create(bestCoord, bestLabel ?? "", (int)(bestScore * 100));
+        }
+
+        public static object ChestItemsJson(string key)
+        {
+            lock (Lock)
+            {
+                CapturedChest c;
+                if (!Chests.TryGetValue(key, out c))
+                {
+                    c = Chests.Values.FirstOrDefault(x => x.Coord == key);
+                    if (c == null) return new List<object>();
+                }
+                return c.Slots.OrderBy(kv => kv.Key).Select(kv => (object)new
+                {
+                    slot = kv.Key,
+                    itemId = kv.Value[0],
+                    name = Store.NameOf(kv.Value[0]),
+                    icon = Store.IconOf(kv.Value[0]),
+                    count = long.Parse(kv.Value[1])
+                }).ToList();
+            }
+        }
+
+        public static void ClearChests()
+        {
+            lock (Lock) { Chests.Clear(); Streams.Clear(); _dirty = true; }
+            Save(true);
+        }
+
+        /// <summary>v0.10.09：按坐标忘掉抓包容器 —— 删除箱子时必须调用，
+        /// 否则 captured.json 里还留着，下次 ImportToStore 会把箱子「复活」</summary>
+        public static int ForgetCoord(int cx, int cy, int cz)
+        {
+            int n = 0;
+            lock (Lock)
+            {
+                var keys = Chests.Where(kv => kv.Value.cx == cx && kv.Value.cy == cy && kv.Value.cz == cz)
+                                 .Select(kv => kv.Key).ToList();
+                foreach (var k in keys) { Chests.Remove(k); n++; }
+                if (n > 0) _dirty = true;
+            }
+            if (n > 0) Save(true);
+            return n;
+        }
+
+        /// <summary>v0.10.09：解析诊断 —— 打开后把每次解析出的槽位写 parse.log</summary>
+        public static bool ParseLog = false;
+        /// <summary>v0.10.11：单独开关——记录每条物品记录的原始字节</summary>
+        public static bool ParseItemRawLog = false;
+        static readonly object _plLock = new object();
+
+        static void LogParse(int px, int py, int pz, Dictionary<int, string[]> slots, bool shelf)
+        {
+            if (!ParseLog) return;
+            try
+            {
+                var sb2 = new StringBuilder();
+                sb2.Append(DateTime.Now.ToString("HH:mm:ss.fff")).Append(' ')
+                   .Append(px).Append(',').Append(py).Append(',').Append(pz)
+                   .Append(shelf ? " SHELF" : "")
+                   .Append(" slots=").Append(slots.Count);
+                foreach (var kv in slots.OrderBy(k => k.Key))
+                    sb2.Append(" [").Append(kv.Key).Append('=').Append(kv.Value[0]).Append('x').Append(kv.Value[1]).Append(']');
+                sb2.AppendLine();
+                lock (_plLock)
+                {
+                    File.AppendAllText(Path.Combine(Store.DataDir, "parse.log"), sb2.ToString(), new UTF8Encoding(false));
+                }
+            }
+            catch { }
+        }
+
+        // ---- 聊天抓包 ----
+        static readonly Regex CtServer = new Regex(@"^<([^<>]{2,20})>$", RegexOptions.Compiled);
+
+        /// <summary>扫描下行流里的聊天消息（消息头 A5 xx xx xx 08 07）</summary>
+        /// <summary>已记录的服务器 IP → 名称映射（可在数据采集页手动补充）</summary>
+        public static readonly Dictionary<string, string> ServerIpMap = new Dictionary<string, string>
+        {
+            { "118.196.12.190", "应许之地" }
+        };
+
+        static string GuessServerByIp(string ip)
+        {
+            if (string.IsNullOrEmpty(ip)) return "";
+            string nm;
+            return ServerIpMap.TryGetValue(ip, out nm) ? nm : "";
+        }
+        /// <summary>当前连接的目标服务器名（用于聊天消息的服务器归属）</summary>
+        public static string CurrentServerName = "";
+
+        /// <summary>
+        /// 频道编号 → 名称。
+        /// 已逆向确认：f1=4 → 公屏。
+        /// 其他值保留为「频道N」而不是猜成「附近」，方便后续识别私聊/队伍/公会。
+        /// 抓到新值后可在 ChannelMap 里补上。
+        /// </summary>
+        static readonly Dictionary<int, string> ChannelMap = new Dictionary<int, string>
+        {
+            { 4, "公屏" },
+            { 3, "附近" },
+            { 5, "私聊" },
+            { 6, "队伍" },
+            { 7, "公会" }
+        };
+
+        static string ChannelName(int ch)
+        {
+            string nm;
+            if (ChannelMap.TryGetValue(ch, out nm)) return nm;
+            if (ch < 0) return "公屏";
+            // 未知频道：记录原始编号，不猜测
+            return "频道" + ch;
+        }
+        /// <summary>
+        /// v4.03：XMPP 抓包。游戏用的是 Openfire（yworld.openfire.com），
+        /// 聊天 stanza 是明文 &lt;message&gt;，附近/队伍等频道都从这里走。
+        /// </summary>
+        static void FeedXmpp(string key, byte[] payload)
+        {
+            XmppBuf xb;
+            lock (XmppStreams)
+            {
+                if (!XmppStreams.TryGetValue(key, out xb)) { xb = new XmppBuf(); XmppStreams[key] = xb; }
+            }
+            lock (xb)
+            {
+                int old = xb.Buf.Length;
+                if (old > 512 * 1024) xb.Buf = new byte[0];
+                var nb = new byte[xb.Buf.Length + payload.Length];
+                Buffer.BlockCopy(xb.Buf, 0, nb, 0, xb.Buf.Length);
+                Buffer.BlockCopy(payload, 0, nb, xb.Buf.Length, payload.Length);
+                xb.Buf = nb;
+
+                string txt = Encoding.UTF8.GetString(xb.Buf);
+                int scan = Math.Max(0, txt.Length - 200000);
+                while (true)
+                {
+                    int a = txt.IndexOf("<message", scan, StringComparison.Ordinal);
+                    if (a < 0) break;
+                    int b = txt.IndexOf("</message>", a, StringComparison.Ordinal);
+                    if (b < 0) break;
+                    string stanza = txt.Substring(a, b - a + 10);
+                    ParseXmppMessage(stanza);
+                    scan = b + 10;
+                }
+                // 只保留尾部，防止无限增长
+                if (xb.Buf.Length > 256 * 1024)
+                {
+                    var keep = new byte[64 * 1024];
+                    Buffer.BlockCopy(xb.Buf, xb.Buf.Length - keep.Length, keep, 0, keep.Length);
+                    xb.Buf = keep;
+                }
+            }
+        }
+
+        /// <summary>解析一条 XMPP message stanza</summary>
+        static void ParseXmppMessage(string stanza)
+        {
+            try
+            {
+                string from = Attr(stanza, "from");
+                string type = Attr(stanza, "type");
+                var bm = System.Text.RegularExpressions.Regex.Match(stanza, "<body[^>]*>(.*?)</body>",
+                    System.Text.RegularExpressions.RegexOptions.Singleline);
+                if (!bm.Success) return;
+                string body = bm.Groups[1].Value;
+                body = body.Replace("&lt;", "<").Replace("&gt;", ">").Replace("&amp;", "&")
+                           .Replace("&quot;", "\"").Replace("&apos;", "'");
+                string nick = from.Contains("/") ? from.Substring(from.IndexOf('/') + 1) : from;
+                string uid = from.Contains("@") ? from.Substring(0, from.IndexOf('@')) : from;
+
+                // 频道：先记录原始 type，等样本确认后再映射
+                string channel = type == "chat" ? "私聊" : type == "groupchat" ? "队伍" : "附近";
+                lock (ChatLock)
+                {
+                    string dedupKey = uid + "|" + body;
+                    if (!_chatSeen.Add(dedupKey)) return;
+                    if (LiveChats.Count > 20000) LiveChats.RemoveAt(0);
+                    LiveChats.Add(new ChatEntry
+                    {
+                        time = DateTime.Now,
+                        channel = channel,
+                        uid = uid,
+                        nick = nick,
+                        server = Capture.ServerName ?? "",
+                        content = body.Trim()
+                    });
+                }
+                AddRawCandidate(-100, body, stanza.Length > 40 ? stanza.Substring(0, Math.Min(160, stanza.Length)) : stanza);
+            }
+            catch { }
+        }
+
+        static string Attr(string s, string name)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(s, name + "=['\"]([^'\"]*)['\"]");
+            return m.Success ? m.Groups[1].Value : "";
+        }
+
+        static void ScanChat(StreamBuf sb, byte[] buf, int total)
+        {
+            int i = Math.Max(0, sb.ChatScanned - 4);
+            while (i < total - 10)
+            {
+                // v4.04：聊天头是 A5 ?? 8B A7 + 顶层 protobuf。
+                // 以前写死「08 07」（公屏的消息类型），附近是 08 01 → 全部被跳过。
+                if (buf[i] != 0xA5 || buf[i + 2] != 0x8B || buf[i + 3] != 0xA7) { i++; continue; }
+
+                // 消息体从 4 字节头之后开始
+                int bodyStart = i + 4;
+                int next = FindChatHeader(buf, bodyStart, total);
+                int bodyEnd = (next > bodyStart) ? next : total;
+                if (bodyEnd - bodyStart >= 4) ParseChatPayload(buf, bodyStart, bodyEnd);
+                i = (next > bodyStart) ? next : total;
+            }
+            sb.ChatScanned = total;
+        }
+
+        static int FindChatHeader(byte[] b, int from, int end)
+        {
+            for (int i = Math.Max(0, from); i < end - 6; i++)
+                if (b[i] == 0xA5 && b[i + 2] == 0x8B && b[i + 3] == 0xA7) return i;
+            return -1;
+        }
+
+        /// <summary>从聊天 payload 精确解析：f2{f1=频道, f2{f2=正文}, f3=UID, f4=昵称}</summary>
+        static void ParseChatPayload(byte[] b, int start, int end)
+        {
+            var top = ParseFields(b, start, end);
+            byte[] inner = GetBytes(top, 2);
+            if (inner == null)
+            {
+                try { AddRawCandidate(-2, "", Hex(b, Math.Min(end - start, 48))); } catch { }
+                return;
+            }
+
+            var ip = ParseFields(inner, 0, inner.Length);
+            int ch = (int)GetInt(ip, 1, -1);
+            // v4.02：把原始频道理出来，便于确认「附近」到底是哪个编号
+            try
+            {
+                byte[] probe = GetBytes(ip, 2);
+                string preview = "";
+                if (probe != null)
+                {
+                    var sp0 = ParseFields(probe, 0, probe.Length);
+                    var body0 = GetBytes(sp0, 2);
+                    preview = body0 != null ? Utf8(body0) : "";
+                }
+                AddRawCandidate(ch, preview, Hex(b, Math.Min(end - start, 48)));
+            }
+            catch { }
+            byte[] sub = GetBytes(ip, 2);
+            byte[] uidB = GetBytes(ip, 3);
+            byte[] nickB = GetBytes(ip, 4);
+
+            string content = "";
+            if (sub != null)
+            {
+                var sp = ParseFields(sub, 0, sub.Length);
+                byte[] body = GetBytes(sp, 2);
+                if (body != null) content = Utf8(body);
+                if (content.Length == 0)
+                {
+                    byte[] t0 = GetBytes(sp, 1);
+                    if (t0 != null) content = Utf8(t0);
+                }
+            }
+
+            // v4.05：只有正文为空时才退回启发式。
+            // 以前「纯数字/纯英文」也会触发，结果 "1" 被替换成昵称。
+            if (content.Trim().Length == 0)
+            {
+                var strs = new List<string>();
+                CollectStrings(b, start, end, 0, strs);
+                string best = "";
+                foreach (var s in strs) if (HasChinese(s) && s.Length > best.Length) best = s;
+                if (best.Length == 0) return;
+                content = best;
+            }
+
+            string uid = uidB != null ? Utf8(uidB) : "";
+            string nick = nickB != null ? Utf8(nickB) : "";
+            // 服务器：聊天报文中没有此字段（已逆向确认 f1~f10 无 server），
+            // 只能从正文里的服务器名或当前连接的目标服务器推断
+            // v3.40：优先用户自己设的区服（IP 映射表不准，曾把「无尽之海」判成「应许之地」）
+            string server = (Capture.ServerName ?? "").Trim();
+            if (server.Length == 0)
+            {
+                foreach (var s in ServerNames()) { if (content.Contains(s)) { server = s; break; } }
+            }
+            if (server.Length == 0) server = Capture.CurrentServerName ?? "";
+
+            // 频道：报文 f1 字段。已确认 ch=4 为公屏；
+            // 其他值不再一律当成「附近」，保留真实编号便于后续识别私聊/队伍。
+            string channel = ChannelName(ch);
+
+            string dedupKey = uid + "|" + content;
+            lock (ChatLock)
+            {
+                if (!_chatSeen.Add(dedupKey)) return;
+                if (LiveChats.Count > 20000) LiveChats.RemoveAt(0);
+                LiveChats.Add(new ChatEntry
+                {
+                    time = DateTime.Now,
+                    channel = channel,
+                    uid = uid,
+                    nick = nick,
+                    server = server,
+                    content = content.Trim()
+                });
+            }
+        }
+
+        /// <summary>v4.11：全服实时状态（官方 serverlist_all）</summary>
+        public class SrvStat
+        {
+            public string name, zone, ip;
+            public int port, online, status, zoneId;   // v4.25：zoneId 对应 nkg{N}.huya.com
+        }
+
+        public static List<SrvStat> ServerStats = new List<SrvStat>();
+        public static string ServerStatsAt = "";
+        static readonly object _srvStatLock = new object();
+
+        public static void RefreshServerStats()
+        {
+            try
+            {
+                using (var wc = new System.Net.WebClient())
+                {
+                    wc.Headers.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+                    wc.Encoding = Encoding.UTF8;
+                    string json = wc.DownloadString("https://next.huya.com/serverlist_all");
+                    var list = Store.Ser.Deserialize<List<Dictionary<string, object>>>(json);
+                    var rows = new List<SrvStat>();
+                    if (list != null)
+                    {
+                        foreach (var d in list)
+                        {
+                            var st = new SrvStat();
+                            object v;
+                            if (d.TryGetValue("name", out v)) st.name = Convert.ToString(v);
+                            if (d.TryGetValue("zone", out v)) st.zone = Convert.ToString(v);
+                            if (d.TryGetValue("game_server_ip", out v)) st.ip = Convert.ToString(v);
+                            if (d.TryGetValue("game_server_port", out v)) st.port = Convert.ToInt32(v);
+                            if (d.TryGetValue("online_num", out v)) st.online = Convert.ToInt32(v);
+                            if (d.TryGetValue("status", out v)) st.status = Convert.ToInt32(v);
+                            if (d.TryGetValue("zone_id", out v)) st.zoneId = Convert.ToInt32(v);
+                            if (!string.IsNullOrEmpty(st.name) && st.name != "区服0") rows.Add(st);
+                        }
+                    }
+                    rows.Sort((a, b) => b.online.CompareTo(a.online));
+                    lock (_srvStatLock)
+                    {
+                        ServerStats = rows;
+                        ServerStatsAt = DateTime.Now.ToString("HH:mm:ss");
+                    }
+                }
+            }
+            catch { }
+        }
+
+        /// <summary>v4.11：给 Server 用的全服状态视图</summary>
+        public static object ServerStatsView()
+        {
+            RefreshServerStats();
+            List<SrvStat> rows;
+            lock (_srvStatLock) rows = ServerStats.ToList();
+            var known = new HashSet<string>(ServerNames());   // v4.11：只保留 12 个正式区服
+            return new
+            {
+                ok = true,
+                updated = ServerStatsAt,
+                rows = rows.Where(x => known.Contains(x.name)).Select(x => new
+                {
+                    name = x.name,
+                    zone = x.zone,
+                    zoneId = x.zoneId,
+                    online = x.online,
+                    ip = x.ip,
+                    port = x.port,
+                    onlineFlag = x.online > 0
+                }).ToList()
+            };
+        }
+
+        /// <summary>v4.10：已采集的聊天（含历史），供「历史记录搜索」</summary>
+        public static List<ChatEntry> ChatsSince()
+        {
+            var list = new List<ChatEntry>();
+            try { list.AddRange(Store.Chats); } catch { }
+            try { lock (ChatLock) list.AddRange(LiveChats); } catch { }
+            return list.OrderByDescending(c => c.time).ToList();
+        }
+
+        /// <summary>v4.10：区服列表（供区服状态面板）</summary>
+        public static List<string> ServerNamesList()
+        {
+            var l = ServerNames().ToList();
+            l.Sort(StringComparer.Ordinal);
+            return l;
+        }
+
+        static HashSet<string> _srvNames;
+        static HashSet<string> ServerNames()
+        {
+            if (_srvNames != null) return _srvNames;
+            var set = new HashSet<string> {
+                "无尽之海","缥缈之峰","遗忘之境","铭心之界","轻云之月","暗涌之泉",
+                "生命之树","拉普达","旷野之原","参天之林","绽放之花","应许之地"
+            };
+            // v4.11：不再把占位名「区服0」当成真实区服
+            try
+            {
+                foreach (var c in Store.Chats)
+                    if (!string.IsNullOrEmpty(c.server) && c.server != "区服0") set.Add(c.server);
+            }
+            catch { }
+            _srvNames = set;
+            return set;
+        }
+        static Dictionary<int, List<object>> ParseFields(byte[] b, int start, int end)
+        {
+            var res = new Dictionary<int, List<object>>();
+            int i = start;
+            while (i < end - 2)
+            {
+                byte tag = b[i];
+                int f = tag >> 3, wt = tag & 7;
+                if (f == 0 || f > 200) { i++; continue; }
+                if (wt == 0)
+                {
+                    long v; int p = i + 1;
+                    if (!ReadVarint(b, ref p, end, out v)) break;
+                    Add(res, f, v); i = p;
+                }
+                else if (wt == 2)
+                {
+                    long L; int p = i + 1;
+                    if (!ReadVarint(b, ref p, end, out L) || L < 0 || p + L > end) break;
+                    var seg = new byte[(int)L];
+                    Buffer.BlockCopy(b, p, seg, 0, (int)L);
+                    Add(res, f, seg);
+                    i = p + (int)L;
+                }
+                else if (wt == 5) i += 5;
+                else if (wt == 1) i += 9;
+                else break;
+            }
+            return res;
+        }
+
+        static void Add(Dictionary<int, List<object>> d, int f, object v)
+        {
+            List<object> list;
+            if (!d.TryGetValue(f, out list)) { list = new List<object>(); d[f] = list; }
+            list.Add(v);
+        }
+
+        static byte[] GetBytes(Dictionary<int, List<object>> d, int f)
+        {
+            List<object> l;
+            if (!d.TryGetValue(f, out l) || l.Count == 0) return null;
+            return l[0] as byte[];
+        }
+
+        static long GetInt(Dictionary<int, List<object>> d, int f, long def)
+        {
+            List<object> l;
+            if (!d.TryGetValue(f, out l) || l.Count == 0) return def;
+            var v = l[0];
+            return (v is long) ? (long)v : def;
+        }
+
+        static string Utf8(byte[] b)
+        {
+            try { return new UTF8Encoding(false, true).GetString(b).Trim(); }
+            catch { return ""; }
+        }
+
+        static void CollectStrings(byte[] b, int start, int end, int depth, List<string> outp)
+        {
+            if (depth > 3) return;
+            int i = start;
+            while (i < end - 2)
+            {
+                byte tag = b[i];
+                int f = tag >> 3, wt = tag & 7;
+                if (f == 0 || f > 60) { i++; continue; }
+                if (wt == 0)
+                {
+                    long v; int p = i + 1;
+                    if (!ReadVarint(b, ref p, end, out v)) return;
+                    i = p;
+                }
+                else if (wt == 2)
+                {
+                    long L; int p = i + 1;
+                    if (!ReadVarint(b, ref p, end, out L) || L < 0) return;
+                    if (p + L > end) return;
+                    int segEnd = p + (int)L;
+                    string s = TryUtf8(b, p, (int)L);
+                    if (s != null) { outp.Add(s); i = segEnd; continue; }
+                    CollectStrings(b, p, segEnd, depth + 1, outp);
+                    i = segEnd;
+                }
+                else if (wt == 5) { i += 5; }
+                else if (wt == 1) { i += 9; }
+                else return;
+            }
+        }
+
+        static string TryUtf8(byte[] b, int off, int len)
+        {
+            if (len <= 0 || len > 400) return null;
+            try
+            {
+                string s = new UTF8Encoding(false, true).GetString(b, off, len);
+                if (s.Length == 0) return null;
+                int printable = s.Count(c => !char.IsControl(c));
+                if (printable != s.Length) return null;
+                if (!HasChinese(s) && !(s.Length >= 4 && s.All(char.IsDigit))) return null;
+                return s;
+            }
+            catch { return null; }
+        }
+
+        static bool HasChinese(string s)
+        {
+            foreach (char c in s) if (c >= 0x4E00 && c <= 0x9FFF) return true;
+            return false;
+        }
+
+        public static object LiveChatsJson(string q, int limit)
+        {
+            List<ChatEntry> snap;
+            lock (ChatLock) snap = LiveChats.ToList();
+            var qy = snap.AsEnumerable();
+            if (!string.IsNullOrEmpty(q))
+                qy = qy.Where(c => c.content.Contains(q) || c.nick.Contains(q) || c.uid.Contains(q));
+            var list = qy.Reverse().Take(limit).ToList();
+            return new
+            {
+                total = snap.Count,
+                filtered = qy.Count(),
+                uniq = qy.Select(c => c.uid).Where(x => x.Length > 0).Distinct().Count(),
+                servers = qy.Select(c => c.server).Where(x => x.Length > 0).Distinct().Count(),
+                counts = new
+                {
+                    pub = snap.Count(c => c.channel == "公屏"),
+                    near = snap.Count(c => c.channel == "附近")
+                },
+                rows = list.Select(c => new
+                {
+                    t = c.time.ToString("MM-dd HH:mm:ss"),
+                    ch = c.channel,
+                    nick = c.nick,
+                    uid = c.uid,
+                    server = (c.server == "区服0" ? "" : c.server),
+                    content = c.content
+                }).ToList()
+            };
+        }
+
+        /// <summary>取实时抓包聊天的快照（供 ChatTail 合并用）</summary>
+        public static List<ChatEntry> LiveChatsSnapshot()
+        {
+            lock (ChatLock) return LiveChats.ToList();
+        }
+        public static void ClearLiveChats()
+        {
+            lock (ChatLock) { LiveChats.Clear(); _chatSeen.Clear(); }
+        }
+
+        // ---- 桌面交互（供设置面板调用）----
+        public static string OpenUi(string url)
+        {
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); return "ok"; }
+            catch (Exception) { return "fail"; }
+        }
+
+        public static void ExitApp()
+        {
+            ExitRequested = true;
+            try { Save(true); Stop(); } catch { }
+            try
+            {
+                var w = MainWindow;
+                if (w != null && !w.IsDisposed)
+                {
+                    w.BeginInvoke((Action)(() => { try { w.Close(); } catch { } Application.Exit(); }));
+                    return;
+                }
+            }
+            catch { }
+            try { Environment.Exit(0); } catch { Application.Exit(); }
+        }
+
+        /// <summary>统计时间戳晚于 after 的聊天条数（v3.48 供「N 条后刷新」用）</summary>
+        public static int ChatCountAfter(long afterMs)
+        {
+            int n = 0;
+            try
+            {
+                foreach (var c in Store.Chats)
+                    if (new DateTimeOffset(c.time).ToUnixTimeMilliseconds() > afterMs) n++;
+            }
+            catch { }
+            try
+            {
+                lock (ChatLock)
+                {
+                    foreach (var c in LiveChats)
+                        if (new DateTimeOffset(c.time).ToUnixTimeMilliseconds() > afterMs) n++;
+                }
+            }
+            catch { }
+            return n;
+        }
+
+        /// <summary>最近一条聊天的时间戳（毫秒），供长轮询判断是否有新消息</summary>
+        public static long ChatLatestMs()
+        {
+            long max = 0;
+            try
+            {
+                foreach (var c in Store.Chats)
+                {
+                    long t = new DateTimeOffset(c.time).ToUnixTimeMilliseconds();
+                    if (t > max) max = t;
+                }
+            }
+            catch { }
+            try
+            {
+                lock (ChatLock)
+                {
+                    foreach (var c in LiveChats)
+                    {
+                        long t = new DateTimeOffset(c.time).ToUnixTimeMilliseconds();
+                        if (t > max) max = t;
+                    }
+                }
+            }
+            catch { }
+            return max;
+        }
+
+        public static object StatusJson()
+        {
+            List<Candidate> snapshot;
+            lock (Lock) snapshot = Cand.Skip(Math.Max(0, Cand.Count - 200)).ToList();
+            return new
+            {
+                running = Running,
+                chatOn = CaptureChat,
+                chestOn = CaptureChest,
+                liveChats = LiveChats.Count,
+                status = Status,
+                packets = Packets,
+                tcpFrames = TcpFrames,
+                matched = Matched,
+                bytes = Bytes,
+                elapsed = Running ? (int)(DateTime.Now - StartedAt).TotalSeconds : 0,
+                filterIp = FilterIp,
+                filterPort = FilterPort,
+                allTraffic = AllTraffic,
+                dumpDir = LearnDir,
+                // v4.34：箱子解析诊断
+                coordsSeen = CoordsSeen,
+                containerFlags = ContainerFlags,
+                emptyEmitted = EmptyEmitted,
+                stallSkipped = StallSkipped,
+                            playerPanelSkipped = PlayerPanelSkipped,
+                coordSamples = CoordSamples.ToArray(),   // v4.35
+                candidates = snapshot.Select(c => new
+                {
+                    id = c.id, time = c.time, dir = c.dir,
+                    length = c.length, itemHits = c.itemHits,
+                    sample = c.sample, hexHead = c.hexHead
+                }).ToList()
+            };
+        }
+    }
+
+    // ==================== 聊天日志实时跟踪 ====================
+    /// <summary>增量跟踪「奶块消息捕获器」输出的 txt，实时解析成消息流</summary>
+    public static class ChatTail
+    {
+        static readonly object Lock = new object();
+        static readonly Dictionary<string, long> Offsets = new Dictionary<string, long>();
+        static readonly HashSet<string> Seen = new HashSet<string>();
+        public static readonly List<ChatEntry> Entries = new List<ChatEntry>();
+        static readonly Regex LineRx = new Regex(
+            @"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]\s+「(\d+)」(.+?)\s+<([^>]+)>:\s?(.*)$",
+            RegexOptions.Compiled);
+
+        public static string Poll(string dir, out int added)
+        {
+            added = 0;
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return "目录不存在";
+            int files = 0;
+            lock (Lock)
+            {
+                foreach (var f in Directory.GetFiles(dir, "*.txt", SearchOption.AllDirectories))
+                {
+                    files++;
+                    string ch = Path.GetFileNameWithoutExtension(f).Contains("公屏") ? "公屏"
+                              : Path.GetFileNameWithoutExtension(f).Contains("附近") ? "附近" : "其他";
+                    long off;
+                    if (!Offsets.TryGetValue(f, out off)) off = 0;
+                    try
+                    {
+                        using (var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                        {
+                            if (fs.Length <= off) { Offsets[f] = fs.Length; continue; }
+                            fs.Seek(off, SeekOrigin.Begin);
+                            using (var sr = new StreamReader(fs, Encoding.UTF8))
+                            {
+                                string line;
+                                while ((line = sr.ReadLine()) != null)
+                                {
+                                    if (line.Length == 0) continue;
+                                    var m = LineRx.Match(line);
+                                    DateTime t;
+                                    if (!m.Success || !DateTime.TryParse(m.Groups[1].Value, out t)) continue;
+                                    string uid = m.Groups[2].Value;
+                                    string content = m.Groups[5].Value;
+                                    string key = uid + "|" + content + "|" + m.Groups[1].Value;
+                                    if (!Seen.Add(key)) continue;
+                                    Entries.Add(new ChatEntry
+                                    {
+                                        time = t,
+                                        channel = ch,
+                                        uid = uid,
+                                        nick = m.Groups[3].Value.Trim(),
+                                        server = m.Groups[4].Value,
+                                        content = content
+                                    });
+                                    added++;
+                                }
+                                Offsets[f] = fs.Position;
+                            }
+                        }
+                    }
+                    catch { /* 文件被占用等情况跳过 */ }
+                }
+                if (Entries.Count > 60000) Entries.RemoveRange(0, Entries.Count - 60000);
+            }
+            return string.Format("{0} 个文件 · 新增 {1} 条 · 累计 {2} 条", files, added, Entries.Count);
+        }
+
+        public static object Json(string q, string channel, int limit)
+        {
+            return Json(q, channel, null, limit);
+        }
+
+        public static object Json(string q, string channel, string server, int limit)
+        {
+            List<ChatEntry> snap;
+            lock (Lock) snap = Entries.ToList();
+
+            // 合并实时抓包的聊天：抓到的消息不该因为数据源不同而看不到
+            try
+            {
+                var live = Capture.LiveChatsSnapshot();
+                if (live != null && live.Count > 0)
+                {
+                    var seen = new HashSet<string>();
+                    foreach (var c in snap)
+                        seen.Add(c.time.ToString("MMddHHmmss") + "|" + c.uid + "|" + c.content);
+                    bool merged = false;
+                    foreach (var c in live)
+                    {
+                        string k = c.time.ToString("MMddHHmmss") + "|" + c.uid + "|" + c.content;
+                        if (seen.Add(k)) { snap.Add(c); merged = true; }
+                    }
+                    if (merged) snap.Sort((a, b) => a.time.CompareTo(b.time));
+                }
+            }
+            catch { }
+
+            var qy = snap.AsEnumerable();
+            if (!string.IsNullOrEmpty(channel) && channel != "all")
+            {
+                if (channel == "私聊")
+                    qy = qy.Where(c => c.channel == "私聊" || c.channel == "队伍" || c.channel == "公会");
+                else
+                    qy = qy.Where(c => c.channel == channel);
+            }
+            if (!string.IsNullOrEmpty(server) && server != "all")
+                qy = qy.Where(c => c.server == server);
+            if (!string.IsNullOrEmpty(q))
+                qy = qy.Where(c => c.content.Contains(q) || c.nick.Contains(q) || c.uid.Contains(q));
+
+            var list = qy.Reverse().Take(limit).ToList();
+
+            // 服务器分布（全量，不受当前筛选影响，供下拉框使用）
+            var serverList = snap
+                .Where(c => !string.IsNullOrEmpty(c.server) && c.server != "区服0")
+                .GroupBy(c => c.server)
+                .Select(g => new { name = g.Key, count = g.Count() })
+                .OrderByDescending(x => x.count)
+                .ToList();
+
+            // 频道分布
+            var chAns = new Dictionary<string, int>();
+            foreach (var c in snap)
+            {
+                int n;
+                chAns.TryGetValue(c.channel, out n);
+                chAns[c.channel] = n + 1;
+            }
+
+            return new
+            {
+                total = snap.Count,
+                filtered = qy.Count(),
+                uniq = qy.Select(c => c.uid).Distinct().Count(),
+                servers = serverList.Count,
+                serverList = serverList,
+                channels = chAns,
+                counts = new
+                {
+                    pub = snap.Count(c => c.channel == "公屏"),
+                    near = snap.Count(c => c.channel == "附近"),
+                    priv = snap.Count(c => c.channel == "私聊" || c.channel == "队伍" || c.channel == "公会")
+                },
+                rows = list.Select(c => new
+                {
+                    t = c.time.ToString("MM-dd HH:mm:ss"),
+                    ch = c.channel,
+                    nick = c.nick,
+                    uid = c.uid,
+                    server = c.server,
+                    content = c.content
+                }).ToList()
+            };
+        }
+
+        public static void Reset()
+        {
+            lock (Lock) { Offsets.Clear(); Seen.Clear(); Entries.Clear(); }
+        }
+    }
+
+    // ==================== HTTP 服务 ====================
+    public class Server
+    {
+        const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
+        const uint MOUSEEVENTF_LEFTUP = 0x0004;
+        // ===== v3.58：SSE 实时推送（借鉴仓库管理中枢的 /api/events）=====
+        // v3.62：诊断计数（开箱 → 导入 → 推送 各环节是否走到）
+        public static long BoxSyncCount, ImportCount;
+        public static long FramesScanned;      // v3.77：只保留一个有用计数
+        public static string LastFlatPos = "";
+        public static string LastBoxSync = "", LastImport = "", LastBroadcast = "";
+        public static int SseClients { get { lock (SseSubs) return SseSubs.Count; } }
+
+        static readonly List<System.Collections.Concurrent.BlockingCollection<string>> SseSubs =
+            new List<System.Collections.Concurrent.BlockingCollection<string>>();
+
+        /// <summary>向所有已连接的界面推送事件</summary>
+        public static void Broadcast(string evt, object data)
+        {
+            string msg;
+            try { msg = "event: " + evt + "\ndata: " + Store.Ser.Serialize(data) + "\n\n"; }
+            catch { return; }
+            List<System.Collections.Concurrent.BlockingCollection<string>> list;
+            lock (SseSubs)
+            {
+                list = SseSubs.ToList();
+                LastBroadcast = DateTime.Now.ToString("HH:mm:ss.fff");
+            }
+            foreach (var q in list)
+            {
+                try { if (!q.IsAddingCompleted) q.Add(msg); } catch { }
+            }
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
+        const uint KEYEVENTF_KEYUP = 0x0002;
+
+        static void TapKey(byte vk)
+        {
+            keybd_event(vk, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(28);
+            keybd_event(vk, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool SetCursorPos(int x, int y);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern void mouse_event(uint dwFlags, int dx, int dy, uint dwData, UIntPtr dwExtraInfo);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool GetCursorPos(out System.Drawing.Point p);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        public struct RECT { public int Left, Top, Right, Bottom; }
+
+        /// <summary>找奶块窗口并返回其屏幕矩形</summary>
+        static bool GameRect(out RECT r)
+        {
+            r = new RECT();
+            try
+            {
+                foreach (var pr in System.Diagnostics.Process.GetProcessesByName("netcraft"))
+                {
+                    IntPtr h = pr.MainWindowHandle;
+                    if (h == IntPtr.Zero) continue;
+                    if (GetWindowRect(h, out r)) return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool PrintWindow(IntPtr hWnd, IntPtr hdcBlt, uint nFlags);
+
+        /// <summary>截取游戏窗口画面（CEF 需要 PW_RENDERFULLCONTENT）</summary>
+        static System.Drawing.Bitmap GrabWindow(IntPtr hWnd, out RECT rect)
+        {
+            rect = new RECT();
+            if (!GetWindowRect(hWnd, out rect)) return null;
+            int w = rect.Right - rect.Left, h = rect.Bottom - rect.Top;
+            if (w <= 0 || h <= 0) return null;
+            var bmp = new System.Drawing.Bitmap(w, h);
+            using (var g = System.Drawing.Graphics.FromImage(bmp))
+            {
+                IntPtr hdc = g.GetHdc();
+                bool ok = PrintWindow(hWnd, hdc, 2);      // PW_RENDERFULLCONTENT
+                g.ReleaseHdc(hdc);
+                if (!ok) return null;
+            }
+            return bmp;
+        }
+
+        class Blob { public int X1, Y1, X2, Y2; public long Area; public int Cx { get { return (X1 + X2) / 2; } } public int Cy { get { return (Y1 + Y2) / 2; } } }
+
+        /// <summary>找指定颜色的连通块（粗筛：按行扫描合并）</summary>
+        static List<Blob> FindBlobs(System.Drawing.Bitmap bmp, Func<int, int, int, bool> match)
+        {
+            var res = new List<Blob>();
+            int w = bmp.Width, h = bmp.Height;
+            var data = bmp.LockBits(new System.Drawing.Rectangle(0, 0, w, h),
+                System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            try
+            {
+                var buf = new byte[data.Stride * h];
+                System.Runtime.InteropServices.Marshal.Copy(data.Scan0, buf, 0, buf.Length);
+                var rows = new List<Blob>[h];
+                for (int y = 0; y < h; y++)
+                {
+                    rows[y] = new List<Blob>();
+                    int runX1 = -1;
+                    for (int x = 0; x <= w; x++)
+                    {
+                        bool hit = false;
+                        if (x < w)
+                        {
+                            int off = y * data.Stride + x * 4;
+                            hit = match(buf[off + 2], buf[off + 1], buf[off]);   // RGB
+                        }
+                        if (hit && runX1 < 0) runX1 = x;
+                        else if (!hit && runX1 >= 0)
+                        {
+                            rows[y].Add(new Blob { X1 = runX1, X2 = x - 1, Y1 = y, Y2 = y, Area = x - runX1 });
+                            runX1 = -1;
+                        }
+                    }
+                }
+                // 简单纵向合并
+                for (int y = 1; y < h; y++)
+                {
+                    foreach (var cur in rows[y])
+                    {
+                        foreach (var prev in rows[y - 1])
+                        {
+                            if (prev.X1 <= cur.X2 + 2 && prev.X2 >= cur.X1 - 2)
+                            {
+                                cur.X1 = Math.Min(cur.X1, prev.X1);
+                                cur.X2 = Math.Max(cur.X2, prev.X2);
+                                cur.Y1 = Math.Min(cur.Y1, prev.Y1);
+                                cur.Area += prev.Area;
+                                prev.Area = 0;
+                            }
+                        }
+                    }
+                }
+                foreach (var r in rows) foreach (var b in r) if (b.Area > 200) res.Add(b);
+                return res;
+            }
+            finally { bmp.UnlockBits(data); }
+        }
+
+        static void SetClipboardText(string text)
+        {
+            var th = new Thread(() =>
+            {
+                try { System.Windows.Forms.Clipboard.SetText(text); } catch { }
+            });
+            th.SetApartmentState(ApartmentState.STA);
+            th.Start(); th.Join(1500);
+        }
+
+        static void CtrlV()
+        {
+            keybd_event(0x11, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(35);
+            TapKey(0x56);
+            Thread.Sleep(35);
+            keybd_event(0x11, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+            Thread.Sleep(120);
+        }
+
+        /// <summary>
+        /// v3.98：4399 登录框是两个输入框，必须点账号框→粘账号→Tab→粘密码→回车。
+        /// 账号框位置靠用户「标定」（LoginX/LoginY），否则退回只粘贴。
+        /// </summary>
+        static void ClickAt(int x, int y)
+        {
+            SetCursorPos(x, y);
+            Thread.Sleep(110);
+            mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(55);
+            mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero);
+        }
+
+        /// <summary>
+        /// v4.00：傻瓜式识别——不标定也能用。
+        ///   · 登录按钮：亮绿色块（约 178px 宽）
+        ///   · 公告 ×：暗红色方块（约 64px）
+        /// 坐标按窗口比例换算，换分辨率/窗口位置都不影响。
+        /// </summary>
+        static bool TryDetectLogin(out int accX, out int accY, out int pwdX, out int pwdY)
+        {
+            accX = accY = pwdX = pwdY = 0;
+            RECT r;
+            IntPtr hwnd = IntPtr.Zero;
+            foreach (var pr in System.Diagnostics.Process.GetProcessesByName("netcraft"))
+            {
+                if (pr.MainWindowHandle != IntPtr.Zero) { hwnd = pr.MainWindowHandle; break; }
+            }
+            if (hwnd == IntPtr.Zero) return false;
+            using (var bmp = GrabWindow(hwnd, out r))
+            {
+                if (bmp == null) return false;
+                // 找亮绿色块（登录按钮）
+                var greens = FindBlobs(bmp, (rr, gg, bb) => gg > 130 && rr < 110 && bb < 110);
+                Blob best = null;
+                foreach (var b in greens)
+                {
+                    int w = b.X2 - b.X1, h = b.Y2 - b.Y1;
+                    if (w < 90 || h < 25 || h > 90) continue;
+                    if (w < h * 2) continue;
+                    if (best == null || b.Area > best.Area) best = b;
+                }
+                if (best == null) return false;
+                int bw = best.X2 - best.X1;
+                double k = bw / 178.0;           // 登录按钮在 1858 宽时约 178px
+                // 相对登录按钮中心的偏移（按按钮宽度缩放）
+                accX = best.Cx + (int)(35 * k);
+                accY = best.Cy - (int)(98 * k);
+                pwdX = accX;
+                pwdY = best.Cy - (int)(48 * k);
+                return true;
+            }
+        }
+
+        /// <summary>找公告右上角的 × 并点击</summary>
+        static bool TryCloseAnnouncement(IntPtr hwnd, RECT wr)
+        {
+            using (var bmp = GrabWindow(hwnd, out wr))
+            {
+                if (bmp == null) return false;
+                var reds = FindBlobs(bmp, (rr, gg, bb) => rr > 150 && gg < 95 && bb < 95);
+                Blob best = null;
+                foreach (var b in reds)
+                {
+                    int w = b.X2 - b.X1, h = b.Y2 - b.Y1;
+                    if (w < 40 || w > 110 || h < 40 || h > 110) continue;
+                    if (Math.Abs(w - h) > 18) continue;            // 近似正方形
+                    if (b.Cy > bmp.Height * 0.55) continue;         // 只在上半部分
+                    if (b.Cx < bmp.Width * 0.45) continue;          // 靠右
+                    if (best == null || b.Area > best.Area) best = b;
+                }
+                if (best == null) return false;
+                ClickAt(wr.Left + best.Cx, wr.Top + best.Cy);
+                return true;
+            }
+        }
+
+        static bool AutoLoginSequence(string acc, string pwd, out string how)
+        {
+            how = "";
+            RECT r;
+            IntPtr hwnd = IntPtr.Zero;
+            foreach (var pr in System.Diagnostics.Process.GetProcessesByName("netcraft"))
+            {
+                if (pr.MainWindowHandle != IntPtr.Zero) { hwnd = pr.MainWindowHandle; break; }
+            }
+            if (hwnd == IntPtr.Zero || !GameRect(out r)) return false;
+            Thread.Sleep(250);
+
+            int accX, accY, pwdX, pwdY;
+            // 1) 先试着关公告（识别红块；识别不到就用标定坐标）
+            if (TryCloseAnnouncement(hwnd, r))
+            {
+                how += "关闭公告(识别);";
+                Thread.Sleep(1100);
+            }
+            else if (Capture.CloseSet)
+            {
+                ClickAt(r.Left + Capture.CloseRX, r.Top + Capture.CloseRY);
+                how += "关闭公告(标定);";
+                Thread.Sleep(1000);
+            }
+
+            // 2) 点账号框：优先识别绿色登录按钮换算，其次用标定坐标
+            if (TryDetectLogin(out accX, out accY, out pwdX, out pwdY))
+            {
+                how += "账号框(识别);";
+            }
+            else if (Capture.AccSet)
+            {
+                accX = r.Left + Capture.AccRX;
+                accY = r.Top + Capture.AccRY;
+                how += "账号框(标定);";
+            }
+            else return false;
+
+            ClickAt(accX, accY);
+            Thread.Sleep(220);
+
+            SetClipboardText(acc);
+            CtrlV();
+            Thread.Sleep(120);
+
+            TapKey(0x09);              // Tab → 密码框
+            Thread.Sleep(150);
+            if (!string.IsNullOrEmpty(pwd))
+            {
+                SetClipboardText(pwd);
+                CtrlV();
+                Thread.Sleep(120);
+            }
+            TapKey(0x0D);              // Enter
+            return true;
+        }
+
+        /// <summary>v3.91：环境检测（对应 v2.5 的「环境检测」）</summary>
+        static object EnvStatus()
+        {
+            var nics = new List<string>();
+            try
+            {
+                foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+                    if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
+                    foreach (var ua in ni.GetIPProperties().UnicastAddresses)
+                        if (ua.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                            nics.Add(ua.Address.ToString());
+                }
+            }
+            catch { }
+
+            bool admin = false;
+            try
+            {
+                var id = System.Security.Principal.WindowsIdentity.GetCurrent();
+                admin = new System.Security.Principal.WindowsPrincipal(id)
+                    .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+            }
+            catch { }
+
+            return new
+            {
+                ok = true,
+                running = Capture.Running,
+                admin = admin,
+                nics = nics,
+                sseClients = Server.SseClients,
+                captured = Capture.Chests.Count,
+                storeChests = Store.Chests.Count,
+                storeItems = Store.Items.Count,
+                packets = Capture.Packets,
+                liveChats = Capture.LiveChats.Count,
+                lastBoxSync = Server.LastBoxSync ?? "",
+                lastImport = Server.LastImport ?? "",
+                status = Capture.Status ?? "",
+                tips = new List<string>()
+            };
+        }
+
+        /// <summary>v3.91：尝试修复——重启抓包并重新初始化</summary>
+        static object EnvRepair()
+        {
+            var log = new List<string>();
+            try
+            {
+                log.Add("停止当前抓包");
+                Capture.Stop();
+                Thread.Sleep(400);
+                log.Add("重新开始抓包");
+                string r = Capture.AutoStart();
+                log.Add(r);
+                Thread.Sleep(200);
+                return new
+                {
+                    ok = Capture.Running,
+                    message = Capture.Running ? "已重新开始抓包：" + r : "重启失败：" + r,
+                    log,
+                    status = EnvStatus()
+                };
+            }
+            catch (Exception ex)
+            {
+                return new { ok = false, message = "修复失败：" + ex.Message, log };
+            }
+        }
+
+        static void HandleSse(HttpListenerContext ctx)
+        {
+            var res = ctx.Response;
+            var q = new System.Collections.Concurrent.BlockingCollection<string>(512);
+            try
+            {
+                res.StatusCode = 200;
+                res.ContentType = "text/event-stream; charset=utf-8";
+                res.Headers["Cache-Control"] = "no-cache, no-transform";
+                res.Headers["X-Accel-Buffering"] = "no";
+                res.SendChunked = true;
+                res.KeepAlive = true;
+                lock (SseSubs) SseSubs.Add(q);
+
+                var os = res.OutputStream;
+                var head = Encoding.UTF8.GetBytes(": connected\n\n");
+                os.Write(head, 0, head.Length);
+                os.Flush();
+
+                while (true)
+                {
+                    string msg;
+                    bool got = false;
+                    try { got = q.TryTake(out msg, 15000); } catch { break; }
+                    if (got && msg != null)
+                    {
+                        var b = Encoding.UTF8.GetBytes(msg);
+                        os.Write(b, 0, b.Length);
+                    }
+                    else
+                    {
+                        var b = Encoding.UTF8.GetBytes(": ping\n\n");
+                        os.Write(b, 0, b.Length);
+                    }
+                    os.Flush();
+                }
+            }
+            catch { }
+            finally
+            {
+                try { q.CompleteAdding(); } catch { }
+                lock (SseSubs) SseSubs.Remove(q);
+                try { res.OutputStream.Close(); } catch { }
+            }
+        }
+
+        readonly HttpListener _listener = new HttpListener();
+        public int Port { get; private set; }
+        readonly string _baseDir;
+
+        public Server(string baseDir, int port)
+        {
+            _baseDir = baseDir;
+            Port = port;
+            // v0.13：只监听本机回环。手机为独立离线版，不再需要局域网访问，
+            // 去掉 http://+:port/ 后外部设备无法连接，accounts.json 不再暴露到局域网。
+            _listener.Prefixes.Add("http://127.0.0.1:" + port + "/");
+        }
+
+        public void Start()
+        {
+            _listener.Start();
+            var th = new Thread(AcceptLoop) { IsBackground = true, Name = "nk-http" };
+            th.Start();
+        }
+
+        void AcceptLoop()
+        {
+            while (_listener.IsListening)
+            {
+                HttpListenerContext ctx;
+                try { ctx = _listener.GetContext(); }
+                catch { break; }
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    try { Handle(ctx); }
+                    catch
+                    {
+                        try { ctx.Response.StatusCode = 500; ctx.Response.Close(); } catch { }
+                    }
+                });
+            }
+        }
+
+        void Handle(HttpListenerContext ctx)
+        {
+            try
+            {
+                // v0.13：本机回环以外一律拒绝。手机访问功能已移除（独立离线版），
+                // 只监听 127.0.0.1；这里再兜一层，防止非回环请求读到账号数据。
+                try
+                {
+                    var ep = ctx.Request.RemoteEndPoint;
+                    bool loopback = ep != null && System.Net.IPAddress.IsLoopback(ep.Address);
+                    if (!loopback)
+                    {
+                        string html = "<!doctype html><meta charset=utf-8>" +
+                            "<title>403</title>" +
+                            "<body style='font:15px/1.8 system-ui;background:#20242c;color:#e8e8ea;padding:40px'>" +
+                            "<h2 style='color:#e9c97c'>仅限本机访问</h2>" +
+                            "<p>奶块中枢只接受本机（127.0.0.1）访问。手机请使用独立的离线版。</p>" +
+                            "</body>";
+                        var buf = Encoding.UTF8.GetBytes(html);
+                        ctx.Response.StatusCode = 403;
+                        ctx.Response.ContentType = "text/html; charset=utf-8";
+                        ctx.Response.ContentLength64 = buf.Length;
+                        ctx.Response.OutputStream.Write(buf, 0, buf.Length);
+                        ctx.Response.OutputStream.Close();
+                        return;
+                    }
+                }
+                catch { }
+
+                // HEAD 只回响应头，不写 body（否则响应会挂起）
+                if (string.Equals(ctx.Request.HttpMethod, "HEAD", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        ctx.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0";
+                        ctx.Response.StatusCode = 200;
+                        ctx.Response.ContentType = "text/html; charset=utf-8";
+                        ctx.Response.ContentLength64 = 0;
+                        ctx.Response.Close();
+                    }
+                    catch { }
+                    return;
+                }
+
+                string path = ctx.Request.Url.AbsolutePath;
+
+                // 应用背景图：GET /bg
+                if (path.Equals("/bg", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        string p = Path.Combine(Store.DataDir, "bg.jpg");
+                        if (File.Exists(p))
+                        {
+                            var bytes = File.ReadAllBytes(p);
+                            ctx.Response.ContentType = "image/jpeg";
+                            ctx.Response.ContentLength64 = bytes.Length;
+                            ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
+                            ctx.Response.OutputStream.Close();
+                            return;
+                        }
+                    }
+                    catch { }
+                    ServeResource(ctx, "NkHub.bg.jpg", "image/jpeg");
+                    return;
+                }
+                // 图标：GET /icon/<file>.png
+                if (path.StartsWith("/icon/", StringComparison.OrdinalIgnoreCase))
+                {
+                    ServeIcon(ctx, path.Substring(6));
+                    return;
+                }
+                var qs = ctx.Request.QueryString;
+                object result = null;
+                string raw = null;
+
+                if (path == "/" || path == "/index.html")
+                {
+                    raw = LoadUi();
+                    Write(ctx, raw, "text/html; charset=utf-8");
+                    return;
+                }
+                // 模块反向代理：/api/m/<id>/<path>
+                if (path.StartsWith("/api/m/", StringComparison.OrdinalIgnoreCase))
+                {
+                    string rest = path.Substring("/api/m/".Length);
+                    int slash = rest.IndexOf('/');
+                    string mid = slash < 0 ? rest : rest.Substring(0, slash);
+                    string sub = slash < 0 ? "" : rest.Substring(slash + 1);
+                    Modules.Proxy(ctx, mid, sub);
+                    return;
+                }
+                if (path == "/api/modules")
+                {
+                    result = Modules.List();
+                }
+                else if (path.StartsWith("/api/modules/", StringComparison.OrdinalIgnoreCase) &&
+                         ctx.Request.HttpMethod == "POST")
+                {
+                    string tail = path.Substring("/api/modules/".Length);
+                    int slash = tail.LastIndexOf('/');
+                    string mid = slash < 0 ? tail : tail.Substring(0, slash);
+                    string act = slash < 0 ? "" : tail.Substring(slash + 1);
+                    Modules.Mod mod = Modules.Find(mid);
+                    if (mod == null) result = new { ok = false, message = "找不到模块：" + mid };
+                    else
+                    {
+                        string msg;
+                        switch (act)
+                        {
+                            case "start": msg = Modules.Start(mod); break;
+                            case "stop": msg = Modules.Stop(mod); break;
+                            case "restart": Modules.Stop(mod); Thread.Sleep(300); msg = Modules.Start(mod); break;
+                            case "enable": msg = Modules.SetEnabled(mid, true); break;
+                            case "disable": msg = Modules.SetEnabled(mid, false); break;
+                            case "uninstall": msg = Modules.Uninstall(mid); break;
+                            default: msg = "未知操作：" + act; break;
+                        }
+                        result = new { ok = !(msg.StartsWith("找不到") || msg.StartsWith("未知") || msg.StartsWith("卸载失败")), message = msg };
+                    }
+                }
+                // 模块管理接口自己写响应并 return，否则会落到下面的 404 兜底
+                if (path == "/api/modules" ||
+                    path.StartsWith("/api/modules/", StringComparison.OrdinalIgnoreCase))
+                {
+                    Write(ctx, Store.Ser.Serialize(result), "application/json; charset=utf-8");
+                    return;
+                }
+                if (path == "/api/overview")
+                {
+                    result = new
+                    {
+                        version = Online.Version,
+                        accounts = Store.Accounts.Count,
+                        groups = Store.Groups().Count,
+                        chests = Store.Chests.Count,
+                        items = Store.Items.Count,
+                        itemTypes = Store.Items.Select(i => i.itemId).Distinct().Count(),
+                        totalCount = Store.Items.Sum(i => (long)i.count),
+                        chats = Store.Chats.Count,
+                        lastSync = Store.Chests.Count > 0
+                            ? DateTimeOffset.FromUnixTimeMilliseconds(
+                                (long)(Store.Chests.Max(c => c.lastSeen) * 1000)).ToLocalTime()
+                              .ToString("yyyy-MM-dd HH:mm")
+                            : "-"
+                    };
+                }
+                else if (path == "/api/accounts/save" && ctx.Request.HttpMethod == "POST")
+                {
+                    result = new { ok = true, message = Store.UpsertAccount(ReadJson(ctx)) };
+                }
+                else if (path == "/api/accounts/delete" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    result = new
+                    {
+                        ok = true,
+                        message = Store.DeleteAccount(
+                            d.ContainsKey("name") ? Convert.ToString(d["name"]) : "",
+                            d.ContainsKey("group") ? Convert.ToString(d["group"]) : "")
+                    };
+                }
+                else if (path == "/api/accounts/groups")
+                {
+                    result = Store.Groups();
+                }
+                else if (path == "/api/accounts/group/rename" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    result = new
+                    {
+                        ok = true,
+                        message = Store.RenameGroup(
+                            d.ContainsKey("from") ? Convert.ToString(d["from"]) : "",
+                            d.ContainsKey("to") ? Convert.ToString(d["to"]) : "")
+                    };
+                }
+                else if (path == "/api/accounts/group/delete" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    bool withAcc = d.ContainsKey("withAccounts") && Convert.ToBoolean(d["withAccounts"]);
+                    result = new
+                    {
+                        ok = true,
+                        message = Store.DeleteGroup(
+                            d.ContainsKey("group") ? Convert.ToString(d["group"]) : "", withAcc)
+                    };
+                }
+                else if (path == "/api/accounts/export.xlsx")
+                {
+                    var bytes = XlsxWriter.Accounts(Store.Accounts);
+                    string fn = "奶块账号数据_" + DateTime.Now.ToString("yyyyMMdd_HHmm") + ".xlsx";
+                    ctx.Response.Headers["Content-Disposition"] =
+                        "attachment; filename=\"" + fn + "\"; filename*=UTF-8''" + Uri.EscapeDataString(fn);
+                    ctx.Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+                    ctx.Response.ContentLength64 = bytes.Length;
+                    ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
+                    ctx.Response.OutputStream.Close();
+                    return;
+                }
+                else if (path == "/api/accounts/import.preview" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    string b64 = d.ContainsKey("data") ? Convert.ToString(d["data"]) : "";
+                    if (b64.Length < 100) result = new { ok = false, message = "没有收到文件内容" };
+                    else
+                    {
+                        try
+                        {
+                            int comma = b64.IndexOf(",");
+                            if (comma > 0) b64 = b64.Substring(comma + 1);
+                            byte[] xraw = Convert.FromBase64String(b64);
+                            var rows = XlsxReader.Read(xraw, 3000);
+                            string diag;
+                            var parsed = XlsxReader.ParseAccounts(rows, out diag);
+                            result = new
+                            {
+                                ok = true,
+                                message = diag,
+                                rows = rows.Count,
+                                count = parsed.Count,
+                                groups = parsed.GroupBy(a => a.group).Select(g => new {
+                                    name = g.Key, count = g.Count() }).OrderByDescending(x => x.count).ToList(),
+                                samples = parsed.Take(8).Select(a => new {
+                                    group = a.group, name = a.name, account = a.account
+                                }).ToList(),
+                                accounts = parsed
+                            };
+                        }
+                        catch (Exception ex) { result = new { ok = false, message = "解析失败：" + ex.Message }; }
+                    }
+                }
+                else if (path == "/api/accounts/import.commit" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    string mode = d.ContainsKey("mode") ? Convert.ToString(d["mode"]) : "append";
+                    var incoming = new List<Account>();
+                    object arr;
+                    if (d.TryGetValue("accounts", out arr))
+                        incoming = Store.Ser.ConvertToType<List<Account>>(arr) ?? new List<Account>();
+                    if (incoming.Count == 0) result = new { ok = false, message = "没有可导入的账号" };
+                    else result = Store.ImportAccounts(incoming, mode);
+                }
+                else if (path == "/api/accounts")
+                {
+                    string g = Q(ctx, "group", "all");
+                    string kw = Q(ctx, "q");
+                    var q = Store.Accounts.AsEnumerable();
+                    if (g != "all") q = q.Where(a => a.group == g);
+                    if (kw.Length > 0)
+                        q = q.Where(a => S(a.name).Contains(kw) || S(a.account).Contains(kw)
+                                      || S(a.roleName).Contains(kw) || S(a.job).Contains(kw));
+                    // v0.10.02：不再把明文密码放进列表返回（任何能访问本机端口的人都能读到）
+                    // 需要真密码时用 /api/accounts/secret 按单条取，或直接走 /api/login/prep
+                    result = q.Select(a => new
+                    {
+                        group = a.group, name = a.name, account = a.account,
+                        password = string.IsNullOrEmpty(a.password) ? "" : (a.password.Length <= 2 ? "••" : "••••••"),
+                        hasPwd = !string.IsNullOrEmpty(a.password),
+                        secondPwd = string.IsNullOrEmpty(a.secondPwd) ? "" : "••••",
+                        hasSecondPwd = !string.IsNullOrEmpty(a.secondPwd),
+                        roleName = a.roleName, job = a.job, level = a.level, mount = a.mount,
+                        progress = a.progress, farmSpot = a.farmSpot, focus = a.focus,
+                        daily = a.daily, t5 = a.t5, t6 = a.t6, t7 = a.t7, t8 = a.t8, note = a.note
+                    }).ToList();
+                }
+                else if (path == "/api/accounts/secret")
+                {
+                    // v0.10.02：按登录账号单条取密码（供「复制密码」用，不批量暴露）
+                    // v0.13：磁盘与内存中均为密文（dpapi:），这里就地解密后返回明文
+                    string acc = Q(ctx, "account");
+                    var sec = Store.Accounts.FirstOrDefault(a => a.account == acc)
+                           ?? Store.Accounts.FirstOrDefault(a => a.name == acc);
+                    result = sec == null
+                        ? (object)new { ok = false, message = "找不到这个账号" }
+                        : (object)new { ok = true, account = sec.account, password = Store.Dec(sec.password), secondPwd = Store.Dec(sec.secondPwd) };
+                }
+                else if (path == "/api/items/name")
+                {
+                    // v0.10.04：诊断用——看某个 id 最终解析成什么名字（字典 or 运行时 .mo）
+                    string iid = Q(ctx, "id");
+                    string nm;
+                    try { nm = Store.NameOf(iid); } catch { nm = iid; }
+                    result = new { ok = true, id = iid, name = nm, fromDict = Store.Lookup(iid) != null, moPath = ItemRefresh.MoPath() };
+                }
+                else if (path == "/api/items/refresh" && ctx.Request.HttpMethod == "POST")
+                {
+                    // v0.10.05：body.full=true 才扫内存；默认只刷新名字
+                    var body = ReadJson(ctx);
+                    bool full = false;
+                    object fv;
+                    if (body != null && body.TryGetValue("full", out fv) && fv != null)
+                        bool.TryParse(Convert.ToString(fv), out full);
+                    string summary;
+                    try { summary = ItemRefresh.Run(full, null); }
+                    catch (Exception ex) { summary = "失败：" + ex.Message; }
+                    result = new { ok = !summary.StartsWith("失败") && !summary.Contains("找不到"), message = summary, full = full };
+                }
+                else if (path == "/api/chests")
+                {
+                    string kw = Q(ctx, "q");
+                    var q = Store.Chests.AsEnumerable();
+                    if (kw.Length > 0) q = q.Where(c => S(c.label).Contains(kw));
+                    // v3.57：最近开过的箱子排最前面（原来按 cz/cx 固定排序）
+                    // v0.12.5：字段定义统一到 Store.ChestSummary，事件增量与这个接口必须同形
+                    result = q.OrderByDescending(c => c.lastSeen)
+                             .Select(c => Store.ChestSummary(c)).ToList();
+                }
+                else if (path == "/api/diagnose" && ctx.Request.HttpMethod == "POST")
+                {
+                    result = Store.ExportDiagnose();
+                }
+                else if (path == "/favicon.ico")
+                {
+                    // v3.60：补个空图标，避免控制台一直报 404
+                    ctx.Response.StatusCode = 204;
+                    ctx.Response.Close();
+                    return;
+                }
+                else if (path == "/api/diag/live")
+                {
+                    result = new
+                    {
+                        sseClients = Server.SseClients,
+                        boxSyncCount = Server.BoxSyncCount,
+                        importCount = Server.ImportCount,
+                        lastBoxSync = Server.LastBoxSync,
+                        framesScanned = Server.FramesScanned,
+                        lastFlatPos = Server.LastFlatPos,
+                        lastImport = Server.LastImport,
+                        lastBroadcast = Server.LastBroadcast,
+                        captureRunning = Capture.Running,
+                        captured = Capture.Chests.Count,
+                        storeChests = Store.Chests.Count,
+                        storeItems = Store.Items.Count
+                    };
+                }
+                else if (path == "/api/bg/pick" && ctx.Request.HttpMethod == "POST")
+                {
+                    string picked = null;
+                    var th = new Thread(() =>
+                    {
+                        try
+                        {
+                            using (var dlg = new System.Windows.Forms.OpenFileDialog())
+                            {
+                                dlg.Title = "选择背景图片";
+                                dlg.Filter = "图片|*.jpg;*.jpeg;*.png;*.bmp";
+                                if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                                    picked = dlg.FileName;
+                            }
+                        }
+                        catch { }
+                    });
+                    th.SetApartmentState(ApartmentState.STA);
+                    th.Start();
+                    th.Join(120000);
+                    if (string.IsNullOrEmpty(picked))
+                        result = new { ok = false, message = "没有选择图片" };
+                    else
+                    {
+                        try
+                        {
+                            var bytes = File.ReadAllBytes(picked);
+                            string mime = picked.ToLowerInvariant().EndsWith(".png") ? "image/png" : "image/jpeg";
+                            result = new
+                            {
+                                ok = true,
+                                name = Path.GetFileName(picked),
+                                dataUrl = "data:" + mime + ";base64," + Convert.ToBase64String(bytes)
+                            };
+                        }
+                        catch (Exception ex) { result = new { ok = false, message = "读取失败：" + ex.Message }; }
+                    }
+                }
+                else if (path == "/api/bg/save" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    string dataUrl = d != null && d.ContainsKey("dataUrl") ? Convert.ToString(d["dataUrl"]) : "";
+                    try
+                    {
+                        int comma = dataUrl.IndexOf(',');
+                        if (comma < 0) throw new Exception("图片数据无效");
+                        var imgBytes = Convert.FromBase64String(dataUrl.Substring(comma + 1));
+                        string dst = Path.Combine(Store.DataDir, "bg.jpg");
+                        using (var ms = new MemoryStream(imgBytes))
+                        using (var img = System.Drawing.Image.FromStream(ms))
+                        using (var bmp = new System.Drawing.Bitmap(img.Width, img.Height))
+                        {
+                            using (var g = System.Drawing.Graphics.FromImage(bmp))
+                                g.DrawImage(img, 0, 0, img.Width, img.Height);
+                            bmp.Save(dst, System.Drawing.Imaging.ImageFormat.Jpeg);
+                        }
+                        result = new { ok = true, message = "背景已保存" };
+                    }
+                    catch (Exception ex) { result = new { ok = false, message = "保存失败：" + ex.Message }; }
+                }
+                else if (path == "/api/bg/reset" && ctx.Request.HttpMethod == "POST")
+                {
+                    try
+                    {
+                        string p = Path.Combine(Store.DataDir, "bg.jpg");
+                        if (File.Exists(p)) File.Delete(p);
+                        result = new { ok = true, message = "已恢复默认背景" };
+                    }
+                    catch (Exception ex) { result = new { ok = false, message = ex.Message }; }
+                }
+                else if (path == "/api/servers/status")
+                {
+                    result = Capture.ServerStatsView();
+                }
+                else if (path == "/api/chat/diag")
+                {
+                    var servers = new List<object>();
+                    try
+                    {
+                        var names = Capture.ServerNamesList();
+                        var cur = (Capture.ServerName ?? "").Trim();
+                        foreach (var n in names)
+                            servers.Add(new { name = n, online = n == cur });
+                    }
+                    catch { }
+                    result = new
+                    {
+                        ok = true,
+                        running = Capture.Running,
+                        remote = Capture.FilterIp ?? "",
+                        packets = Capture.Packets,
+                        frames = Capture.TcpFrames,
+                        chats = Capture.LiveChats.Count,
+                        servers,
+                        currentServer = Capture.ServerName ?? "",
+                        dataDir = Store.DataDir,
+                        status = Capture.Status ?? ""
+                    };
+                }
+                else if (path == "/api/chat/history")
+                {
+                    string q = Q(ctx, "q");
+                    int limit = 500; int.TryParse(Q(ctx, "limit", "0"), out limit);
+                    if (limit <= 0 || limit > 5000) limit = 500;
+                    var all = Capture.ChatsSince();
+                    var filtered = string.IsNullOrEmpty(q)
+                        ? all
+                        : all.Where(c => (c.nick ?? "").Contains(q) || (c.content ?? "").Contains(q) ||
+                                         (c.uid ?? "").Contains(q)).ToList();
+                    result = new { ok = true, total = all.Count, matched = filtered.Count, rows = filtered.Take(limit).ToList() };
+                }
+                else if (path == "/api/chat/raw")
+                {
+                    lock (Capture.RawChatCandidates)
+                        result = Capture.RawChatCandidates.ToList();
+                }
+                else if (path == "/api/chat/blockwords" && ctx.Request.HttpMethod == "GET")
+                {
+                    string bf = Path.Combine(Store.DataDir, "blockwords.json");
+                    result = File.Exists(bf)
+                        ? (object)Store.Ser.Deserialize<List<string>>(File.ReadAllText(bf, Encoding.UTF8))
+                        : new List<string>();
+                }
+                else if (path == "/api/chat/blockwords/save" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    object arr;
+                    var list = new List<string>();
+                    if (d != null && d.TryGetValue("list", out arr))
+                    {
+                        var l = Store.Ser.ConvertToType<List<object>>(arr);
+                        if (l != null) foreach (var o in l) if (o != null) list.Add(Convert.ToString(o));
+                    }
+                    string bf = Path.Combine(Store.DataDir, "blockwords.json");
+                    File.WriteAllText(bf, Store.Ser.Serialize(list), new UTF8Encoding(false));
+                    result = new { ok = true, count = list.Count };
+                }
+                else if (path == "/api/phrases" && ctx.Request.HttpMethod == "GET")
+                {
+                    string pf = Path.Combine(Store.DataDir, "phrases.json");
+                    result = File.Exists(pf)
+                        ? (object)Store.Ser.Deserialize<List<string>>(File.ReadAllText(pf, Encoding.UTF8))
+                        : new List<string>();
+                }
+                else if (path == "/api/phrases/save" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    object arr;
+                    var list = new List<string>();
+                    if (d != null && d.TryGetValue("list", out arr))
+                    {
+                        var l = Store.Ser.ConvertToType<List<object>>(arr);
+                        if (l != null) foreach (var o in l) if (o != null) list.Add(Convert.ToString(o));
+                    }
+                    string pf = Path.Combine(Store.DataDir, "phrases.json");
+                    File.WriteAllText(pf, Store.Ser.Serialize(list), new UTF8Encoding(false));
+                    result = new { ok = true, count = list.Count };
+                }
+                else if (path == "/api/chest/delete-batch" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    var coords = new List<string>();
+                    object arr;
+                    if (d != null && d.TryGetValue("coords", out arr))
+                    {
+                        var l = Store.Ser.ConvertToType<List<object>>(arr);
+                        if (l != null) foreach (var o in l) if (o != null) coords.Add(Convert.ToString(o));
+                    }
+                    int removed = 0;
+                    lock (Store.ChestLock)
+                    {
+                        foreach (var c in coords)
+                        {
+                            var p = c.Split(',');
+                            int cx, cy, cz;
+                            if (p.Length != 3 || !int.TryParse(p[0], out cx) ||
+                                !int.TryParse(p[1], out cy) || !int.TryParse(p[2], out cz)) continue;
+                            Store.Items.RemoveAll(i => i.cx == cx && i.cy == cy && i.cz == cz);
+                            removed += Store.Chests.RemoveAll(x => x.cx == cx && x.cy == cy && x.cz == cz);
+                            // v0.10.09：同步清掉抓包缓存，否则下次导入又「复活」
+                            try { Capture.ForgetCoord(cx, cy, cz); } catch { }
+                        }
+                    }
+                    string sv = Store.SaveChests();
+                    try { Server.Broadcast("chest_import", new { added = 0, updated = 0, items = 0 }); } catch { }
+                    result = new { ok = true, removed, message = "已删除 " + removed + " 个箱子" };
+                }
+                else if (path == "/api/login/cursor")
+                {
+                    System.Drawing.Point pt;
+                    GetCursorPos(out pt);
+                    RECT wr; bool hw = GameRect(out wr);
+                    result = new
+                    {
+                        ok = true, x = pt.X, y = pt.Y,
+                        hasWindow = hw,
+                        calibrated = Capture.AccSet,
+                        closeCalibrated = Capture.CloseSet,
+                        accRX = Capture.AccRX, accRY = Capture.AccRY,
+                        closeRX = Capture.CloseRX, closeRY = Capture.CloseRY
+                    };
+                }
+                else if (path == "/api/login/setpos" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    int x = d.ContainsKey("x") ? Convert.ToInt32(d["x"]) : -1;
+                    int y = d.ContainsKey("y") ? Convert.ToInt32(d["y"]) : -1;
+                    string which = d.ContainsKey("which") ? Convert.ToString(d["which"]) : "acc";
+                    RECT r;
+                    bool hasWin = GameRect(out r);
+                    int rx = hasWin ? x - r.Left : x;
+                    int ry = hasWin ? y - r.Top : y;
+                    bool clear = x < 0 || y < 0;
+                    if (which == "close") { Capture.CloseRX = clear ? -1 : rx; Capture.CloseRY = clear ? -1 : ry; Capture.CloseSet = !clear; }
+                    else { Capture.AccRX = clear ? -1 : rx; Capture.AccRY = clear ? -1 : ry; Capture.AccSet = !clear; }
+                    try { Capture.SaveSettings(null); } catch { }
+                    result = new
+                    {
+                        ok = true, which, x, y, relX = rx, relY = ry, hasWindow = hasWin,
+                        message = (which == "close" ? "已记录公告×位置" : "已记录账号框位置") +
+                                  (hasWin ? ("（相对窗口 " + rx + "," + ry + "）") : "（未找到游戏窗口，按屏幕坐标记录）")
+                    };
+                }
+                else if (path == "/api/login/prep" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    string acc = d.ContainsKey("account") ? Convert.ToString(d["account"]) : "";
+                    string pwd = d.ContainsKey("password") ? Convert.ToString(d["password"]) : "";
+                    bool auto = d.ContainsKey("auto") && Convert.ToBoolean(d["auto"]);
+                    if (string.IsNullOrEmpty(acc))
+                        result = new { ok = false, message = "这个账号还没填登录账号" };
+                    else
+                    {
+                        string text = string.IsNullOrEmpty(pwd) ? acc : (acc + "\t" + pwd);
+                        bool copied = false, focused = false;
+                        try
+                        {
+                            // 剪贴板必须在 STA 线程里操作，而且要在同一个线程里判断是否成功
+                            var th = new Thread(() =>
+                            {
+                                try { System.Windows.Forms.Clipboard.SetText(text); copied = true; }
+                                catch { copied = false; }
+                            });
+                            th.SetApartmentState(ApartmentState.STA);
+                            th.Start(); th.Join(2000);
+                        }
+                        catch { }
+                        try
+                        {
+                            foreach (var pr in System.Diagnostics.Process.GetProcessesByName("netcraft"))
+                            {
+                                IntPtr h = pr.MainWindowHandle;
+                                if (h != IntPtr.Zero) { SetForegroundWindow(h); focused = true; break; }
+                            }
+                        }
+                        catch { }
+                        bool typed = false;
+                        string how = "";
+                        bool needPos = false;
+                        if (auto && focused && !needPos)
+                        {
+                            try { typed = AutoLoginSequence(acc, pwd, out how); } catch { }
+                        }
+                        result = new
+                        {
+                            ok = true,
+                            copied, focused, typed,
+                            message = copied
+                                ? ("已复制 " + (string.IsNullOrEmpty(pwd) ? "账号" : "账号+密码") +
+                                   (focused
+                                     ? (typed
+                                          ? ("，已自动填入并回车" + (string.IsNullOrEmpty(how) ? "" : "（" + how + "）"))
+                                          : (auto ? "；还没标定账号框位置（账号管理页点「标定登录框」）" : "，并切到游戏窗口，粘贴即可登录"))
+                                     : "（游戏没开，先启动奶块）"))
+                                : "复制失败，请手动复制"
+                        };
+                    }
+                }
+                else if (path == "/api/env/status")
+                {
+                    result = EnvStatus();
+                }
+                else if (path == "/api/env/repair" && ctx.Request.HttpMethod == "POST")
+                {
+                    result = EnvRepair();
+                }
+                else if (path == "/api/events")
+                {
+                    HandleSse(ctx);
+                    return;
+                }
+                else if (path == "/api/chest/import-warehouse" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    // v3.56：参数改成数据库路径；不传则用默认路径
+                    string dbp = d.ContainsKey("path") ? Convert.ToString(d["path"]) : "";
+                    result = Capture.ImportFromWarehouse(dbp);
+                }
+                else if (path == "/api/chest/update" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    string coord = d.ContainsKey("coord") ? Convert.ToString(d["coord"]) : "";
+                    var p = coord.Split(',');
+                    int cx, cy, cz;
+                    if (p.Length != 3 || !int.TryParse(p[0], out cx) || !int.TryParse(p[1], out cy) || !int.TryParse(p[2], out cz))
+                        result = new { ok = false, message = "坐标格式不对" };
+                    else
+                    {
+                        Chest chest;
+                        lock (Store.ChestLock)
+                            chest = Store.Chests.FirstOrDefault(x => x.cx == cx && x.cy == cy && x.cz == cz);
+                        if (chest == null) result = new { ok = false, message = "找不到这个箱子" };
+                        else
+                        {
+                            if (d.ContainsKey("label")) chest.label = (Convert.ToString(d["label"]) ?? "").Trim();
+                            if (d.ContainsKey("color")) chest.color = (Convert.ToString(d["color"]) ?? "").Trim();
+                            if (d.ContainsKey("capacity")) chest.capacity = Convert.ToInt32(d["capacity"]);   // v4.27
+                            result = new { ok = true, save = Store.SaveChests(), message = "已保存" };
+                        }
+                    }
+                }
+                else if (path == "/api/tables/dump" && ctx.Request.HttpMethod == "POST")
+                {
+                    // v0.11.01：从 仓库管理中枢 内存抽取奶块原始数据表
+                    result = TableDump.Run();
+                }
+                else if (path == "/api/learn/warehouse" && ctx.Request.HttpMethod == "POST")
+                {
+                    // v0.10.20：从 仓库管理中枢 的 warehouse.db 收割名字对照表
+                    var bd = ReadJson(ctx);
+                    string dbp = bd.ContainsKey("path") ? Convert.ToString(bd["path"]) : "";
+                    result = Learn.Harvest(dbp);
+                }
+                else if (path == "/api/learn/relearn")
+                {
+                    Learn.Load();
+                    result = new { ok = true, gem = Store.GemNames.Count, eff = Store.GemEffectNames.Count,
+                                   item = Learn.Data.items.Count };
+                }
+                else if (path == "/api/capture/parselog")
+                {
+                    // v0.10.09：?on=1 打开解析诊断，写 %APPDATA%\NkHub\data\parse.log
+                    string on = Q(ctx, "on", "");
+                    string rawOn = Q(ctx, "raw", "");
+                    if (on == "1") { Capture.ParseLog = true; }
+                    else if (on == "0") { Capture.ParseLog = false; }
+                    if (rawOn == "1") { Capture.ParseItemRawLog = true; }
+                    else if (rawOn == "0") { Capture.ParseItemRawLog = false; }
+                    result = new { ok = true, on = Capture.ParseLog, raw = Capture.ParseItemRawLog,
+                                   file = Path.Combine(Store.DataDir, "parse.log") };
+                }
+                else if (path == "/api/chest/forget" && ctx.Request.HttpMethod == "POST")
+                {
+                    // v0.10.09：调试用 —— 只清 captured.json（会再导入）
+                    var body0 = ReadJson(ctx);
+                    int fcx = 0, fcy = 0, fcz = 0;
+                    string fcoord = body0.ContainsKey("coord") ? Convert.ToString(body0["coord"]) : "";
+                    var fp = fcoord.Split(',');
+                    if (fp.Length == 3) { int.TryParse(fp[0], out fcx); int.TryParse(fp[1], out fcy); int.TryParse(fp[2], out fcz); }
+                    int fn = Capture.ForgetCoord(fcx, fcy, fcz);
+                    result = new { ok = true, removed = fn, message = "已清除抓包缓存 " + fn + " 条" };
+                }
+                else if (path == "/api/chest/delete" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    string coord = d.ContainsKey("coord") ? Convert.ToString(d["coord"]) : "";
+                    var p = coord.Split(',');
+                    int cx, cy, cz;
+                    if (p.Length != 3 || !int.TryParse(p[0], out cx) || !int.TryParse(p[1], out cy) || !int.TryParse(p[2], out cz))
+                        result = new { ok = false, message = "坐标格式不对" };
+                    else
+                    {
+                        int removed = 0, items = 0;
+                        lock (Store.ChestLock)
+                        {
+                            removed = Store.Chests.RemoveAll(x => x.cx == cx && x.cy == cy && x.cz == cz);
+                            items = Store.Items.RemoveAll(i => i.cx == cx && i.cy == cy && i.cz == cz);
+                        }
+                        string save = removed > 0 ? Store.SaveChests() : "";
+                        result = new
+                        {
+                            ok = removed > 0,
+                            message = removed > 0
+                                ? ("已删除该箱子（含 " + items + " 条物品），" + save)
+                                : "找不到这个箱子"
+                        };
+                    }
+                }
+                else if (path == "/api/chest/items")
+                {
+                    string coord = Q(ctx, "coord");
+                    var p = coord.Split(',');
+                    int cx, cy, cz;
+                    if (p.Length == 3 && int.TryParse(p[0], out cx)
+                        && int.TryParse(p[1], out cy) && int.TryParse(p[2], out cz))
+                    {
+                        result = Store.Items.Where(i => i.cx == cx && i.cy == cy && i.cz == cz)
+                            .OrderBy(i => i.slot).Select(i => new
+                            {
+                                slot = i.slot,
+                                name = string.IsNullOrEmpty(i.name) ? Store.NameOf(i.itemId) : i.name,
+                                count = i.count,
+                                gems = i.gemCount,
+                                // v0.10.16：存量数据的宝石名可能是空的，输出时按映射补上
+                                gemList = Store.EnrichGems(i.gems),
+                                enchants = (i.enchants ?? new List<EnchantInfo>()).Select(e => new
+                                {
+                                    id = e.id,
+                                    name = e.name,
+                                    text = Store.EnchantText(e.name, i.itemId)
+                                }).ToList(),
+                                // v0.10.13：field5 原值输出（与 仓库管理中枢 v2.2 一致：数字越大越破）
+                                durable = i.durable,
+                                durableWorn = i.durable,
+                                // v3.44：只有「磨损过」或「这个 id 学过上限」才算有耐久，
+                                // 否则材料也会显示 65,535/65,535 100%（旧行为）
+                                hasDurability = i.durable > 0 || Store.DurabilityMax.ContainsKey((i.itemId ?? "").ToLowerInvariant()),
+                                durableMax = Store.MaxDurability(i.itemId),
+                                isChest = i.isChest,
+                                elfCode = i.elfCode ?? "",
+                                elfSuit = i.elfSuit,
+                                elfLevel = i.elfLevel,
+                                elfName = i.elfSuit > 0 ? Store.ElfSuitName(i.elfSuit) : "",
+                                elfRaw = i.elfRaw ?? "",
+                                itemId = i.itemId,
+                                icon = Store.IconOf(i.itemId)
+                            }).ToList();
+                    }
+                    else result = new List<object>();
+                }
+                else if (path == "/api/settings" && ctx.Request.HttpMethod == "GET")
+                {
+                    result = Capture.SettingsJson();
+                }
+                else if (path == "/api/settings/save" && ctx.Request.HttpMethod == "POST")
+                {
+                    result = Capture.SaveSettings(ReadJson(ctx));
+                }
+                else if (path == "/api/feedback/save" && ctx.Request.HttpMethod == "POST")
+                {
+                    result = Store.SaveFeedback(ReadJson(ctx));
+                }
+                else if (path == "/api/feedback/list")
+                {
+                    result = Store.ListFeedback();
+                }
+                else if (path == "/api/online/status")
+                {
+                    result = Online.Status();
+                }
+                else if (path == "/api/online/check" && ctx.Request.HttpMethod == "POST")
+                {
+                    result = Online.Check();
+                }
+                else if (path == "/api/online/download" && ctx.Request.HttpMethod == "POST")
+                {
+                    result = Online.Download();
+                }
+                else if (path == "/api/update/apply" && ctx.Request.HttpMethod == "POST")
+                {
+                    result = Online.ApplyDownloaded();
+                }
+                else if (path == "/api/online/feedback" && ctx.Request.HttpMethod == "POST")
+                {
+                    result = Online.PushFeedback();
+                }
+                else if (path == "/api/app/exit" && ctx.Request.HttpMethod == "POST")
+                {
+                    result = new { ok = true, message = "正在退出" };
+                    Write(ctx, Store.Ser.Serialize(result), "application/json; charset=utf-8");
+                    System.Threading.Thread.Sleep(200);
+                    Capture.ExitApp();
+                    return;
+                }                else if (path == "/api/jobbase")
+                {
+                    result = new
+                    {
+                        source = Store.JobBase.source,
+                        jobs = Store.JobBase.jobs
+                    };
+                }
+                else if (path == "/api/summon")
+                {
+                    result = new
+                    {
+                        source = Store.Summon.source,
+                        infusion = Store.Summon.infusion,
+                        speed = Store.Summon.speed,
+                        families = Store.Summon.families,
+                        legends = Store.Summon.legends
+                    };
+                }
+                else if (path == "/api/legendary")
+                {
+                    result = new
+                    {
+                        source = Store.Legend.source,
+                        fetchedAt = Store.Legend.fetchedAt,
+                        ringSkills = Store.Legend.ringSkills,
+                        stages = Store.Legend.stages,
+                        skills = Store.Legend.skills
+                    };
+                }
+                else if (path == "/api/gem/effects")
+                {
+                    // 合并：wiki 全量定义（70 条）+ 箱子数据里出现的词条（兜底）
+                    var list = new List<object>();
+                    var seen = new HashSet<string>();
+                    foreach (var g in Store.GemDefs)
+                    {
+                        seen.Add(g.name);
+                        list.Add(new
+                        {
+                            name = g.name,
+                            label = g.label,
+                            tier = g.tier,
+                            kind = g.kind,             // job / common
+                            job = g.job,
+                            category = g.category,
+                            desc = g.desc
+                        });
+                    }
+                    foreach (var it in Store.Items)
+                    {
+                        if (it.gems == null) continue;
+                        foreach (var gem in it.gems)
+                        {
+                            if (gem.effects == null) continue;
+                            foreach (var e in gem.effects)
+                            {
+                                if (string.IsNullOrEmpty(e.name) || !seen.Add(e.name)) continue;
+                                list.Add(new
+                                {
+                                    name = e.name, label = e.name, tier = 0,
+                                    kind = "common", job = "", category = "未收录", desc = ""
+                                });
+                            }
+                        }
+                    }
+                    result = list;
+                }
+                else if (path == "/api/gem/inlay")
+                {
+                    result = GemInlay.Load();
+                }
+                else if (path == "/api/gem/inlay/calc" && ctx.Request.HttpMethod == "POST")
+                {
+                    var cfg = ReadJson(ctx);
+                    object pv, mv;
+                    var c = GemInlay.Load();
+                    if (cfg.TryGetValue("product", out pv) && pv != null)
+                        c.product = Store.Ser.ConvertToType<List<GemInlay.Gem>>(pv) ?? c.product;
+                    if (cfg.TryGetValue("mats", out mv) && mv != null)
+                        c.mats = Store.Ser.ConvertToType<List<GemInlay.Gem>>(mv) ?? c.mats;
+                    result = new { verdicts = GemInlay.Calc(c), stats = GemInlay.Stats(c) };
+                }
+                else if (path == "/api/gem/inlay/save" && ctx.Request.HttpMethod == "POST")
+                {
+                    result = new { ok = true, message = GemInlay.Save(ReadJson(ctx)) };
+                }
+                else if (path == "/api/gem/inlay/meta")
+                {
+                    string metaTxt2 = Store.ReadStaticText("gem_inlay.json");
+                    if (!string.IsNullOrEmpty(metaTxt2))
+                    {
+                        try { result = Store.Ser.Deserialize<Dictionary<string, object>>(metaTxt2); }
+                        catch { result = new { error = "读取失败" }; }
+                    }
+                    else result = new { error = "gem_inlay.json 不存在" };
+                }
+                else if (path == "/api/gem/calc")
+                {
+                    result = GemCalc.Load();
+                }
+                else if (path == "/api/gem/calc/save" && ctx.Request.HttpMethod == "POST")
+                {
+                    result = new { ok = true, message = GemCalc.Save(ReadJson(ctx)) };
+                }
+                else if (path == "/api/gem/calc/csv")
+                {
+                    Write(ctx, GemCalc.ToCsv(), "text/csv; charset=utf-8");
+                    return;
+                }                else if (path == "/api/gem/meta")
+                {
+                    result = new { source = Store.GemDefSource, count = Store.GemDefs.Count };
+                }
+                else if (path == "/api/village")
+                {
+                    // v4.25：玩家村庄查询（搬自 naikuai_chat_monitor 的 QueryVillage）
+                    // POST https://nkg{zone}.huya.com/village_contribute  form: uid=<玩家UID>
+                    string uid = (Q(ctx, "uid") ?? "").Trim();
+                    int zone = 0;
+                    int.TryParse(Q(ctx, "zone", "0"), out zone);
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(uid, @"^\d{1,15}$"))
+                        result = new { ok = false, message = "UID 只接受纯数字" };
+                    else if (zone < 1 || zone > 40)
+                        result = new { ok = false, message = "区服编号必须在 1~40 之间" };
+                    else
+                    {
+                        try
+                        {
+                            string url = "https://nkg" + zone + ".huya.com/village_contribute";
+                            using (var wc = new System.Net.WebClient())
+                            {
+                                wc.Encoding = Encoding.UTF8;
+                                wc.Headers[System.Net.HttpRequestHeader.ContentType] = "application/x-www-form-urlencoded";
+                                wc.Headers[System.Net.HttpRequestHeader.UserAgent] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
+                                string resp = wc.UploadString(url, "uid=" + uid);
+                                var d = Store.Ser.Deserialize<Dictionary<string, object>>(resp);
+                                object arr;
+                                if (d != null && d.TryGetValue("contributes", out arr))
+                                    result = new { ok = true, uid = uid, zone = zone, rows = arr };
+                                else
+                                    result = new { ok = false, message = "接口没有返回村庄数据", raw = (resp ?? "").Length > 200 ? resp.Substring(0, 200) : resp };
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            result = new { ok = false, message = "查询失败：" + ex.Message };
+                        }
+                    }
+                }
+                else if (path == "/api/item/search")
+                {
+                    // v4.23：跨全部箱子搜索 —— 物品名 / 宝石名 / 宝石词条 / 附魔名
+                    string kw = (Q(ctx, "q") ?? "").Trim();
+                    int limit = 200;
+                    int.TryParse(Q(ctx, "limit", "0"), out limit);
+                    if (limit <= 0) limit = 200;
+                    var rows = new List<object>();
+                    if (kw.Length > 0)
+                    {
+                        var chestLabel = new Dictionary<string, string>();
+                        foreach (var c in Store.Chests)
+                        {
+                            string cc = c.cx + "," + c.cy + "," + c.cz;
+                            if (!chestLabel.ContainsKey(cc)) chestLabel[cc] = c.label ?? "";
+                        }
+                        foreach (var it in Store.Items)
+                        {
+                            string nm = string.IsNullOrEmpty(it.name) ? Store.NameOf(it.itemId) : it.name;
+                            if (nm == null) nm = "";
+                            bool nameHit = nm.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0
+                                        || (it.itemId ?? "").IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0;
+                            var gemHits = new List<string>();
+                            if (it.gems != null)
+                            {
+                                foreach (var g in it.gems)
+                                {
+                                    if (g == null) continue;
+                                    bool gh = (g.name ?? "").IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0;
+                                    var effs = new List<string>();
+                                    if (g.effects != null)
+                                    {
+                                        foreach (var e in g.effects)
+                                        {
+                                            if (e == null) continue;
+                                            string etext = (e.name ?? "") + e.level;
+                                            if ((e.name ?? "").IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0
+                                                || etext.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0) gh = true;
+                                            effs.Add(etext);
+                                        }
+                                    }
+                                    if (gh)
+                                        gemHits.Add((g.name ?? "宝石") +
+                                            (effs.Count > 0 ? "（" + string.Join("、", effs.ToArray()) + "）" : ""));
+                                }
+                            }
+                            var enchHits = new List<string>();
+                            if (it.enchants != null)
+                                foreach (var e in it.enchants)
+                                    if (e != null && (e.name ?? "").IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0)
+                                        enchHits.Add(e.name);
+                            if (!nameHit && gemHits.Count == 0 && enchHits.Count == 0) continue;
+
+                            string coord = it.cx + "," + it.cy + "," + it.cz;
+                            string label;
+                            chestLabel.TryGetValue(coord, out label);
+                            rows.Add(new
+                            {
+                                itemId = it.itemId,
+                                name = nm,
+                                icon = Store.IconOf(it.itemId),
+                                coord = coord,
+                                chestLabel = label ?? "",
+                                slot = it.slot,
+                                count = it.count,
+                                match = nameHit ? "name" : (gemHits.Count > 0 ? "gem" : "enchant"),
+                                gemText = string.Join(" / ", gemHits.ToArray()),
+                                enchText = string.Join("、", enchHits.ToArray())
+                            });
+                        }
+                    }
+                    result = rows.Take(limit).ToList();
+                }
+                else if (path == "/api/rank")
+                {
+                    // v3.53：装备/武器/工具/戒指/宝石一律不可堆叠，前端据此不显示组数
+                    string kw = Q(ctx, "q");
+                    int limit = 300;
+                    int.TryParse(Q(ctx, "limit", "0"), out limit);
+                    if (limit <= 0) limit = 300;
+                    var q = Store.Items.GroupBy(i => i.itemId).Select(g => new
+                    {
+                        itemId = g.Key,
+                        name = string.IsNullOrEmpty(g.First().name)
+                            ? (Store.Lookup(g.Key) != null ? Store.Lookup(g.Key).name : "")
+                            : g.First().name,
+                        icon = Store.IconOf(g.Key),
+                        total = g.Sum(x => (long)x.count),
+                        slots = g.Count(),
+                        chests = g.Select(x => x.cx + "," + x.cy + "," + x.cz).Distinct().Count(),
+                        gems = g.Count(x => x.gemCount > 0),
+                        // 供前端「箱子类物品」分类过滤用
+                        isChest = g.Any(x => x.isChest > 0),
+                        gemCount = g.Sum(x => (long)x.gemCount),
+                        enchantCount = g.Sum(x => x.enchants != null ? x.enchants.Count : 0),
+                        stackable = Store.IsStackable(g.Key, g.Max(x => x.count))
+                    });
+                    if (kw.Length > 0) q = q.Where(x => x.name.Contains(kw) || x.itemId.Contains(kw));
+                    result = q.OrderByDescending(x => x.total).Take(limit).ToList();
+                }
+                else if (path == "/api/chat")
+                {
+                    string ch = Q(ctx, "channel", "all");
+                    string kw = Q(ctx, "q");
+                    int limit = 2000;
+                    int.TryParse(Q(ctx, "limit", "0"), out limit);
+                    if (limit <= 0) limit = 2000;
+                    var q = Store.Chats.AsEnumerable();
+                    if (ch != "all") q = q.Where(c => c.channel == ch);
+                    if (kw.Length > 0)
+                        q = q.Where(c => c.content.Contains(kw) || c.nick.Contains(kw) || c.uid.Contains(kw));
+                    var list = q.ToList();
+                    result = new
+                    {
+                        total = Store.Chats.Count,
+                        filtered = list.Count,
+                        uniq = list.Select(c => c.uid).Distinct().Count(),
+                        servers = list.Select(c => c.server).Distinct().Count(),
+                        rows = list.Take(limit).Select(c => new
+                        {
+                            t = c.time.ToString("MM-dd HH:mm:ss"),
+                            ch = c.channel, nick = c.nick, uid = c.uid,
+                            server = c.server, content = c.content
+                        }).ToList()
+                    };
+                }
+                else if (path == "/api/chat/load" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    string dir = d.ContainsKey("dir") ? Convert.ToString(d["dir"]) : Store.ChatDir;
+                    if (string.IsNullOrWhiteSpace(dir)) dir = Store.ChatDir;
+                    result = new { ok = true, message = Store.LoadChat(dir), dir = dir };
+                }
+                else if (path == "/api/chat/poll")
+                {
+                    // v3.48：按「新消息条数」等待。after = 上次刷新时间，need = 阈值（20/10/5/1）
+                    long after = 0; long.TryParse(Q(ctx, "after"), out after);
+                    int need = 1; int.TryParse(Q(ctx, "need"), out need);
+                    if (need < 1) need = 1; if (need > 200) need = 200;
+                    int wait = 20; int.TryParse(Q(ctx, "timeout"), out wait);
+                    if (wait < 1) wait = 1; if (wait > 55) wait = 55;
+                    DateTime deadline = DateTime.Now.AddSeconds(wait);
+                    long latest = Capture.ChatLatestMs();
+                    int cnt = Capture.ChatCountAfter(after);
+                    while (cnt < need && DateTime.Now < deadline)
+                    {
+                        Thread.Sleep(300);
+                        latest = Capture.ChatLatestMs();
+                        cnt = Capture.ChatCountAfter(after);
+                    }
+                    result = new { ok = true, changed = cnt > 0, latest = latest, newCount = cnt };
+                }
+                else if (path == "/api/capture/start" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    string ip = d.ContainsKey("ip") ? Convert.ToString(d["ip"]) : "";
+                    int port = d.ContainsKey("port") ? Convert.ToInt32(d["port"]) : 0;
+                    bool all = d.ContainsKey("all") && Convert.ToBoolean(d["all"]);
+                    Capture.CaptureChest = !d.ContainsKey("chest") || Convert.ToBoolean(d["chest"]);
+                    Capture.CaptureChat = d.ContainsKey("chat") && Convert.ToBoolean(d["chat"]);
+                    result = new { ok = true, message = Capture.Start(ip, port, all) };
+                }
+                else if (path == "/api/capture/stop" && ctx.Request.HttpMethod == "POST")
+                {
+                    result = new { ok = true, message = Capture.Stop() };
+                }
+                else if (path == "/api/capture/status")
+                {
+                    result = Capture.StatusJson();
+                }
+                else if (path == "/api/capture/chests")
+                {
+                    result = Capture.ChestsJson();
+                }
+                else if (path == "/api/capture/chest/items")
+                {
+                    result = Capture.ChestItemsJson(Q(ctx, "coord"));
+                }
+                else if (path == "/api/capture/rename" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    string k = d.ContainsKey("key") ? Convert.ToString(d["key"]) : "";
+                    string nm = d.ContainsKey("name") ? Convert.ToString(d["name"]) : "";
+                    result = new { ok = true, message = Capture.Rename(k, nm) };
+                }
+                else if (path == "/api/capture/delete" && ctx.Request.HttpMethod == "POST")
+                {
+                    var d = ReadJson(ctx);
+                    string k = d.ContainsKey("key") ? Convert.ToString(d["key"]) : "";
+                    result = new { ok = true, message = Capture.Delete(k) };
+                }
+                else if (path == "/api/chat/tail")
+                {
+                    int lim = 2000;
+                    int.TryParse(Q(ctx, "limit", "0"), out lim);
+                    if (lim <= 0) lim = 2000;
+                    string dir = Q(ctx, "dir", "");
+                    if (string.IsNullOrWhiteSpace(dir)) dir = Store.ChatDir;
+                    int added;
+                    string msg = ChatTail.Poll(dir, out added);
+                    result = new
+                    {
+                        ok = true,
+                        message = msg,
+                        added = added,
+                        total = ChatTail.Json(Q(ctx, "q", ""), Q(ctx, "channel", "all"), Q(ctx, "server", "all"), lim)
+                    };
+                }
+                else if (path == "/api/chat/tail/reset" && ctx.Request.HttpMethod == "POST")
+                {
+                    ChatTail.Reset();
+                    result = new { ok = true, message = "已重置跟踪位置" };
+                }                else if (path == "/api/chat/live")
+                {
+                    int lim = 2000;
+                    int.TryParse(Q(ctx, "limit", "0"), out lim);
+                    if (lim <= 0) lim = 2000;
+                    result = Capture.LiveChatsJson(Q(ctx, "q"), lim);
+                }
+                else if (path == "/api/chat/live/clear" && ctx.Request.HttpMethod == "POST")
+                {
+                    Capture.ClearLiveChats();
+                    result = new { ok = true, message = "已清空实时抓包消息" };
+                }
+                else if (path == "/api/capture/save" && ctx.Request.HttpMethod == "POST")
+                {
+                    Capture.Save(true);
+                    result = new { ok = true, message = "已保存到 data\\captured.json" };
+                }
+                else if (path == "/api/capture/import" && ctx.Request.HttpMethod == "POST")
+                {
+                    result = Capture.ImportToStore();
+                }
+                else if (path == "/api/capture/clear" && ctx.Request.HttpMethod == "POST")
+                {
+                    Capture.ClearChests();
+                    result = new { ok = true, message = "已清空重建缓存" };
+                }
+                else
+                {
+                    // 未匹配的路由：真 404（以前只写了个 "404" 字符串，状态码仍是 200，
+                    // 自检和任何客户端都无法据此判断接口不存在）
+                    ctx.Response.StatusCode = 404;
+                    Write(ctx, "404", "text/plain; charset=utf-8");
+                    return;
+                }
+
+                var json = Store.Ser.Serialize(result);
+                Write(ctx, json, "application/json; charset=utf-8");
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    var msg = Store.Ser.Serialize(new { ok = false, error = ex.Message });
+                    Write(ctx, msg, "application/json; charset=utf-8");
+                }
+                catch { }
+            }
+        }
+
+        /// <summary>从 data\icons\ 读取并返回 PNG（文件名已做安全校验）</summary>
+        /// <summary>返回内嵌资源（图片等）</summary>
+        void ServeResource(HttpListenerContext ctx, string resName, string contentType)
+        {
+            try
+            {
+                var asm = Assembly.GetExecutingAssembly();
+                byte[] bytes = null;
+                using (var st = asm.GetManifestResourceStream(resName))
+                {
+                    if (st != null)
+                    {
+                        bytes = new byte[st.Length];
+                        st.Read(bytes, 0, bytes.Length);
+                    }
+                }
+                if (bytes == null || bytes.Length == 0)
+                {
+                    Write(ctx, "missing", "text/plain; charset=utf-8");
+                    return;
+                }
+                try { ctx.Response.Headers["Cache-Control"] = "public, max-age=86400"; } catch { }
+                ctx.Response.ContentType = contentType;
+                ctx.Response.ContentLength64 = bytes.Length;
+                ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
+                ctx.Response.OutputStream.Close();
+            }
+            catch
+            {
+                try { Write(ctx, "err", "text/plain; charset=utf-8"); } catch { }
+            }
+        }
+
+        void ServeIcon(HttpListenerContext ctx, string file)
+        {
+            try
+            {
+                // 仅允许文件名（禁止路径穿越）
+                string safe = Path.GetFileName(file);
+                if (string.IsNullOrEmpty(safe) || safe.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                {
+                    Write(ctx, "bad", "text/plain; charset=utf-8");
+                    return;
+                }
+                // 优先从内嵌内存包取（exe 旁边没有 icons 目录）
+                byte[] bytes = Program.PackGet("icons/" + safe);
+                if (bytes == null || bytes.Length == 0)
+                {
+                    string full = Path.Combine(Store.DataDir, "icons", safe);
+                    if (File.Exists(full)) bytes = File.ReadAllBytes(full);
+                }
+                // 模块目录里的图标（v3.45）
+                if (bytes == null || bytes.Length == 0)
+                {
+                    try
+                    {
+                        string ext = Program.ModulesFile("data/icons/" + safe);
+                        if (ext != null) bytes = File.ReadAllBytes(ext);
+                    }
+                    catch { }
+                }
+                // 在线物品库补的图标（v3.35）
+                if (bytes == null || bytes.Length == 0)
+                {
+                    string online = Online.OnlineIconPath(safe);
+                    if (online != null) bytes = File.ReadAllBytes(online);
+                }
+                if (bytes == null || bytes.Length == 0)
+                {
+                    bytes = Program.PackGet("icons/no_icon.png");
+                    if (bytes == null || bytes.Length == 0)
+                    {
+                        Write(ctx, "missing", "text/plain; charset=utf-8");
+                        return;
+                    }
+                }
+                try { ctx.Response.Headers["Cache-Control"] = "public, max-age=86400"; } catch { }
+                ctx.Response.ContentType = "image/png";
+                ctx.Response.ContentLength64 = bytes.Length;
+                ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
+                ctx.Response.OutputStream.Close();
+            }
+            catch
+            {
+                try { Write(ctx, "err", "text/plain; charset=utf-8"); } catch { }
+            }
+        }
+
+        static string S(string v) { return v ?? ""; }
+
+        /// <summary>宽松读取 JSON 请求体：空体、BOM、非法内容都不抛异常</summary>
+        static Dictionary<string, object> ReadJson(HttpListenerContext ctx)
+        {
+            try
+            {
+                if (ctx.Request.ContentLength64 <= 0) return new Dictionary<string, object>();
+                string body;
+                using (var sr = new StreamReader(ctx.Request.InputStream, Encoding.UTF8))
+                    body = sr.ReadToEnd();
+                body = body.Trim('\uFEFF', ' ', '\r', '\n', '\t');
+                if (body.Length == 0 || body[0] != '{') return new Dictionary<string, object>();
+                return Store.Ser.Deserialize<Dictionary<string, object>>(body)
+                       ?? new Dictionary<string, object>();
+            }
+            catch { return new Dictionary<string, object>(); }
+        }
+
+        /// <summary>从原始 Query 读参数并按 UTF-8 解码（HttpListener 默认解码会破坏中文）</summary>
+        static string Q(HttpListenerContext ctx, string name, string def = "")
+        {
+            string raw = ctx.Request.Url.Query;
+            if (string.IsNullOrEmpty(raw)) return def;
+            foreach (var kv in raw.TrimStart('?').Split('&'))
+            {
+                if (kv.Length == 0) continue;
+                int i = kv.IndexOf('=');
+                string k = i < 0 ? kv : kv.Substring(0, i);
+                if (!string.Equals(k, name, StringComparison.OrdinalIgnoreCase)) continue;
+                string v = i < 0 ? "" : kv.Substring(i + 1);
+                try { return HttpUtility.UrlDecode(v, Encoding.UTF8); }
+                catch { return v; }
+            }
+            return def;
+        }
+
+        static void Write(HttpListenerContext ctx, string text, string contentType)
+        {
+            var buf = Encoding.UTF8.GetBytes(text);
+            try
+            {
+                ctx.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0";
+                ctx.Response.Headers["Pragma"] = "no-cache";
+                ctx.Response.Headers["Expires"] = "0";
+            }
+            catch { }
+            ctx.Response.ContentType = contentType;
+            ctx.Response.ContentLength64 = buf.Length;
+            ctx.Response.OutputStream.Write(buf, 0, buf.Length);
+            ctx.Response.OutputStream.Close();
+        }
+
+        static string _uiCache;
+        static string LoadUi()
+        {
+            if (_uiCache != null) return _uiCache;
+            // 模块覆盖：modules\ui\index.html（改界面不用重编译）
+            try
+            {
+                string ext = Program.ModulesFile("ui/index.html");
+                if (ext != null)
+                {
+                    _uiCache = File.ReadAllText(ext, Encoding.UTF8);
+                    return _uiCache;
+                }
+            }
+            catch { }
+            var asm = System.Reflection.Assembly.GetExecutingAssembly();
+            string name = asm.GetManifestResourceNames()
+                             .FirstOrDefault(n => n.EndsWith("ui.index.html", StringComparison.OrdinalIgnoreCase))
+                          ?? asm.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith("index.html", StringComparison.OrdinalIgnoreCase));
+            if (name == null)
+                return "<h1>UI 资源缺失</h1><p>编译时需带 /resource:ui\\index.html</p>";
+            using (var s = asm.GetManifestResourceStream(name))
+            using (var r = new StreamReader(s, Encoding.UTF8))
+                _uiCache = r.ReadToEnd();
+            return _uiCache;
+        }
+    }
+
+    // ==================== 自检 ====================
+    static class SelfTest
+    {
+        public static void Run()
+        {
+            var sb = new StringBuilder();
+            string log = Path.Combine(Store.DataDir, "selftest.txt");
+            try
+            {
+                Store.Init(AppDomain.CurrentDomain.BaseDirectory);
+                sb.AppendLine("dataDir : " + Store.DataDir);
+                sb.AppendLine("accounts: " + Store.Accounts.Count);
+                foreach (var g in Store.Accounts.GroupBy(a => a.group))
+                    sb.AppendLine("    " + g.Key + " " + g.Count());
+                sb.AppendLine("chests  : " + Store.Chests.Count);
+                sb.AppendLine("items   : " + Store.Items.Count +
+                              "  总件数 " + Store.Items.Sum(i => (long)i.count).ToString("N0"));
+                string msg = Store.LoadChat(Store.ChatDir);
+                sb.AppendLine("chat    : " + msg);
+
+                // 抓包引擎离线自检：XOR + 物品串识别
+                var fake = new List<byte>();
+                fake.AddRange(new byte[] { 0x12, 0x1B });                       // protobuf tag+len
+                fake.AddRange(Encoding.ASCII.GetBytes("default:t8_enchant_mineral_02"));
+                fake.AddRange(new byte[] { 0x1A, 0x02, 0x39, 0x30 });           // 尾部字段
+                var enc = fake.Select(b => (byte)(b ^ Capture.XorKey)).ToArray();
+                var back = enc.Select(b => (byte)(b ^ Capture.XorKey)).ToArray();
+                var ids = typeof(Capture)
+                    .GetMethod("FindItemIds", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+                    .Invoke(null, new object[] { back }) as List<string>;
+                sb.AppendLine("xor-decrypt: " + (Encoding.ASCII.GetString(back).Contains("default:") ? "OK" : "FAIL"));
+                sb.AppendLine("item-detect: " + (ids != null && ids.Count > 0
+                                ? "OK → " + string.Join(",", ids.ToArray()) : "FAIL"));
+
+                sb.AppendLine();
+                sb.AppendLine("RESULT: OK");
+            }
+            catch (Exception ex)
+            {
+                sb.AppendLine("RESULT: FAIL");
+                sb.AppendLine(ex.ToString());
+            }
+            File.WriteAllText(log, sb.ToString(), Encoding.UTF8);
+        }
+    }
+
+        // ==================== 宝石点数计算 ====================
+        /// <summary>宝石点数配置：目标值 + 部位孔位 + 每孔宝石</summary>
+        public static class GemCalc
+        {
+            public static string Path_ = "";
+            static readonly object Lock = new object();
+
+            public class Slot { public string part; public int idx; public string gem; public int points; }
+            public class Part { public string name; public int sockets; public int minSockets; public int maxSockets; }
+            public class Cfg
+            {
+                public Dictionary<string, int> targets;
+                public List<string> cols;      // 可编辑的宝石列名
+                public List<Part> parts;
+                public List<Slot> slots;
+            }
+
+            /// <summary>各部位孔位规则：主手/副手/指环 1~3，胸/裤 固定 3，头/鞋 固定 2</summary>
+            public static void ApplyRule(Part p)
+            {
+                int fix = -1;
+                switch (p.name)
+                {
+                    case "胸": case "裤": fix = 3; break;
+                    case "头": case "鞋": fix = 2; break;
+                }
+                if (fix > 0)
+                {
+                    p.sockets = fix; p.minSockets = fix; p.maxSockets = fix;
+                }
+                else
+                {
+                    p.minSockets = 1; p.maxSockets = 3;
+                    if (p.sockets < 1) p.sockets = 1;
+                    if (p.sockets > 3) p.sockets = 3;
+                }
+            }
+
+            public static readonly string[] GemKinds =
+                { "穿刺", "扩散", "突刺", "瞄准", "灼热", "会心", "触须" };
+
+            public static void Init(string dataDir)
+            {
+                Path_ = System.IO.Path.Combine(dataDir, "gem_calc.json");
+            }
+
+            public static Cfg Default()
+            {
+                var c = new Cfg
+                {
+                    targets = new Dictionary<string, int>(),
+                    parts = new List<Part>(),
+                    slots = new List<Slot>()
+                };
+                foreach (var k in GemKinds) c.targets[k] = 30;
+                c.cols = new List<string>(GemKinds);
+                c.parts.Add(new Part { name = "副手", sockets = 2 });
+                c.parts.Add(new Part { name = "主手", sockets = 3 });
+                c.parts.Add(new Part { name = "头",   sockets = 2 });
+                c.parts.Add(new Part { name = "胸",   sockets = 3 });
+                c.parts.Add(new Part { name = "裤",   sockets = 3 });
+                c.parts.Add(new Part { name = "鞋",   sockets = 2 });
+                c.parts.Add(new Part { name = "指环", sockets = 3 });
+                foreach (var p in c.parts) ApplyRule(p);
+                return c;
+            }
+
+            public static Cfg Load()
+            {
+                lock (Lock)
+                {
+                    if (string.IsNullOrEmpty(Path_) || !File.Exists(Path_)) return Default();
+                    try
+                    {
+                        var c = Store.Ser.Deserialize<Cfg>(File.ReadAllText(Path_, Encoding.UTF8));
+                        if (c == null) return Default();
+                        if (c.targets == null || c.targets.Count == 0)
+                        {
+                            c.targets = new Dictionary<string, int>();
+                            foreach (var k in GemKinds) c.targets[k] = 30;
+                        }
+                        if (c.cols == null || c.cols.Count == 0) c.cols = new List<string>(GemKinds);
+                        if (c.parts == null || c.parts.Count == 0) c.parts = Default().parts;
+                        foreach (var p in c.parts) ApplyRule(p);
+                        if (c.slots == null) c.slots = new List<Slot>();
+
+                        // 目标表里缺的列补默认 30
+                        foreach (var col in c.cols)
+                            if (!c.targets.ContainsKey(col)) c.targets[col] = 30;
+                        return c;
+                    }
+                    catch { return Default(); }
+                }
+            }
+
+            public static string Save(Dictionary<string, object> d)
+            {
+                lock (Lock)
+                {
+                    try
+                    {
+                        var c = new Cfg
+                        {
+                            targets = new Dictionary<string, int>(),
+                            cols = new List<string>(),
+                            parts = new List<Part>(),
+                            slots = new List<Slot>()
+                        };
+
+                        object tv;
+                        if (d.TryGetValue("targets", out tv) && tv != null)
+                        {
+                            var td = Store.Ser.ConvertToType<Dictionary<string, int>>(tv);
+                            if (td != null)
+                                foreach (var kv in td)
+                                    c.targets[kv.Key] = Math.Max(0, Math.Min(9999, kv.Value));
+                        }
+                        if (c.targets.Count == 0) foreach (var k in GemKinds) c.targets[k] = 30;
+
+                        object pv;
+                        if (d.TryGetValue("parts", out pv) && pv != null)
+                        {
+                            var pl = Store.Ser.ConvertToType<List<Part>>(pv);
+                            if (pl != null)
+                                foreach (var p in pl)
+                                    if (!string.IsNullOrEmpty(p.name))
+                                        c.parts.Add(new Part { name = p.name.Trim(), sockets = Math.Max(0, Math.Min(12, p.sockets)) });
+                        }
+                        object cv;
+                        if (d.TryGetValue("cols", out cv) && cv != null)
+                        {
+                            var cl = Store.Ser.ConvertToType<List<string>>(cv);
+                            if (cl != null)
+                                foreach (var s in cl)
+                                {
+                                    string nm = (s ?? "").Trim();
+                                    if (nm.Length == 0 || nm.Length > 12) continue;
+                                    if (c.cols.Contains(nm)) continue;      // 去重
+                                    c.cols.Add(nm);
+                                    if (c.cols.Count >= 12) break;
+                                }
+                        }
+                        if (c.cols.Count == 0) c.cols = new List<string>(GemKinds);
+
+                        if (c.parts.Count == 0) c.parts = Default().parts;
+                        foreach (var p in c.parts) ApplyRule(p);
+
+                        object sv;
+                        if (d.TryGetValue("slots", out sv) && sv != null)
+                        {
+                            var sl = Store.Ser.ConvertToType<List<Slot>>(sv);
+                            if (sl != null)
+                                foreach (var s in sl)
+                                {
+                                    if (string.IsNullOrEmpty(s.part)) continue;
+                                    if (Array.IndexOf(GemKinds, s.gem) < 0) continue;   // 只接受合法宝石
+                                    c.slots.Add(new Slot
+                                    {
+                                        part = s.part,
+                                        idx = s.idx,
+                                        gem = s.gem,
+                                        points = Math.Max(0, Math.Min(999, s.points))
+                                    });
+                                }
+                        }
+
+                        string json = Store.Ser.Serialize(c);
+                        string tmp = Path_ + ".tmp";
+                        File.WriteAllText(tmp, json, new UTF8Encoding(false));
+                        if (File.Exists(Path_)) File.Delete(Path_);
+                        File.Move(tmp, Path_);
+                        return "已保存 " + c.slots.Count + " 个孔位配置";
+                    }
+                    catch (Exception ex) { return "保存失败: " + ex.Message; }
+                }
+            }
+
+            /// <summary>导出为 CSV 供对照 Excel</summary>
+            public static string ToCsv()
+            {
+                var c = Load();
+                var sb = new StringBuilder();
+                sb.AppendLine("部位,孔位,宝石,点数");
+                foreach (var p in c.parts)
+                {
+                    for (int i = 0; i < p.sockets; i++)
+                    {
+                        var s = c.slots.Find(x => x.part == p.name && x.idx == i);
+                        sb.AppendLine(string.Format("{0},{1},{2},{3}",
+                            p.name, i + 1, s != null ? s.gem : "", s != null ? s.points.ToString() : ""));
+                    }
+                }
+                sb.AppendLine();
+                sb.AppendLine("宝石,目标,实际,差值");
+                foreach (var k in GemKinds)
+                {
+                    int tgt;
+                    c.targets.TryGetValue(k, out tgt);
+                    int actual = 0;
+                    foreach (var s in c.slots) if (s.gem == k) actual += s.points;
+                    sb.AppendLine(string.Format("{0},{1},{2},{3}", k, tgt, actual, Math.Max(0, tgt - actual)));
+                }
+                return sb.ToString();
+            }
+        }
+
+
+        // ==================== 装备镶嵌数据表 ====================
+        /// <summary>
+        /// 来源：https://nkwiki.cc/tools/gemCalculator
+        /// 规则：成品(待镶嵌)3 属性位；垫子(已镶嵌)3 孔 × 3 属性位；每颗宝石最多 10 点。
+        /// 判定：垫子的每个属性必须被成品包含，且垫子总点数 &lt; 成品总点数。
+        /// </summary>
+        public static class GemInlay
+        {
+            public static string Path_ = "";
+            static readonly object Lock = new object();
+
+            public class Attr { public string name; public int points; }
+            public class Gem { public List<Attr> attributes; }
+            public class Cfg
+            {
+                public List<Gem> product;    // 成品（待镶嵌）
+                public List<Gem> mats;       // 垫子（已镶嵌）
+            }
+            public class Verdict
+            {
+                public bool available;
+                public string reason;
+                public int totalPoints;
+                public List<string> gemNames;
+            }
+
+            public static void Init(string dataDir)
+            {
+                Path_ = System.IO.Path.Combine(dataDir, "gem_inlay_state.json");
+            }
+
+            public static Cfg Default()
+            {
+                var c = new Cfg { product = new List<Gem>(), mats = new List<Gem>() };
+                for (int i = 0; i < 3; i++)
+                    c.product.Add(new Gem { attributes = EmptyAttrs() });
+                for (int i = 0; i < 3; i++)
+                    c.mats.Add(new Gem { attributes = EmptyAttrs() });
+                return c;
+            }
+
+            static List<Attr> EmptyAttrs()
+            {
+                var l = new List<Attr>();
+                for (int i = 0; i < 3; i++) l.Add(new Attr { name = "", points = 0 });
+                return l;
+            }
+
+            public static Cfg Load()
+            {
+                lock (Lock)
+                {
+                    if (string.IsNullOrEmpty(Path_) || !File.Exists(Path_)) return Default();
+                    try
+                    {
+                        var c = Store.Ser.Deserialize<Cfg>(File.ReadAllText(Path_, Encoding.UTF8));
+                        if (c == null) return Default();
+                        if (c.product == null || c.product.Count == 0) c.product = Default().product;
+                        if (c.product.Count > 1) c.product.RemoveRange(1, c.product.Count - 1);
+                        if (c.mats == null || c.mats.Count == 0) c.mats = Default().mats;
+                        if (c.mats.Count > 3) c.mats.RemoveRange(3, c.mats.Count - 3);
+                        Normalize(c.product);
+                        Normalize(c.mats);
+                        return c;
+                    }
+                    catch { return Default(); }
+                }
+            }
+
+            static void Normalize(List<Gem> list)
+            {
+                foreach (var g in list)
+                {
+                    if (g.attributes == null) g.attributes = EmptyAttrs();
+                    while (g.attributes.Count < 3) g.attributes.Add(new Attr { name = "", points = 0 });
+                    if (g.attributes.Count > 3) g.attributes.RemoveRange(3, g.attributes.Count - 3);
+                    foreach (var a in g.attributes)
+                    {
+                        if (a.name == null) a.name = "";
+                        if (a.points < 0) a.points = 0;
+                        if (a.points > 12) a.points = 12;
+                    }
+                }
+            }
+
+            public static string Save(Dictionary<string, object> d)
+            {
+                lock (Lock)
+                {
+                    try
+                    {
+                        var c = new Cfg { product = new List<Gem>(), mats = new List<Gem>() };
+                        object pv, mv;
+                        if (d.TryGetValue("product", out pv) && pv != null)
+                        {
+                            var pl = Store.Ser.ConvertToType<List<Gem>>(pv);
+                            if (pl != null) c.product = pl;
+                        }
+                        if (d.TryGetValue("mats", out mv) && mv != null)
+                        {
+                            var ml = Store.Ser.ConvertToType<List<Gem>>(mv);
+                            if (ml != null) c.mats = ml;
+                        }
+                        if (c.product.Count == 0) c.product = Default().product;
+                        if (c.product.Count > 1) c.product.RemoveRange(1, c.product.Count - 1);
+                        if (c.mats.Count == 0) c.mats = Default().mats;
+                        if (c.mats.Count > 3) c.mats.RemoveRange(3, c.mats.Count - 3);   // 垫子最多 3 个
+                        Normalize(c.product);
+                        Normalize(c.mats);
+
+                        string json = Store.Ser.Serialize(c);
+                        string tmp = Path_ + ".tmp";
+                        File.WriteAllText(tmp, json, new UTF8Encoding(false));
+                        if (File.Exists(Path_)) File.Delete(Path_);
+                        File.Move(tmp, Path_);
+                        return "已保存";
+                    }
+                    catch (Exception ex) { return "保存失败: " + ex.Message; }
+                }
+            }
+
+            /// <summary>核心计算：对每个垫子判定可用性</summary>
+            public static List<Verdict> Calc(Cfg c)
+            {
+                var result = new List<Verdict>();
+                var prodNames = c.product
+                    .SelectMany(g => g.attributes)
+                    .Where(a => !string.IsNullOrEmpty(a.name))
+                    .Select(a => a.name)
+                    .ToList();
+                int prodTotal = c.product
+                    .SelectMany(g => g.attributes)
+                    .Where(a => !string.IsNullOrEmpty(a.name))
+                    .Sum(a => Math.Max(0, a.points));
+
+                foreach (var mat in c.mats)
+                {
+                    var used = mat.attributes.Where(a => !string.IsNullOrEmpty(a.name)).ToList();
+                    var v = new Verdict
+                    {
+                        totalPoints = used.Sum(a => Math.Max(0, a.points)),
+                        gemNames = used.Select(a => a.name).ToList()
+                    };
+
+                    if (used.Count == 0)
+                    {
+                        v.available = false;
+                        v.reason = "垫子未设置属性";
+                    }
+                    else
+                    {
+                        string bad = null;
+                        foreach (var a in used)
+                            if (!prodNames.Contains(a.name)) { bad = a.name; break; }
+
+                        if (bad != null)
+                        {
+                            v.available = false;
+                            v.reason = "属性「" + bad + "」不被成品包含";
+                        }
+                        else if (v.totalPoints >= prodTotal)
+                        {
+                            v.available = false;
+                            v.reason = "垫子总点数(" + v.totalPoints + ") ≥ 成品总点数(" + prodTotal + ")";
+                        }
+                        else
+                        {
+                            v.available = true;
+                            v.reason = "符合所有镶嵌规则";
+                        }
+                    }
+                    result.Add(v);
+                }
+                return result;
+            }
+
+            /// <summary>统计：成品总点数、各宝石点数分布</summary>
+            public static object Stats(Cfg c)
+            {
+                var prodTotal = c.product.SelectMany(g => g.attributes)
+                    .Where(a => !string.IsNullOrEmpty(a.name)).Sum(a => Math.Max(0, a.points));
+                int filledProd = c.product.SelectMany(g => g.attributes).Count(a => !string.IsNullOrEmpty(a.name));
+                int filledMats = c.mats.SelectMany(g => g.attributes).Count(a => !string.IsNullOrEmpty(a.name));
+
+                var byGem = new Dictionary<string, int>();
+                foreach (var a in c.product.Concat(c.mats).SelectMany(g => g.attributes))
+                {
+                    if (string.IsNullOrEmpty(a.name)) continue;
+                    int x;
+                    byGem.TryGetValue(a.name, out x);
+                    byGem[a.name] = x + Math.Max(0, a.points);
+                }
+
+                var verdicts = Calc(c);
+                return new
+                {
+                    prodTotal = prodTotal,
+                    filledProd = filledProd,
+                    filledMats = filledMats,
+                    availableCount = verdicts.Count(v => v.available),
+                    matCount = c.mats.Count,
+                    byGem = byGem.OrderByDescending(kv => kv.Value)
+                                 .Select(kv => new { name = kv.Key, points = kv.Value })
+                                 .ToList()
+                };
+            }
+        }
+
+
+    // ==================== 桌面窗口（WebView2 官方封装）====================
+    /// <summary>原生窗口承载界面；关窗最小化到托盘，双击托盘恢复</summary>
+    public class NkWindow : Form
+    {
+        public string Url;
+        Microsoft.Web.WebView2.WinForms.WebView2 _wv;
+
+        public NkWindow(string url)
+        {
+            Url = url;
+            Text = "奶块中枢";
+            Size = new Size(1360, 880);
+            MinimumSize = new Size(960, 620);
+            StartPosition = FormStartPosition.CenterScreen;
+            BackColor = Color.FromArgb(32, 36, 44);
+            try { Icon = Program.AppIcon(0); } catch { }
+
+            _wv = new Microsoft.Web.WebView2.WinForms.WebView2
+            {
+                Dock = DockStyle.Fill,
+                DefaultBackgroundColor = Color.FromArgb(32, 36, 44)
+            };
+            Controls.Add(_wv);
+        }
+
+        protected override async void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            await InitWebView();
+        }
+
+        async System.Threading.Tasks.Task InitWebView()
+        {
+            try
+            {
+                string userData = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NkHub", "WebView2");
+                Directory.CreateDirectory(userData);
+
+                var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, userData);
+                await _wv.EnsureCoreWebView2Async(env);
+
+                // 隐藏浏览器痕迹，看起来像原生应用
+                var s = _wv.CoreWebView2.Settings;
+                s.AreDefaultContextMenusEnabled = false;
+                s.IsStatusBarEnabled = false;
+                s.IsZoomControlEnabled = false;
+                s.AreDevToolsEnabled = false;
+
+                _wv.CoreWebView2.Navigate(Url);
+            }
+            catch (Exception ex)
+            {
+                ShowFallback(ex.Message);
+            }
+        }
+
+        void ShowFallback(string msg)
+        {
+            Controls.Clear();
+            var lbl = new Label
+            {
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleCenter,
+                ForeColor = Color.FromArgb(230, 200, 140),
+                Font = new Font("微软雅黑", 11f),
+                Text = "界面组件加载失败：" + msg + "\n\n已回退到系统浏览器打开。"
+            };
+            Controls.Add(lbl);
+            try { Process.Start(new ProcessStartInfo(Url) { UseShellExecute = true }); } catch { }
+        }
+
+        public void EnsureVisible()
+        {
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Show();
+            Activate();
+            BringToFront();
+        }
+    }
+
+// ==================== 物品字典刷新（v0.10.03）====================
+// 数据来源：游戏本地化文件 netcraft.mo（英文名→中文名）+ 游戏进程内存里的物品 id
+// 输出：<exe目录>\modules\data\items_meta.json（优先级高于 exe 内嵌字典，无需重编译）
+public static class ItemRefresh
+{
+    /// <summary>游戏安装目录（可在 settings 里改）</summary>
+    public static string GameDir = @"D:\4399奶块";
+
+    // ---------- gettext .mo 解析 ----------
+    public static Dictionary<string, string> LoadMo(string path)
+    {
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!File.Exists(path)) return map;
+        byte[] d = File.ReadAllBytes(path);
+        if (d.Length < 28 || BitConverter.ToUInt32(d, 0) != 0x950412deu) return map;
+        uint nstr = BitConverter.ToUInt32(d, 8);
+        uint origOff = BitConverter.ToUInt32(d, 12);
+        uint transOff = BitConverter.ToUInt32(d, 16);
+        for (uint i = 0; i < nstr; i++)
+        {
+            int oi = (int)(origOff + i * 8), ti = (int)(transOff + i * 8);
+            if (oi + 8 > d.Length || ti + 8 > d.Length) break;
+            uint oLen = BitConverter.ToUInt32(d, oi), oOff = BitConverter.ToUInt32(d, oi + 4);
+            uint tLen = BitConverter.ToUInt32(d, ti), tOff = BitConverter.ToUInt32(d, ti + 4);
+            if (oOff + oLen > d.Length || tOff + tLen > d.Length) continue;
+            string k = Encoding.UTF8.GetString(d, (int)oOff, (int)oLen);
+            string v = Encoding.UTF8.GetString(d, (int)tOff, (int)tLen);
+            if (k.Length > 0 && v.Length > 0 && !map.ContainsKey(k)) map[k] = v;
+        }
+        return map;
+    }
+
+    /// <summary>把 ore_zoisite 变成 "Ore Zoisite"（无中文名时的兜底显示）</summary>
+    public static string PrettyName(string shortName)
+    {
+        if (string.IsNullOrEmpty(shortName)) return "";
+        var sb = new StringBuilder();
+        bool up = true;
+        foreach (char c in shortName)
+        {
+            if (c == '_')
+            {
+                if (sb.Length > 0 && sb[sb.Length - 1] != ' ') sb.Append(' ');
+                up = true;
+                continue;
+            }
+            if (up && c >= 'a' && c <= 'z') { sb.Append((char)(c - 32)); up = false; }
+            else { sb.Append(c); up = false; }
+        }
+        return sb.ToString().Trim();
+    }
+
+    /// <summary>归一化：只留字母数字并转小写，用于匹配 id 与英文名</summary>
+    static string Norm(string s)
+    {
+        var sb = new StringBuilder(s.Length);
+        foreach (char c in s.ToLowerInvariant())
+            if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) sb.Append(c);
+        return sb.ToString();
+    }
+
+    // ---------- 进程内存扫描 ----------
+    const uint PROCESS_VM_READ = 0x0010, PROCESS_QUERY_INFORMATION = 0x0400;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool ReadProcessMemory(IntPtr h, IntPtr addr, byte[] buf, IntPtr size, out IntPtr read);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern IntPtr VirtualQueryEx(IntPtr h, IntPtr addr, out MBI mbi, IntPtr len);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool CloseHandle(IntPtr h);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MBI
+    {
+        public IntPtr BaseAddress;
+        public IntPtr AllocationBase;
+        public uint AllocationProtect;
+        public IntPtr RegionSize;
+        public uint State;
+        public uint Protect;
+        public uint Type;
+    }
+
+    /// <summary>扫描游戏进程内存，收集所有物品 id</summary>
+    public static HashSet<string> ScanIds(Action<string> log)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var rx = new Regex(@"(?:default|weaponry|farming|stairs|doors):[a-z0-9_]{2,48}", RegexOptions.Compiled);
+        string[] names = { "netcraft", "netcraft2", "netcraft3", "netcraft_win", "NetCraft" };
+        int procs = 0, regions = 0;
+        foreach (string nm in names)
+        {
+            Process[] ps;
+            try { ps = Process.GetProcessesByName(nm); } catch { continue; }
+            foreach (Process p in ps)
+            {
+                IntPtr h = OpenProcess(PROCESS_VM_READ | PROCESS_QUERY_INFORMATION, false, (uint)p.Id);
+                if (h == IntPtr.Zero) continue;
+                procs++;
+                try
+                {
+                    long addr = 0;
+                    int mbiSize = Marshal.SizeOf(typeof(MBI));
+                    byte[] buf = new byte[1024 * 1024];
+                    while (addr < 0x7FFFFFFF0000L)
+                    {
+                        MBI mbi;
+                        if (VirtualQueryEx(h, (IntPtr)addr, out mbi, (IntPtr)mbiSize) == IntPtr.Zero) break;
+                        long size = (long)mbi.RegionSize;
+                        if (size <= 0) break;
+                        uint prot = mbi.Protect & 0xFF;
+                        // 可读页：READONLY(02) / READWRITE(04) / WRITECOPY(08) / EXEC_READ(20) / EXEC_RW(40) / EXEC_WC(80)
+                        bool readable = mbi.State == 0x1000 &&
+                                        (mbi.Protect & 0x100) == 0 &&
+                                        (prot == 0x02 || prot == 0x04 || prot == 0x08 ||
+                                         prot == 0x20 || prot == 0x40 || prot == 0x80);
+                        if (readable)
+                        {
+                            int chunk = (int)Math.Min(size, buf.Length);
+                            IntPtr read;
+                            if (ReadProcessMemory(h, mbi.BaseAddress, buf, (IntPtr)chunk, out read) && (long)read > 0)
+                            {
+                                string s = Encoding.UTF8.GetString(buf, 0, (int)read);
+                                foreach (Match m in rx.Matches(s)) ids.Add(m.Value);
+                            }
+                        }
+                        regions++;
+                        addr = (long)mbi.BaseAddress + size;
+                    }
+                }
+                catch { }
+                finally { CloseHandle(h); }
+            }
+        }
+        if (log != null) log("已扫描游戏进程 " + procs + " 个，区域 " + regions + "，id " + ids.Count);
+        return ids;
+    }
+
+    // ---------- 运行时就地解析（不扫内存）----------
+    static Dictionary<string, string> _moIdx;
+    static readonly object _moLock = new object();
+    static readonly Dictionary<string, string> _resolveCache =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>自动找游戏目录下的 netcraft.mo</summary>
+    public static string MoPath()
+    {
+        var cands = new List<string>();
+        cands.Add(GameDir);
+        try
+        {
+            // 从运行中的游戏进程反推安装目录
+            foreach (string nm in new[] { "netcraft", "netcraft2", "netcraft3" })
+            {
+                Process[] ps;
+                try { ps = Process.GetProcessesByName(nm); } catch { continue; }
+                foreach (Process p in ps)
+                {
+                    try
+                    {
+                        string f = p.MainModule.FileName;
+                        if (!string.IsNullOrEmpty(f)) cands.Add(Path.GetDirectoryName(f));
+                    }
+                    catch { }
+                }
+            }
+        }
+        catch { }
+        foreach (string d0 in cands)
+        {
+            if (string.IsNullOrEmpty(d0)) continue;
+            // 游戏 exe 在 bin\ 下，mo 在上一级的 tmp\locale\zh_CN\ ；两处都试
+            foreach (string d in new[] { d0, Path.GetDirectoryName(d0) })
+            {
+                if (string.IsNullOrEmpty(d)) continue;
+                try
+                {
+                    string p = Path.Combine(d, Path.Combine("tmp", Path.Combine("locale", Path.Combine("zh_CN", "netcraft.mo"))));
+                    if (File.Exists(p)) return p;
+                }
+                catch { }
+            }
+        }
+        return Path.Combine(GameDir, Path.Combine("tmp", Path.Combine("locale", Path.Combine("zh_CN", "netcraft.mo"))));
+    }
+
+    static Dictionary<string, string> MoIndex()
+    {
+        lock (_moLock)
+        {
+            if (_moIdx != null) return _moIdx;
+            var idx = new Dictionary<string, string>(StringComparer.Ordinal);
+            try
+            {
+                var mo = LoadMo(MoPath());
+                foreach (var kv in mo)
+                {
+                    string n = Norm(kv.Key);
+                    if (n.Length > 0 && !idx.ContainsKey(n)) idx[n] = kv.Value;
+                }
+            }
+            catch { }
+            _moIdx = idx;
+            return idx;
+        }
+    }
+
+    /// <summary>按 id 现场解析中文名；解析不到返回 null。零内存扫描。</summary>
+    public static string ResolveName(string itemId)
+    {
+        if (string.IsNullOrEmpty(itemId)) return null;
+        string cached;
+        if (_resolveCache.TryGetValue(itemId, out cached)) return cached.Length == 0 ? null : cached;
+        string result = null;
+        try
+        {
+            int c = itemId.LastIndexOf(':');
+            string shortName = c >= 0 && c < itemId.Length - 1 ? itemId.Substring(c + 1) : itemId;
+            string v;
+            if (MoIndex().TryGetValue(Norm(shortName), out v) && !string.IsNullOrEmpty(v)) result = v;
+        }
+        catch { }
+        _resolveCache[itemId] = result ?? "";
+        return result;
+    }
+
+    /// <summary>清空缓存（刷新字典或改游戏目录后调用）</summary>
+    public static void ResetRuntimeCache()
+    {
+        lock (_moLock)
+        {
+            _moIdx = null;
+            _resolveCache.Clear();
+        }
+    }
+
+    // ---------- 主流程 ----------
+    /// <summary>重建字典，返回可读的结果摘要</summary>
+    /// <param name="full">true=扫游戏内存枚举全部 id（慢，需游戏运行）；false=只按现有 id 重读 .mo 刷新名字（快，不扫内存）</param>
+    public static string Run(bool full, Action<string> log)
+    {
+        var sb = new StringBuilder();
+        if (log == null) log = delegate { };
+
+        string mo = Path.Combine(GameDir, Path.Combine("tmp", Path.Combine("locale", Path.Combine("zh_CN", "netcraft.mo"))));
+        var moMap = LoadMo(mo);
+        if (moMap.Count == 0)
+        {
+            return "找不到或解析失败：\n" + mo + "\n\n请确认游戏装在 " + GameDir + "，或在设置里改「游戏目录」。";
+        }
+        log("本地化条目 " + moMap.Count);
+        sb.AppendLine("本地化条目：" + moMap.Count);
+
+        var moIdx = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var kv in moMap)
+        {
+            string n = Norm(kv.Key);
+            if (n.Length > 0 && !moIdx.ContainsKey(n)) moIdx[n] = kv.Value;
+        }
+
+        HashSet<string> ids;
+        if (full)
+        {
+            ids = ScanIds(log);
+            sb.AppendLine("游戏内存物品 id：" + ids.Count);
+            if (ids.Count == 0)
+            {
+                sb.AppendLine("（游戏没运行？只能刷新已有条目的名字，无法发现新物品）");
+            }
+        }
+        else
+        {
+            ids = new HashSet<string>(StringComparer.Ordinal);
+            sb.AppendLine("模式：只刷新名字（不扫内存）");
+        }
+
+        // 读现有字典
+        var meta = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+        string cur = Store.ReadStaticText("items_meta.json");
+        if (!string.IsNullOrEmpty(cur))
+        {
+            try
+            {
+                var d = Store.Ser.Deserialize<Dictionary<string, Dictionary<string, string>>>(cur);
+                if (d != null) meta = d;
+            }
+            catch { }
+        }
+        sb.AppendLine("现有字典：" + meta.Count);
+        int before = meta.Count;
+
+        // 合并
+        int added = 0, corrected = 0;
+        var work = ids.Count > 0 ? ids : new HashSet<string>(meta.Keys);
+        foreach (string iid in work)
+        {
+            int ci = iid.LastIndexOf(':');
+            if (ci <= 0 || ci >= iid.Length - 1) continue;
+            string shortName = iid.Substring(ci + 1);
+            string name;
+            bool zh = moIdx.TryGetValue(Norm(shortName), out name);
+            if (!zh) name = PrettyName(shortName);   // 没中文名就用英文派生名
+            bool hasIcon = false;
+            try { hasIcon = Program.PackGet("icons/" + shortName + ".png") != null; } catch { }
+            if (meta.ContainsKey(iid))
+            {
+                if (!zh) continue;                    // 没中文名就不要覆盖已有名字
+                string old;
+                if (meta[iid].TryGetValue("name", out old) && old != name) { meta[iid]["name"] = name; corrected++; }
+                if (!meta[iid].ContainsKey("icon")) meta[iid]["icon"] = shortName + ".png";
+            }
+            else
+            {
+                if (!zh && !hasIcon) continue;        // 既没中文名也没图标 → 不进字典
+                var v = new Dictionary<string, string>();
+                v["name"] = name;
+                v["icon"] = shortName + ".png";
+                meta[iid] = v;
+                added++;
+            }
+        }
+
+        // 手工映射（少数 id 与图标/名字不对应的物品）
+        int manual = 0;
+        try
+        {
+            string mtxt = Store.ReadStaticText("items_manual.json");
+            if (!string.IsNullOrEmpty(mtxt))
+            {
+                var mm = Store.Ser.Deserialize<Dictionary<string, Dictionary<string, string>>>(mtxt);
+                if (mm != null)
+                {
+                    foreach (var kv in mm)
+                    {
+                        if (kv.Value == null) continue;
+                        Dictionary<string, string> cur2;
+                        if (meta.TryGetValue(kv.Key, out cur2))
+                        {
+                            string nv; if (kv.Value.TryGetValue("name", out nv)) cur2["name"] = nv;
+                            string iv; if (kv.Value.TryGetValue("icon", out iv)) cur2["icon"] = iv;
+                        }
+                        else meta[kv.Key] = kv.Value;
+                        manual++;
+                    }
+                }
+            }
+        }
+        catch { }
+        if (manual > 0) sb.AppendLine("手工映射：" + manual + " 条");
+
+        sb.AppendLine("新增：" + added + "  纠正：" + corrected);
+        sb.AppendLine("合计：" + meta.Count + "（原 " + before + "）");
+
+        // 写 modules\data\items_meta.json
+        string dir = Program.ModulesDir();
+        if (string.IsNullOrEmpty(dir))
+        {
+            sb.AppendLine("失败：拿不到模块目录");
+            return sb.ToString();
+        }
+        string outDir = Path.Combine(dir, "data");
+        try
+        {
+            Directory.CreateDirectory(outDir);
+            string json = Store.Ser.Serialize(meta);
+            string outPath = Path.Combine(outDir, "items_meta.json");
+            File.WriteAllText(outPath, json, new UTF8Encoding(false));
+            sb.AppendLine("已写入：" + outPath);
+        }
+        catch (Exception ex)
+        {
+            sb.AppendLine("写入失败：" + ex.Message);
+        }
+
+        // 重载
+        ResetRuntimeCache();
+        try { Store.LoadMeta(); sb.AppendLine("已重新载入"); } catch { }
+
+        return sb.ToString();
+    }
+}
+
+    /// <summary>
+    /// v0.10.20：从 仓库管理中枢(v2.2/v2.5) 的 warehouse.db 自动收割名字对照表。
+    /// 每次在那边开箱，它就把「宝石 id→名字 / 宝石词条 id→名字 / 物品 id→名字」写进库，
+    /// 我们启动时扫一遍合并，覆盖面会随着使用自然涨到 100%。
+    /// 只读它的库，不修改。
+    /// </summary>
+    public static class Learn
+    {
+        static string MapFile()
+        {
+            return System.IO.Path.Combine(Store.DataDir, "learned_maps.json");
+        }
+
+        public class Pack
+        {
+            public Dictionary<string, string> gemNames = new Dictionary<string, string>();
+            public Dictionary<string, string> gemEffects = new Dictionary<string, string>();
+            public Dictionary<string, string> items = new Dictionary<string, string>();
+            public string updatedAt = "";
+            public int harvests = 0;
+        }
+
+        public static Pack Data = new Pack();
+
+        public static void Load()
+        {
+            try
+            {
+                string f = MapFile();
+                if (!File.Exists(f)) { Data = new Pack(); }
+                else
+                {
+                    var d = Store.Ser.Deserialize<Pack>(File.ReadAllText(f, Encoding.UTF8));
+                    Data = d ?? new Pack();
+                }
+            }
+            catch { Data = new Pack(); }
+            if (Data.gemNames == null) Data.gemNames = new Dictionary<string, string>();
+            if (Data.gemEffects == null) Data.gemEffects = new Dictionary<string, string>();
+            if (Data.items == null) Data.items = new Dictionary<string, string>();
+
+            // 叠加到运行期表（学习到的优先）
+            Store.LearnedGemNames = Data.gemNames;
+            Store.LearnedGemEffectNames = Data.gemEffects;
+            foreach (var kv in Data.gemNames) Store.GemNames[kv.Key] = kv.Value;
+            foreach (var kv in Data.gemEffects) Store.GemEffectNames[kv.Key] = kv.Value;
+        }
+
+        public static string Save()
+        {
+            try
+            {
+                Data.updatedAt = DateTime.Now.ToString("o");
+                string f = MapFile();
+                string tmp = f + ".tmp";
+                File.WriteAllText(tmp, Store.Ser.Serialize(Data), new UTF8Encoding(false));
+                if (File.Exists(f)) File.Delete(f);
+                File.Move(tmp, f);
+                return "已保存";
+            }
+            catch (Exception ex) { return "保存失败：" + ex.Message; }
+        }
+
+        /// <summary>找 warehouse.db：设置目录 → 常见位置</summary>
+        public static string FindWarehouse()
+        {
+            try
+            {
+                var cands = new List<string>();
+                string dl = System.IO.Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+                if (Directory.Exists(dl))
+                {
+                    foreach (var d in Directory.GetDirectories(dl))
+                    {
+                        string nm = System.IO.Path.GetFileName(d);
+                        if (nm.IndexOf("仓库", StringComparison.Ordinal) >= 0 ||
+                            nm.IndexOf("box", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            string p = System.IO.Path.Combine(d, "data", "warehouse.db");
+                            if (File.Exists(p)) cands.Add(p);
+                        }
+                    }
+                }
+                string own = System.IO.Path.Combine(Store.DataDir, "warehouse.db");
+                if (File.Exists(own)) cands.Add(own);
+
+                if (cands.Count == 0) return "";
+                cands.Sort((a, b) => File.GetLastWriteTime(b).CompareTo(File.GetLastWriteTime(a)));
+                return cands[0];
+            }
+            catch { return ""; }
+        }
+
+        /// <summary>收割一次；返回新增条数</summary>
+        public static object Harvest(string dbPath)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(dbPath)) dbPath = FindWarehouse();
+                if (string.IsNullOrEmpty(dbPath) || !File.Exists(dbPath))
+                    return new { ok = false, message = "没找到 warehouse.db（在 仓库管理中枢 目录下 data\\warehouse.db）" };
+
+                var db = new MiniSqlite(dbPath);
+                var tables = db.ReadMaster();
+                var tItems = tables.Find(t => t.Name == "chest_items");
+                if (tItems == null) return new { ok = false, message = "库里没有 chest_items 表" };
+
+                int newGemId = 0, newEff = 0, newItem = 0;
+                int scanned = 0;
+                var rows = db.WalkTable((int)tItems.RootPage);
+                foreach (var r in rows)
+                {
+                    scanned++;
+                    // 列：0 cx 1 cy 2 cz 3 slot 4 item_id 5 name 6 count 7 durable 8 attrs 9 gems ...
+                    string iid = r.Str(4);
+                    string iname = r.Str(5);
+                    if (!string.IsNullOrEmpty(iid) && !string.IsNullOrEmpty(iname))
+                    {
+                        string norm = Store.NormalizeId(iid);
+                        if (!Data.items.ContainsKey(norm)) { Data.items[norm] = iname; newItem++; }
+                    }
+
+                    string gj = r.Str(9);
+                    if (string.IsNullOrEmpty(gj) || gj == "[]" || gj == "null") continue;
+                    List<Dictionary<string, object>> arr = null;
+                    try { arr = Store.Ser.Deserialize<List<Dictionary<string, object>>>(gj); }
+                    catch { }
+                    if (arr == null) continue;
+                    foreach (var g in arr)
+                    {
+                        object gidO, gnO;
+                        if (g.TryGetValue("gem_id", out gidO) && g.TryGetValue("name", out gnO))
+                        {
+                            string gid = Convert.ToString(gidO), gn = Convert.ToString(gnO);
+                            if (!string.IsNullOrEmpty(gid) && !string.IsNullOrEmpty(gn) && !Data.gemNames.ContainsKey(gid))
+                            { Data.gemNames[gid] = gn; newGemId++; }
+                        }
+                        object effO;
+                        if (!g.TryGetValue("effects", out effO)) continue;
+                        var effs = Store.Ser.ConvertToType<List<Dictionary<string, object>>>(effO);
+                        if (effs == null) continue;
+                        foreach (var e in effs)
+                        {
+                            object eidO, enO;
+                            if (!e.TryGetValue("id", out eidO) || !e.TryGetValue("name", out enO)) continue;
+                            string eid = Convert.ToString(eidO), en = Convert.ToString(enO);
+                            if (!string.IsNullOrEmpty(eid) && !string.IsNullOrEmpty(en) && !Data.gemEffects.ContainsKey(eid))
+                            { Data.gemEffects[eid] = en; newEff++; }
+                        }
+                    }
+                }
+
+                Data.harvests++;
+                string sv = Save();
+                Load();   // 立即生效
+
+                return new
+                {
+                    ok = true,
+                    db = dbPath,
+                    scanned,
+                    newGemId, newEff, newItem,
+                    totalGemId = Data.gemNames.Count,
+                    totalEff = Data.gemEffects.Count,
+                    totalItem = Data.items.Count,
+                    message = string.Format("收割完成：新增 宝石{0} / 词条{1} / 物品{2}；累计 宝石{3} 词条{4} 物品{5}（{6}）",
+                        newGemId, newEff, newItem, Data.gemNames.Count, Data.gemEffects.Count, Data.items.Count, sv)
+                };
+            }
+            catch (Exception ex) { return new { ok = false, message = "收割失败：" + ex.Message }; }
+        }
+    }
+
+    /// <summary>
+    /// v0.11.01：从 仓库管理中枢(v2.2/v2.5) 的运行内存里抽取奶块原始数据表。
+    /// 原理：v2.2 用标准 UPX 加壳，运行时会解压到内存，里面有三张制表符数据表：
+    ///   ① 物品表  #道具英文名 道具中文称 …
+    ///   ② 词条表  id szName szDesc …
+    ///   ③ 数字表  #id 名字   （66445 -> default:gemstone_level_3_2）
+    /// 三表 join 得到「数字 id -> 中文名」的完整链路。
+    /// 抽完写到 modules\data\，重启后生效，之后完全不需要 v2.2。
+    /// </summary>
+    public static class TableDump
+    {
+        const uint PROC_VM_READ = 0x0010, PROC_QUERY = 0x0400;
+
+        [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "OpenProcess")]
+        static extern IntPtr OpenProcess2(uint access, bool inherit, uint pid);
+        [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "ReadProcessMemory")]
+        static extern bool ReadProcessMemory2(IntPtr h, IntPtr addr, byte[] buf, IntPtr size, out IntPtr read);
+        [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "VirtualQueryEx")]
+        static extern IntPtr VirtualQueryEx2(IntPtr h, IntPtr addr, out MBI2 mbi, IntPtr len);
+        [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "CloseHandle")]
+        static extern bool CloseHandle2(IntPtr h);
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct MBI2
+        {
+            public IntPtr BaseAddress, AllocationBase;
+            public uint AllocationProtect;
+            public IntPtr RegionSize;
+            public uint State, Protect, Type;
+        }
+
+        static List<KeyValuePair<int, string>> FindAll()
+        {
+            var list = new List<KeyValuePair<int, string>>();
+            try
+            {
+                foreach (var p in Process.GetProcesses())
+                {
+                    string n = "";
+                    try { n = p.ProcessName; } catch { continue; }
+                    if (n.IndexOf("box_viewer", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("仓库管理", StringComparison.Ordinal) >= 0)
+                        list.Add(new KeyValuePair<int, string>(p.Id, n));
+                }
+            }
+            catch { }
+            // v2.2 优先：它带完整的原始数据表
+            list.Sort((a, b) =>
+            {
+                bool a22 = a.Value.IndexOf("2.2", StringComparison.Ordinal) >= 0;
+                bool b22 = b.Value.IndexOf("2.2", StringComparison.Ordinal) >= 0;
+                if (a22 != b22) return a22 ? -1 : 1;
+                return 0;
+            });
+            return list;
+        }
+
+        static int FindPid(out string pname)
+        {
+            pname = "";
+            var names = new[] { "box_viewer_v2.5", "box_viewer_v2.2", "box_viewer_v2",
+                                "仓库管理中枢 v2.2", "仓库管理中枢 v2.5" };
+            foreach (var nm in names)
+            {
+                Process[] ps;
+                try { ps = Process.GetProcessesByName(nm); } catch { continue; }
+                if (ps.Length > 0) { pname = nm; return ps[0].Id; }
+            }
+            // 兜底：模糊匹配
+            try
+            {
+                foreach (var p in Process.GetProcesses())
+                {
+                    string n = "";
+                    try { n = p.ProcessName; } catch { continue; }
+                    if (n.IndexOf("box_viewer", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("仓库管理", StringComparison.Ordinal) >= 0)
+                    { pname = n; return p.Id; }
+                }
+            }
+            catch { }
+            return 0;
+        }
+
+        static byte[] ReadProcess(int pid, out long totalBytes)
+        {
+            totalBytes = 0;
+            IntPtr h = OpenProcess2(PROC_VM_READ | PROC_QUERY, false, (uint)pid);
+            if (h == IntPtr.Zero) return null;
+            var ms = new MemoryStream();
+            try
+            {
+                long addr = 0;
+                int mbiSize = Marshal.SizeOf(typeof(MBI2));
+                byte[] buf = new byte[4 * 1024 * 1024];
+                while (addr < 0x7FFFFFFF0000L)
+                {
+                    MBI2 mbi;
+                    if (VirtualQueryEx2(h, (IntPtr)addr, out mbi, (IntPtr)mbiSize) == IntPtr.Zero) break;
+                    long size = (long)mbi.RegionSize;
+                    if (size <= 0) break;
+                    uint prot = mbi.Protect & 0xFF;
+                    // v0.11.1：只要有读权限就读（PAGE_NOACCESS=0x01 / 0x00 才跳过）
+                    bool readable = mbi.State == 0x1000 && (mbi.Protect & 0x100) == 0 &&
+                                    prot != 0x00 && prot != 0x01;
+                    if (readable && size < 512L * 1024 * 1024 && ms.Length < 512L * 1024 * 1024)
+                    {
+                        // v0.11.1：大区域要分段读完，否则只读到开头 4MB（物品表常在大块内存里）
+                        long done = 0;
+                        bool any = false;
+                        while (done < size)
+                        {
+                            int chunk = (int)Math.Min(size - done, buf.Length);
+                            IntPtr read;
+                            if (!ReadProcessMemory2(h, (IntPtr)((long)mbi.BaseAddress + done), buf, (IntPtr)chunk, out read)
+                                || (long)read <= 0) break;
+                            ms.Write(buf, 0, (int)read);
+                            any = true;
+                            done += (long)read;
+                            if (ms.Length > 600L * 1024 * 1024) break;
+                        }
+                        if (any) ms.WriteByte(0);   // 区域分隔，避免跨区拼串
+                    }
+                    addr = (long)mbi.BaseAddress + size;
+                }
+            }
+            catch { }
+            finally { CloseHandle2(h); }
+            totalBytes = ms.Length;
+            return ms.ToArray();
+        }
+
+        static int IndexOf(byte[] hay, byte[] needle, int from)
+        {
+            if (needle.Length == 0) return -1;
+            int last = hay.Length - needle.Length;
+            for (int i = Math.Max(0, from); i <= last; i++)
+            {
+                if (hay[i] != needle[0]) continue;
+                bool ok = true;
+                for (int j = 1; j < needle.Length; j++)
+                    if (hay[i + j] != needle[j]) { ok = false; break; }
+                if (ok) return i;
+            }
+            return -1;
+        }
+
+        /// <summary>从 marker 开始解析一个制表符表，返回 表头 + 行</summary>
+        static List<string[]> ParseTable(byte[] data, int start, int minCols, out string[] header, int maxRows = 60000)
+        {
+            header = null;
+            var rows = new List<string[]>();
+            int nl = Array.IndexOf(data, (byte)0x0A, start);
+            if (nl < 0) return rows;
+            header = Encoding.UTF8.GetString(data, start, nl - start).Split('\t');
+            if (header.Length < minCols) return rows;
+            int pos = nl + 1;
+            int badStreak = 0;
+            for (int k = 0; k < maxRows; k++)
+            {
+                int e = Array.IndexOf(data, (byte)0x0A, pos);
+                if (e < 0) break;
+                string line = Encoding.UTF8.GetString(data, pos, e - pos);
+                pos = e + 1;
+                if (line.Length == 0) { if (++badStreak > 8) break; continue; }
+                var cols = line.Split('\t');
+                if (cols.Length < header.Length)
+                {
+                    if (++badStreak > 8) break;     // 连续 8 行都不对才算表结束
+                    continue;
+                }
+                badStreak = 0;
+                rows.Add(cols);
+            }
+            return rows;
+        }
+
+        /// <summary>执行一次抽取并写盘</summary>
+        public static object Run()
+        {
+            try
+            {
+                var cands = FindAll();
+                if (cands.Count == 0)
+                    return new { ok = false, message = "没有找到 仓库管理中枢(v2.2/v2.5) 在运行。先打开它（会加载游戏数据表），再来点这个按钮。" };
+
+                string pname = "";
+                long total = 0;
+                byte[] blob = null;
+                var tried = new List<string>();
+                foreach (var c in cands)
+                {
+                    long t2;
+                    byte[] b2 = ReadProcess(c.Key, out t2);
+                    tried.Add(c.Value + "(" + (t2 / 1048576) + "MB)");
+                    if (b2 == null || b2.Length == 0) continue;
+                    // 快速判断：有没有物品表头
+                    var probe = new byte[] { 0x23, 0xE9, 0x81, 0x93, 0xE5, 0x85, 0xB7 };
+                    if (IndexOf(b2, probe, 0) >= 0) { pname = c.Value; total = t2; blob = b2; break; }
+                    if (blob == null) { blob = b2; total = t2; pname = c.Value; }
+                }
+                if (blob == null || blob.Length == 0)
+                    return new { ok = false, message = "读不到进程内存（试试用管理员身份运行奶块中枢）。已尝试：" + string.Join(", ", tried.ToArray()) };
+
+                // ① 物品表
+                var itemHdr = new byte[] { 0x23, 0xE9, 0x81, 0x93, 0xE5, 0x85, 0xB7, 0xE8, 0x8B, 0xB1, 0xE6, 0x96, 0x87, 0xE5, 0x90, 0x8D }; // "#道具英文名"
+                int iItem = IndexOf(blob, itemHdr, 0);
+                string[] itemHeader = null;
+                var itemRows = new List<string[]>();
+                if (iItem >= 0) itemRows = ParseTable(blob, iItem, 3, out itemHeader);
+
+                // ② 词条表
+                var buffHdr = Encoding.UTF8.GetBytes("id\tszName\tszDesc");
+                int iBuff = IndexOf(blob, buffHdr, 0);
+                string[] buffHeader = null;
+                var buffRows = new List<string[]>();
+                if (iBuff >= 0) buffRows = ParseTable(blob, iBuff, 3, out buffHeader, 2000);
+
+                // ③ 数字表
+                var numHdr = Encoding.UTF8.GetBytes("#id\t");
+                int iNum = IndexOf(blob, numHdr, 0);
+                string[] numHeader = null;
+                var numRows = new List<string[]>();
+                if (iNum >= 0) numRows = ParseTable(blob, iNum, 2, out numHeader, 100000);
+
+                if (itemRows.Count == 0 && buffRows.Count == 0 && numRows.Count == 0)
+                    return new { ok = false, message = "没找到数据表（v2.2 界面出来、能显示箱子后再试）。已尝试：" + string.Join(", ", tried.ToArray()) };
+
+                // 物品表：英文 id -> 中文名
+                var itemCn = new Dictionary<string, string>(StringComparer.Ordinal);
+                for (int i = 1; i < itemRows.Count; i++)   // 第0行是表头本身（marker 之前已解析）
+                    if (itemRows[i].Length >= 2 && itemRows[i][0].Length > 0)
+                        itemCn[itemRows[i][0]] = itemRows[i][1];
+
+                // 词条表：
+                var eff = new Dictionary<string, string>(StringComparer.Ordinal);
+                if (buffHeader != null)
+                {
+                    int ni = Array.IndexOf(buffHeader, "id"), nn = Array.IndexOf(buffHeader, "szName");
+                    if (ni >= 0 && nn >= 0)
+                        foreach (var r in buffRows)
+                            if (r.Length > Math.Max(ni, nn) && r[ni].Length > 0 && r[ni][0] >= '0' && r[ni][0] <= '9')
+                                eff[r[ni]] = r[nn];
+                }
+
+                // 数字表 -> 中文名
+                var numCn = new Dictionary<string, string>(StringComparer.Ordinal);
+                var gems = new Dictionary<string, string>(StringComparer.Ordinal);
+                if (numHeader != null)
+                {
+                    foreach (var r in numRows)
+                    {
+                        if (r.Length < 2) continue;
+                        string num = r[0].Trim(), iid = r[1].Trim();
+                        if (num.Length == 0 || !char.IsDigit(num[0])) continue;
+                        string cn;
+                        if (!itemCn.TryGetValue(iid, out cn) || string.IsNullOrEmpty(cn)) continue;
+                        numCn[num] = cn;
+                        if (iid.IndexOf("gemstone", StringComparison.OrdinalIgnoreCase) >= 0) gems[num] = cn;
+                    }
+                }
+
+                // 写盘：modules\data（优先于内嵌，不用重新打包）
+                string modDir = Program.ModulesDir();
+                if (string.IsNullOrEmpty(modDir))
+                {
+                    modDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                                          "NkHub", "modules");
+                }
+                string dd = Path.Combine(modDir, "data");
+                Directory.CreateDirectory(dd);
+                var utf = new UTF8Encoding(false);
+                File.WriteAllText(Path.Combine(dd, "gem_effect_names.json"), Store.Ser.Serialize(eff), utf);
+                File.WriteAllText(Path.Combine(dd, "gem_names.json"), Store.Ser.Serialize(gems), utf);
+                File.WriteAllText(Path.Combine(dd, "num_names.json"), Store.Ser.Serialize(numCn), utf);
+
+                // 物品字典补充
+                int added = 0;
+                try
+                {
+                    var meta = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+                    string cur = Store.ReadStaticText("items_meta.json");
+                    if (!string.IsNullOrEmpty(cur))
+                    {
+                        var d0 = Store.Ser.Deserialize<Dictionary<string, Dictionary<string, string>>>(cur);
+                        if (d0 != null) meta = d0;
+                    }
+                    foreach (var kv in itemCn)
+                    {
+                        if (kv.Key.IndexOf(':') < 0 || string.IsNullOrEmpty(kv.Value)) continue;
+                        if (!meta.ContainsKey(kv.Key))
+                        {
+                            string shortName = kv.Key.Substring(kv.Key.IndexOf(':') + 1);
+                            meta[kv.Key] = new Dictionary<string, string> { { "name", kv.Value }, { "icon", shortName + ".png" } };
+                            added++;
+                        }
+                    }
+                    if (added > 0)
+                        File.WriteAllText(Path.Combine(dd, "items_meta.json"), Store.Ser.Serialize(meta), utf);
+                }
+                catch { }
+
+                // 立即生效
+                try { Store.LoadGemNameMaps(); Store.LoadMeta(); } catch { }
+
+                return new
+                {
+                    ok = true,
+                    process = pname,
+                    memMB = (int)(total / 1048576),
+                    items = itemCn.Count,
+                    effects = eff.Count,
+                    gems = gems.Count,
+                    numbers = numCn.Count,
+                    addedItems = added,
+                    dir = dd,
+                    message = string.Format(
+                        "抽取完成：物品 {0} / 词条 {1} / 宝石 {2} / 数字映射 {3}（新增物品 {4}）。已写入 modules\\data，重启后长期生效。",
+                        itemCn.Count, eff.Count, gems.Count, numCn.Count, added)
+                };
+            }
+            catch (Exception ex)
+            {
+                return new { ok = false, message = "抽取失败：" + ex.Message };
+            }
+        }
+    }
+
+    static class Program
+    {
+        /// <summary>v3.45：可选「模块目录」。放在 exe 旁边（或指定位置），可覆盖内嵌资源，改界面/物品库不用重新打包。</summary>
+        internal static string ModulesDir()
+        {
+            try
+            {
+                // 1) exe 同级的 modules\  2) %APPDATA%\NkHub\modules\
+                string a = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "modules");
+                if (Directory.Exists(a)) return a;
+                string b = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                                        "NkHub", "modules");
+                if (Directory.Exists(b)) return b;
+            }
+            catch { }
+            return "";
+        }
+
+        internal static string ModulesFile(string rel)
+        {
+            string dir = ModulesDir();
+            if (dir.Length == 0) return null;
+            try
+            {
+                string p = Path.Combine(dir, rel.Replace('/', '\\'));
+                return File.Exists(p) ? p : null;
+            }
+            catch { return null; }
+        }
+
+        // ===== 单文件支持：内嵌程序集按需加载 =====
+        static Assembly ResolveEmbeddedAsm(object sender, ResolveEventArgs e)
+        {
+            try
+            {
+                string want = new AssemblyName(e.Name).Name;
+                var asm = Assembly.GetExecutingAssembly();
+                foreach (var rn in asm.GetManifestResourceNames())
+                {
+                    if (!rn.EndsWith("." + want + ".dll", StringComparison.OrdinalIgnoreCase)) continue;
+                    using (var st = asm.GetManifestResourceStream(rn))
+                    {
+                        if (st == null) continue;
+                        var buf = new byte[st.Length];
+                        st.Read(buf, 0, buf.Length);
+                        return Assembly.Load(buf);
+                    }
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+        static extern IntPtr LoadLibraryW(string path);
+
+        /// <summary>
+        /// 把内嵌的 WebView2Loader.dll 释放到 %LOCALAPPDATA%\NkHub\runtime 并预加载。
+        /// 预加载后进程内已有该模块，WebView2 的 P/Invoke 会直接复用它，
+        /// 所以 exe 目录旁边不需要任何 DLL。
+        /// </summary>
+        static void ExtractNativeLoader()
+        {
+            try
+            {
+                string dir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "NkHub", "runtime");
+                Directory.CreateDirectory(dir);
+                string target = Path.Combine(dir, "WebView2Loader.dll");
+                var asm = Assembly.GetExecutingAssembly();
+                string resName = null;
+                foreach (var rn in asm.GetManifestResourceNames())
+                    if (rn.EndsWith(".WebView2Loader.dll", StringComparison.OrdinalIgnoreCase)) { resName = rn; break; }
+                if (resName == null) return;
+
+                if (!File.Exists(target))
+                {
+                    using (var st = asm.GetManifestResourceStream(resName))
+                    {
+                        if (st == null) return;
+                        var buf = new byte[st.Length];
+                        st.Read(buf, 0, buf.Length);
+                        File.WriteAllBytes(target, buf);
+                    }
+                }
+
+                // 关键：先按完整路径加载，之后 WebView2 的 P/Invoke("WebView2Loader.dll") 会命中已加载模块
+                try { LoadLibraryW(target); } catch { }
+            }
+            catch { }
+        }
+        // ===== 静态资源内存包（图标 + 元数据 json）=====
+        /// <summary>文件名 -> 字节。全部在内存，不落盘。</summary>
+        internal static readonly Dictionary<string, byte[]> PackFiles =
+            new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// 把内嵌的资源包全部读进内存。
+        /// icons\*.png 供 /api/icon 直接从内存返回；
+        /// 根级 *.json（items_meta 等静态元数据）供 Store 从内存解析。
+        /// 用户数据（accounts/chests/users）不在这里，走 %APPDATA%。
+        /// </summary>
+        /// <summary>
+        /// 把内嵌资源包里的「静态资源」读进内存，不落盘：
+        ///   icons/*.png        -> PackFiles["icons/xxx.png"]，供 /api/icon 直接返回
+        ///   items_meta.json 等 -> PackFiles["items_meta.json"]，供 Store 解析
+        /// 用户数据（chests/captured/users）只缓存到 PendingUserFiles，
+        /// 等 Store.Init 设好 %APPDATA% 路径后再落盘。
+        /// </summary>
+        static void LoadStaticPack()
+        {
+            try
+            {
+                var asm = Assembly.GetExecutingAssembly();
+                string resName = null;
+                foreach (var rn in asm.GetManifestResourceNames())
+                    if (rn.EndsWith(".data.zip", StringComparison.OrdinalIgnoreCase)) { resName = rn; break; }
+                if (resName == null) return;
+
+                using (var st = asm.GetManifestResourceStream(resName))
+                {
+                    if (st == null) return;
+                    using (var zf = new System.IO.Compression.ZipArchive(st, System.IO.Compression.ZipArchiveMode.Read))
+                    {
+                        foreach (var ze in zf.Entries)
+                        {
+                            if (string.IsNullOrEmpty(ze.Name)) continue;
+                            string rel = ze.FullName.Replace('\\', '/');
+                            if (rel.StartsWith("data/")) rel = rel.Substring(5);
+                            string key = Path.GetFileName(rel);
+
+                            bool isIcon = rel.StartsWith("icons/");
+                            bool isStaticMeta = (rel.IndexOf('/') < 0) &&
+                                (key == "items_meta.json" || key == "items_manual.json" || key == "gem_effects.json" ||
+                                 key == "enchant_map.json" || key == "gem_names.json" || key == "gem_effect_names.json" || key == "equip_meta.json" ||
+                                 key == "items_extra.json" || key == "items_seen.json" || key == "elf_suits.json" || key == "enchant_desc.json" || key == "gem_inlay.json" ||
+                                 key == "enchant_num.json" || key == "legendary.json" || key == "summon.json" || key == "jobbase.json");
+                            bool isUserData = (rel.IndexOf('/') < 0) && !isStaticMeta &&
+                                              key.EndsWith(".json") && key != "accounts.json";
+                            bool isUsersDir = rel.StartsWith("users/");
+
+                            if (isIcon || isStaticMeta)
+                            {
+                                try
+                                {
+                                    using (var es = ze.Open())
+                                    using (var ms = new MemoryStream())
+                                    {
+                                        es.CopyTo(ms);
+                                        PackFiles[isIcon ? ("icons/" + key) : key] = ms.ToArray();
+                                    }
+                                }
+                                catch { }
+                            }
+                            else if (isUserData || isUsersDir)
+                            {
+                                try
+                                {
+                                    using (var es = ze.Open())
+                                    using (var ms = new MemoryStream())
+                                    {
+                                        es.CopyTo(ms);
+                                        PendingUserFiles[rel] = ms.ToArray();
+                                    }
+                                }
+                                catch { }
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// v3.34 一次性迁移：把「本地登录」时期的 users\&lt;id&gt;\accounts.json 搬到 data\accounts.json。
+        /// 只在根文件不存在时执行，挑账号最多的那个用户目录；旧目录原样保留（可回退）。
+        /// </summary>
+        internal static string MigrateLegacyAccounts()
+        {
+            try
+            {
+                string root = Path.Combine(Store.DataDir, "accounts.json");
+                if (File.Exists(root)) return "";
+                string usersDir = Path.Combine(Store.DataDir, "users");
+                if (!Directory.Exists(usersDir)) return "";
+
+                string best = null;
+                int bestCount = -1;
+                foreach (string dir in Directory.GetDirectories(usersDir))
+                {
+                    if (Path.GetFileName(dir).StartsWith("_")) continue;   // users\_trash 是注销备份
+                    string f = Path.Combine(dir, "accounts.json");
+                    if (!File.Exists(f)) continue;
+                    int n = 0;
+                    try
+                    {
+                        var d = Store.Ser.Deserialize<Dictionary<string, object>>(
+                            File.ReadAllText(f, Encoding.UTF8));
+                        object arr;
+                        if (d != null && d.TryGetValue("accounts", out arr))
+                        {
+                            var list = Store.Ser.ConvertToType<List<Account>>(arr);
+                            if (list != null) n = list.Count;
+                        }
+                    }
+                    catch { }
+                    if (n > bestCount) { bestCount = n; best = f; }
+                }
+                if (best == null) return "";
+
+                File.Copy(best, root, false);
+                try
+                {
+                    File.AppendAllText(Path.Combine(Store.DataDir, "startup.log"),
+                        "[" + DateTime.Now.ToString("HH:mm:ss") + "] 账号迁移: " +
+                        best + " -> accounts.json（" + bestCount + " 个）\n");
+                }
+                catch { }
+                return best;
+            }
+            catch { return ""; }
+        }
+
+        /// <summary>待落盘的用户数据（rel -> 字节），Store.Init 之后统一写出</summary>
+        internal static readonly Dictionary<string, byte[]> PendingUserFiles =
+            new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// 把缓存的用户数据写到 Store.DataDir（%APPDATA%\NkHub\data）。
+        /// 已存在的文件绝不覆盖，保证用户数据安全。
+        /// </summary>
+        internal static void FlushUserFiles()
+        {
+            try
+            {
+                if (PendingUserFiles.Count == 0) return;
+                foreach (var kv in PendingUserFiles)
+                {
+                    try
+                    {
+                        string dst = Path.Combine(Store.DataDir, kv.Key.Replace('/', '\\'));
+                        if (File.Exists(dst)) continue;
+                        string dir = Path.GetDirectoryName(dst);
+                        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                        File.WriteAllBytes(dst, kv.Value);
+                    }
+                    catch { }
+                }
+                PendingUserFiles.Clear();
+            }
+            catch { }
+        }
+
+        internal static byte[] PackGet(string key)
+        {
+            byte[] v;
+            return PackFiles.TryGetValue(key, out v) ? v : null;
+        }
+
+        [STAThread]
+        static void Main(string[] args)
+        {
+            // 先注册程序集解析器，再释放原生 DLL，最后交给真正的入口
+            AppDomain.CurrentDomain.AssemblyResolve += ResolveEmbeddedAsm;
+            ExtractNativeLoader();
+            LoadStaticPack();   // 静态资源读进内存，不落盘
+            RealMain(args);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static void RealMain(string[] args)
+        {
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string crashLog = Path.Combine(Store.DataDir, "startup.log");
+            try
+            {
+                File.WriteAllText(crashLog, "[" + DateTime.Now.ToString("HH:mm:ss") + "] 启动\n");
+
+                // 捕获所有未处理异常（含后台线程），崩溃前写日志
+                AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+                {
+                    try
+                    {
+                        File.AppendAllText(crashLog,
+                            "[" + DateTime.Now.ToString("HH:mm:ss") + "] 未处理异常: " +
+                            (e.ExceptionObject as Exception) + "\n");
+                    }
+                    catch { }
+                };
+                Application.ThreadException += (s, e) =>
+                {
+                    try
+                    {
+                        File.AppendAllText(crashLog,
+                            "[" + DateTime.Now.ToString("HH:mm:ss") + "] UI异常: " + e.Exception + "\n");
+                    }
+                    catch { }
+                };
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+
+                if (args.Any(a => a.Equals("--selftest", StringComparison.OrdinalIgnoreCase)))
+                {
+                    SelfTest.Run();
+                    return;
+                }
+                // v0.10.05：两种刷新
+                //   --refresh-names  只按现有 id 重读 .mo 刷新名字（快，不扫内存）
+                //   --refresh-items  完整重建（扫游戏内存枚举全部 id，需游戏运行）
+                bool doNames = args.Any(a => a.Equals("--refresh-names", StringComparison.OrdinalIgnoreCase));
+                bool doFull = args.Any(a => a.Equals("--refresh-items", StringComparison.OrdinalIgnoreCase));
+                if (doNames || doFull)
+                {
+                    string gdir = null;
+                    for (int i = 0; i < args.Length - 1; i++)
+                        if (args[i].Equals("--game-dir", StringComparison.OrdinalIgnoreCase)) gdir = args[i + 1];
+                    if (!string.IsNullOrEmpty(gdir)) ItemRefresh.GameDir = gdir;
+                    string summary;
+                    try { summary = ItemRefresh.Run(doFull, delegate (string m) { }); }
+                    catch (Exception ex) { summary = "失败：" + ex.Message; }
+                    try { File.WriteAllText(Path.Combine(Store.DataDir, "refresh-items.log"), summary, new UTF8Encoding(false)); } catch { }
+                    try { Console.WriteLine(summary); } catch { }
+                    return;
+                }
+
+                Store.Init(baseDir);
+            try { Modules.Init(); } catch { }
+                // v0.10.20：启动时静默收割一次字典（找到 warehouse.db 才做）
+                try
+                {
+                    string wdb = Learn.FindWarehouse();
+                    if (!string.IsNullOrEmpty(wdb))
+                    {
+                        var r = Learn.Harvest(wdb);
+                        AppLog(crashLog, "字典收割: " + (r != null ? r.ToString() : ""));
+                    }
+                }
+                catch { }
+                Capture.InitStorage(baseDir);
+                Store.LoadChat(Store.ChatDir);
+                AppLog(crashLog, "数据载入完成");
+
+                RunServer(baseDir, crashLog);
+            }
+            catch (Exception ex)
+            {
+                try { File.AppendAllText(crashLog, "[" + DateTime.Now.ToString("HH:mm:ss") + "] 崩溃: " + ex + "\n"); } catch { }
+                try
+                {
+                    MessageBox.Show("启动失败：\n\n" + ex.Message + "\n\n详情见\n" + crashLog,
+                        "奶块中枢", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+                catch { }
+            }
+        }
+
+        static void AppLog(string path, string msg)
+        {
+            try { File.AppendAllText(path, "[" + DateTime.Now.ToString("HH:mm:ss") + "] " + msg + "\n"); } catch { }
+        }
+
+        /// <summary>取 exe 自身内嵌的图标（用于窗口标题栏与托盘）</summary>
+        internal static Icon AppIcon(int size)
+        {
+            try
+            {
+                var ico = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                if (ico != null)
+                {
+                    if (size > 0)
+                    {
+                        try { return new Icon(ico, new Size(size, size)); } catch { }
+                    }
+                    return ico;
+                }
+            }
+            catch { }
+            return SystemIcons.Application;
+        }
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static void RunServer(string baseDir, string crashLog)
+        {
+            for (int i = 0; i < 40; i++)
+            {
+                int p = 18800 + i;
+                try
+                {
+                    var srv = new Server(baseDir, p);
+                    srv.Start();
+                    // v3.47：开软件即抓包（管理员权限下才成功，失败静默）
+                    try { Capture.AutoStart(); } catch { }
+                    string url = "http://127.0.0.1:" + p + "/";
+
+                    Application.EnableVisualStyles();
+                    Application.SetCompatibleTextRenderingDefault(false);
+
+                    var win = new NkWindow(url);
+                    var tray = new NotifyIcon
+                    {
+                        Icon = AppIcon(16),
+                        Text = "奶块中枢  ·  " + url,
+                        Visible = true
+                    };
+                    var menu = new ContextMenuStrip();
+                    menu.Items.Add("打开界面", null, (s, e) => win.EnsureVisible());
+                    menu.Items.Add("停止采集", null, (s, e) => Capture.Stop());
+                    menu.Items.Add(new ToolStripSeparator());
+                    menu.Items.Add("退出", null, (s, e) => Capture.ExitApp());
+                    tray.ContextMenuStrip = menu;
+                    tray.DoubleClick += (s, e) => win.EnsureVisible();
+
+                    // 关窗口行为：由设置里的「最小化到托盘」决定
+                    bool showedHint = false;
+                    win.FormClosing += (s, e) =>
+                    {
+                        if (Capture.ExitRequested) return;
+
+                        // 设置成「直接退出」时，真的退出程序
+                        if (!Capture.MinimizeToTray)
+                        {
+                            e.Cancel = true;              // 先拦下，走统一的退出流程
+                            Capture.ExitApp();
+                            return;
+                        }
+
+                        e.Cancel = true;
+                        win.Hide();
+                        if (!showedHint)
+                        {
+                            showedHint = true;
+                            try { tray.ShowBalloonTip(2000, "奶块中枢", "已最小化到托盘，双击图标可重新打开", ToolTipIcon.Info); }
+                            catch { }
+                        }
+                    };
+
+                    // 供设置面板调用
+                    Capture.MainWindow = win;
+
+                    var saver = new System.Windows.Forms.Timer { Interval = 5000 };
+                    saver.Tick += (s2, e2) => Capture.Save();
+                    saver.Start();
+
+                    Application.Run(win);
+                    Capture.Save(true);
+                    Capture.Stop();
+                    tray.Visible = false;
+                    tray.Dispose();
+                    return;
+
+                }
+                catch (HttpListenerException)
+                {
+                    // 端口占用，试下一个
+                }
+                catch (Exception)
+                {
+                    // 其他异常也尝试下一端口
+                }
+            }
+            System.Windows.Forms.MessageBox.Show("无法启动本地服务（端口 18800-18840 都被占用）");
+        }
+    }
+}

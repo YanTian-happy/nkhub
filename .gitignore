@@ -1,0 +1,42 @@
+# ---- 构建产物 ----
+build/*
+!build/build.bat
+!build/启动.bat
+build/data/
+build/dump/
+build/_*
+build/WebView2Loader.dll
+
+# ---- 运行时数据（绝不入库）----
+data/
+_backup/
+users/
+accounts.json
+chests.json
+captured.json
+feedback.json
+settings.json
+users.json
+
+# ---- 临时 / 日志 ----
+*.log
+*.tmp
+*.bak
+
+# ---- Python ----
+__pycache__/
+*.pyc
+
+# 镜像工作目录
+.mirror/
+
+# Windows 设备名残留，git 无法 stat
+CON
+dist/
+
+# ---- v0.10.01：账号/用户数据绝不可入库 ----
+build/data/users/
+build/data/users.json
+*.accounts.json
+**/accounts.json
+!docs/accounts.json

@@ -1,0 +1,76 @@
+@echo off
+setlocal
+
+set CSC=C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe
+set ROOT=%~dp0..
+set LIBDIR=%ROOT%\lib
+set OUT=%ROOT%\build\nkhub.exe
+set PACK=%ROOT%\build\_data.zip
+
+echo [1/5] check tools...
+if not exist "%CSC%" goto :nocsc
+if not exist "%ROOT%\src\NkHub.cs" "%ROOT%\src\MiniSqlite.cs" goto :nosrc
+if not exist "%ROOT%\ui\index.html" goto :noui
+if not exist "%LIBDIR%\Microsoft.Web.WebView2.Core.dll" goto :nolib
+
+echo [2/5] UI lint (blocks build on failure)...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\ui-gate.ps1"
+if errorlevel 1 goto :uilint
+
+echo [3/5] pack data resources...
+if exist "%PACK%" del /q "%PACK%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\pack-data.ps1"
+if errorlevel 1 goto :nopack
+
+echo [4/5] compile single-file exe...
+if exist "%OUT%" del /q "%OUT%"
+"%CSC%" /nologo /target:winexe /codepage:65001 /utf8output /optimize+ /out:"%OUT%" ^
+ /resource:"%ROOT%\ui\index.html",NkHub.ui.index.html ^
+ /resource:"%LIBDIR%\Microsoft.Web.WebView2.Core.dll",NkHub.lib.Microsoft.Web.WebView2.Core.dll ^
+ /resource:"%LIBDIR%\Microsoft.Web.WebView2.WinForms.dll",NkHub.lib.Microsoft.Web.WebView2.WinForms.dll ^
+ /resource:"%LIBDIR%\WebView2Loader.dll",NkHub.lib.WebView2Loader.dll ^
+ /resource:"%PACK%",NkHub.data.zip ^
+ /win32manifest:"%ROOT%\src\app.manifest" ^
+ /win32icon:"%ROOT%\src\app.ico" ^
+ /resource:"%ROOT%\src\app_bg.jpg",NkHub.bg.jpg ^
+ /r:"%LIBDIR%\Microsoft.Web.WebView2.Core.dll" /r:"%LIBDIR%\Microsoft.Web.WebView2.WinForms.dll" ^
+ /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
+ /r:System.Web.dll /r:System.Web.Extensions.dll ^
+ /r:System.Security.dll ^
+ /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll ^
+ "%ROOT%\src\NkHub.cs" "%ROOT%\src\MiniSqlite.cs"
+if errorlevel 1 goto :failed
+
+echo [5/5] cleanup intermediate files...
+if exist "%PACK%" del /q "%PACK%"
+
+echo [6/6] build modules (optional)...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\build-modules.ps1" -Root "%ROOT%"
+
+echo.
+echo BUILD OK - single-file exe:
+for %%A in ("%OUT%") do echo   nkhub.exe  %%~zA bytes
+goto :eof
+
+:nocsc
+echo [!] csc.exe not found
+goto :eof
+:nosrc
+echo [!] src\NkHub.cs not found
+goto :eof
+:noui
+echo [!] ui\index.html not found
+goto :eof
+:nolib
+echo [!] lib\ WebView2 SDK not found
+goto :eof
+:uilint
+echo.
+echo [!] UI LINT FAILED - build aborted, exe NOT produced
+exit /b 1
+:nopack
+echo [!] data pack failed
+goto :eof
+:failed
+echo [!] compile failed
+exit /b 1
