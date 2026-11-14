@@ -1,0 +1,92 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    NkHub 的 .NET 8 工程文件（SDK 风格）。
+    只负责「把现有源码编成 net8.0-windows 的 exe」；资源打包/加密、凭据闸门、
+    双形态发布都在 build\publish.ps1 里，和老的 build\build.bat 保持同一套前置步骤。
+
+    老的 csc/.NET Framework 4.8 构建链仍然可用（build\build.bat），两条链并存：
+      - csc 链：JavaScriptSerializer + System.Web，行为与历史版本一致
+      - dotnet 链：本工程，src\JsonCompat.cs 用 #if NET8_0_OR_GREATER 顶上
+    NET8_0_OR_GREATER 由 SDK 自动定义，所以同两份源码两边都能编。
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+
+    <AssemblyName>nkhub</AssemblyName>
+    <RootNamespace>NkHub</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <!-- 源码全部显式列出：仓库里还有 mobile/、lib/ 等无关目录 -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+
+    <ApplicationIcon>src\app.ico</ApplicationIcon>
+    <ApplicationManifest>src\app.manifest</ApplicationManifest>
+    <!-- .NET 8 的 DPI 感知从 app.manifest 搬到工程属性（app.manifest 两边共用，不动它） -->
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationUseCompatibleTextRendering>false</ApplicationUseCompatibleTextRendering>
+
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+
+    <AssemblyTitle>奶块中枢</AssemblyTitle>
+    <Product>NkHub</Product>
+    <Company>NkHub</Company>
+    <Copyright>NkHub</Copyright>
+    <!-- 版本号由 build\publish.ps1 从 src\NkHub.cs 的 Version 常量注入，这里只是兜底 -->
+    <Version>0.17.0</Version>
+
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <ErrorReport>none</ErrorReport>
+    <!-- 老代码的既定告警：CS0675 是 MiniSqlite 误报；SYSLIB0021 AesCryptoServiceProvider 等属于已知无害 -->
+    <NoWarn>$(NoWarn);CS0675;CS0618;SYSLIB0021;SYSLIB0022;SYSLIB0014;CS0168;CS0219;MSB3277;WFAC010</NoWarn>
+  </PropertyGroup>
+
+  <!-- SDK 默认的 single-file / self-contained 开关由发布命令给，这里只兜底关掉裁剪 -->
+  <PropertyGroup>
+    <PublishTrimmed>false</PublishTrimmed>
+    <PublishReadyToRun>false</PublishReadyToRun>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="src\NkHub.cs" />
+    <Compile Include="src\PackCrypto.cs" />
+    <Compile Include="src\MiniSqlite.cs" />
+    <Compile Include="src\JsonCompat.cs" />
+    <Compile Include="src\_BuildKey.cs" Condition="Exists('src\_BuildKey.cs')" />
+  </ItemGroup>
+
+  <!-- 内嵌资源：LogicalName 必须和代码里 GetManifestResourceStream 用的名字一致 -->
+  <ItemGroup>
+    <EmbeddedResource Include="build\_enc\index.html" LogicalName="NkHub.ui.index.html" />
+    <EmbeddedResource Include="build\_enc\data.zip" LogicalName="NkHub.data.zip" />
+    <EmbeddedResource Include="build\_enc\bg.jpg" LogicalName="NkHub.bg.jpg" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- WebView2 托管程序集 + 原生 WebView2Loader.dll（单文件发布会一起塞进 exe） -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <!-- .NET 8 里 DPAPI(ProtectedData) 不在共享框架，需要单独包 -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
+
+  <!-- 资源没准备好就直接报错，避免编出一个「界面空白」的 exe -->
+  <Target Name="EnsurePackedResources" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('build\_enc\index.html')"
+           Text="缺少 build\_enc\index.html：请先跑 build\publish.ps1（它会 pack-data + encrypt-resources），不要直接 dotnet build。" />
+    <Error Condition="!Exists('build\_enc\data.zip')"
+           Text="缺少 build\_enc\data.zip：请先跑 build\publish.ps1。" />
+    <Error Condition="!Exists('build\_enc\bg.jpg')"
+           Text="缺少 build\_enc\bg.jpg：请先跑 build\publish.ps1。" />
+    <Error Condition="!Exists('src\_BuildKey.cs')"
+           Text="缺少 src\_BuildKey.cs（资源加密密钥）：请先跑 build\publish.ps1。" />
+  </Target>
+
+</Project>

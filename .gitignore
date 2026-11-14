@@ -57,3 +57,7 @@ src/_BuildKey.cs
 # 锁存态：明文被 .dpapi 取代，只应存在于本机
 src/*.cs.dpapi
 src/*.cs.sha256
+
+# ---- .NET SDK 构建产物（NkHub.csproj / dotnet build）----
+obj/
+bin/
