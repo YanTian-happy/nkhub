@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>奶块中枢 · 本地后台</title>
+<style>
+  :root{
+    --bg:#1b1f27; --bg2:#20252f; --card:#232935; --line:#333a47;
+    --fg:#e8e4da; --dim:#8a8274; --gold:#e9c97c; --ok:#7fbf7f; --bad:#e07a72;
+    --blue:#79b8e0;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--fg);
+    font:13px/1.65 system-ui,"Microsoft YaHei",sans-serif;
+    display:flex; min-height:100vh;
+  }
+  a{color:var(--blue)}
+  button{font:inherit;cursor:pointer}
+  /* ---- 侧栏 ---- */
+  nav{
+    width:172px; flex:0 0 172px; border-right:1px solid var(--line);
+    background:var(--bg2); padding:18px 0; position:sticky; top:0; height:100vh;
+  }
+  nav .brand{padding:0 18px 16px;font-size:14px;color:var(--gold);letter-spacing:.5px}
+  nav .brand small{display:block;color:var(--dim);font-size:11px;letter-spacing:0}
+  nav a{
+    display:block; padding:9px 18px; color:var(--fg); text-decoration:none;
+    border-left:2px solid transparent; opacity:.75;
+  }
+  nav a:hover{background:#252b37;opacity:1}
+  nav a.on{border-left-color:var(--gold);background:#272e3b;opacity:1;color:var(--gold)}
+  nav .foot{position:absolute;bottom:14px;left:18px;right:12px;color:var(--dim);font-size:11px;line-height:1.5}
+  /* ---- 主区 ---- */
+  main{flex:1;padding:22px 26px 60px;max-width:1180px}
+  h1{font-size:17px;margin:0 0 4px;font-weight:600}
+  h1 small{font-weight:400;color:var(--dim);font-size:12px;margin-left:8px}
+  .sec{display:none}
+  .sec.on{display:block}
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:8px;
+    padding:14px 16px; margin:14px 0;
+  }
+  .card h2{font-size:13px;margin:0 0 10px;color:var(--gold);font-weight:600}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .row.between{justify-content:space-between}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+  label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--dim)}
+  input,textarea,select{
+    background:#1a1f28; color:var(--fg); border:1px solid var(--line);
+    border-radius:5px; padding:7px 9px; font:inherit; width:100%;
+  }
+  input:focus,textarea:focus{outline:none;border-color:var(--gold)}
+  textarea{resize:vertical;min-height:70px;line-height:1.6}
+  .btn{
+    background:#2c3441; color:var(--fg); border:1px solid var(--line);
+    border-radius:5px; padding:7px 14px;
+  }
+  .btn:hover{border-color:var(--gold);color:var(--gold)}
+  .btn.primary{background:var(--gold);color:#20242c;border-color:var(--gold);font-weight:600}
+  .btn.primary:hover{filter:brightness(1.08);color:#20242c}
+  .btn.mini{padding:3px 9px;font-size:12px}
+  .btn:disabled{opacity:.45;cursor:default}
+  .k{color:var(--dim);font-size:12px}
+  .v{font-variant-numeric:tabular-nums}
+  .tag{
+    display:inline-block;padding:1px 7px;border-radius:99px;font-size:11px;
+    border:1px solid var(--line);color:var(--dim);
+  }
+  .tag.ok{color:var(--ok);border-color:#3c563c}
+  .tag.bad{color:var(--bad);border-color:#5c3a37}
+  .tag.new{color:var(--gold);border-color:#5c4f2e}
+  .mono{font-family:"Cascadia Mono",Consolas,monospace;font-size:11.5px;word-break:break-all}
+  table{width:100%;border-collapse:collapse}
+  th,td{border-bottom:1px solid var(--line);padding:8px 9px;text-align:left;vertical-align:top}
+  th{color:var(--dim);font-size:11.5px;font-weight:600;white-space:nowrap}
+  tr:hover td{background:#262d39}
+  td.txt{max-width:520px;white-space:pre-wrap}
+  /* ---- 公告预览（仿 #noticeModal）---- */
+  .phone{background:#161a21;border:1px solid var(--line);border-radius:10px;padding:16px}
+  .phone h3{margin:0;font-size:14px;color:var(--gold)}
+  .phone .body{margin-top:10px;font-size:12.5px;line-height:1.85}
+  .phone .body li{margin:3px 0}
+  .phone .body b{color:var(--gold)}
+  .hline{display:flex;justify-content:space-between;align-items:center;
+    border-bottom:1px solid var(--line);padding-bottom:9px}
+  .item-edit{display:flex;gap:8px;margin:6px 0}
+  .item-edit input{flex:1}
+  .toast{
+    position:fixed;right:18px;bottom:18px;background:#2c3441;border:1px solid var(--line);
+    border-left:3px solid var(--gold);border-radius:6px;padding:10px 14px;max-width:420px;
+    box-shadow:0 8px 24px #0006;opacity:0;transform:translateY(8px);transition:.18s;pointer-events:none;
+  }
+  .toast.on{opacity:1;transform:none}
+  .toast.bad{border-left-color:var(--bad)}
+  .hint{color:var(--dim);font-size:11.5px;margin-top:6px}
+  .warn{border-left:3px solid var(--bad);background:#2a2323;padding:9px 12px;border-radius:0 6px 6px 0}
+  .sp{height:6px}
+</style>
+</head>
+<body>
+<nav>
+  <div class="brand">奶块中枢<small>本地后台 · 运营台</small></div>
+  <a href="#overview" class="on" data-sec="overview">概览</a>
+  <a href="#notice" data-sec="notice">公告</a>
+  <a href="#release" data-sec="release">发版</a>
+  <a href="#feedback" data-sec="feedback">反馈</a>
+  <a href="#config" data-sec="config">配置</a>
+  <div class="foot">只绑 127.0.0.1<br>账号数据不出机</div>
+</nav>
+
+<main>
+<!-- ============ 概览 ============ -->
+<section class="sec on" id="sec-overview">
+  <h1>概览 <small>先看这里：版本、exe、更新源三件事对不对</small></h1>
+
+  <div class="card">
+    <h2>版本一致性</h2>
+    <div class="grid" id="verGrid">
+      <div><span class="k">src\NkHub.cs</span><div class="v" id="vSrc">—</div></div>
+      <div><span class="k">README</span><div class="v" id="vReadme">—</div></div>
+      <div><span class="k">启动公告 #noticeVer</span><div class="v" id="vNotice">—</div></div>
+    </div>
+    <div class="hint" id="verHint"></div>
+  </div>
+
+  <div class="card">
+    <h2>构建产物</h2>
+    <div id="exeBox" class="k">读取中…</div>
+  </div>
+
+  <div class="card">
+    <h2>更新源体检</h2>
+    <div class="row between">
+      <div class="hint" style="margin:0">客户端默认源写死在 src\NkHub.cs:3659-3660，探一下现在通不通。</div>
+      <button class="btn mini" id="btnProbe">探测</button>
+    </div>
+    <table style="margin-top:8px"><thead><tr>
+      <th>源</th><th>状态</th><th>耗时</th><th>版本</th><th>地址</th>
+    </tr></thead><tbody id="probeRows">
+      <tr><td colspan="5" class="k">还没探测</td></tr>
+    </tbody></table>
+  </div>
+
+  <div class="card">
+    <h2>反馈</h2>
+    <div class="grid">
+      <div><span class="k">待处理（new）</span><div class="v" id="fbNew">—</div></div>
+      <div><span class="k">已读（read）</span><div class="v" id="fbRead">—</div></div>
+      <div><span class="k">已处理（done）</span><div class="v" id="fbDone">—</div></div>
+      <div><span class="k">上次拉取</span><div class="v" id="fbLast">—</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 公告 ============ -->
+<section class="sec" id="sec-notice">
+  <h1>公告 <small>写完存草稿，导出到 docs\announcement.json</small></h1>
+
+  <div class="card">
+    <div class="row between" style="margin-bottom:10px">
+      <h2 style="margin:0">内容</h2>
+      <div class="row">
+        <button class="btn mini" id="btnNoticeSave">存草稿</button>
+        <button class="btn mini primary" id="btnNoticeExport">导出 announcement.json</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <label class="f">标题 <input id="ntTitle" placeholder="v0.17 发布"></label>
+      <label class="f">版本 <input id="ntVer" placeholder="v0.17.0"></label>
+      <label class="f">发布日期 <input id="ntDate" placeholder="2026-11-14"></label>
+      <label class="f">最低版本（低于它不显示）<input id="ntMin" placeholder="0.13.0"></label>
+    </div>
+    <div class="sp"></div>
+    <label class="f">公告 ID <input id="ntId" placeholder="留空自动按时间生成"></label>
+    <div class="sp"></div>
+    <label class="f" style="flex-direction:row;align-items:center;gap:8px">
+      <input type="checkbox" id="ntSticky" style="width:auto">
+      <span>常驻（每次启动都弹，否则只在版本变化时弹）</span>
+    </label>
+
+    <div class="sp"></div>
+    <h2>本次更新</h2>
+    <div class="hint" style="margin-bottom:6px">
+      每条以 <b>&lt;b&gt;模块&lt;/b&gt;：</b> 开头；只写用户能感知的变化；修 BUG 单独一条，开头写「修复：」。
+    </div>
+    <div id="ntItems"></div>
+    <button class="btn mini" id="btnAddItem">+ 加一条</button>
+  </div>
+
+  <div class="card">
+    <h2>预览</h2>
+    <div class="phone">
+      <div class="hline">
+        <h3>📢 启动公告</h3>
+        <span class="tag" id="pvVer">v—</span>
+      </div>
+      <div class="body" id="pvBody"></div>
+    </div>
+    <div class="hint">预览只在你看的这一页，客户端要等 src\NkHub.cs 加上拉取逻辑才会读 announcement.json。</div>
+  </div>
+</section>
+
+<!-- ============ 发版 ============ -->
+<section class="sec" id="sec-release">
+  <h1>发版 <small>算 sha256 + 生成 latest.json</small></h1>
+
+  <div class="card">
+    <h2>exe</h2>
+    <div id="relExe" class="k">读取中…</div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn mini" id="btnRelScan">重新计算</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>latest.json</h2>
+    <div class="grid">
+      <label class="f">版本 <input id="rlVersion"></label>
+      <label class="f">发布日期 <input id="rlDate"></label>
+      <label class="f">下载地址（url）<input id="rlUrl" placeholder="https://.../nkhub.exe"></label>
+      <label class="f">sha256<input id="rlSha" readonly></label>
+    </div>
+    <div class="sp"></div>
+    <label class="f">更新说明（notes，一行）<textarea id="rlNotes" placeholder="修复：…"></textarea></label>
+    <div class="row" style="margin-top:12px">
+      <button class="btn primary" id="btnRelExport">导出 docs\latest.json</button>
+      <span class="hint" style="margin:0">导出后可自行上传 exe + latest.json 到静态托管。</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 反馈 ============ -->
+<section class="sec" id="sec-feedback">
+  <h1>反馈 <small>从 ntfy 主题拉取后落库</small></h1>
+
+  <div class="card">
+    <div class="row between">
+      <div class="row">
+        <select id="fbFilter" style="width:130px">
+          <option value="all">全部</option>
+          <option value="new">待处理</option>
+          <option value="read">已读</option>
+          <option value="done">已处理</option>
+        </select>
+        <input id="fbQ" placeholder="搜内容 / 联系方式 / 类型" style="width:240px">
+        <button class="btn mini" id="btnFbSearch">筛选</button>
+      </div>
+      <div class="row">
+        <button class="btn mini" id="btnFbPull">拉取反馈</button>
+        <a class="btn mini" href="/api/feedback/export.csv">导出 CSV</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <table><thead><tr>
+      <th style="width:130px">收到</th><th style="width:70px">类型</th>
+      <th>内容</th><th style="width:120px">联系方式</th>
+      <th style="width:90px">版本</th><th style="width:150px">状态</th>
+    </tr></thead><tbody id="fbRows">
+      <tr><td colspan="6" class="k">还没拉取过</td></tr>
+    </tbody></table>
+  </div>
+</section>
+
+<!-- ============ 配置 ============ -->
+<section class="sec" id="sec-config">
+  <h1>配置 <small>存在 %APPDATA%\NkHub\admin\config.json</small></h1>
+
+  <div class="card">
+    <h2>反馈通道</h2>
+    <label class="f">ntfy 主题（等于密码，别公开）
+      <div class="row" style="flex-wrap:nowrap">
+        <input id="cfTopic" placeholder="例如 nkhub-fb-9f3ac1">
+        <button class="btn mini" id="btnGenTopic">随机生成</button>
+      </div>
+    </label>
+    <div class="hint">程序里「设置 → 在线功能 → 反馈接收」填 <span class="mono">https://ntfy.sh/&lt;主题&gt;</span>，反馈才会推送过来。ntfy 免费档消息约留 12 小时，超过就拉不到了。</div>
+  </div>
+
+  <div class="card">
+    <h2>发版</h2>
+    <label class="f">exe 路径 <input id="cfExe" placeholder="F:\奶块中枢\build\nkhub.exe"></label>
+    <div class="sp"></div>
+    <label class="f">下载目录前缀（生成 url 用）<input id="cfBase" placeholder="https://gitee.com/owner/nkhub/raw/main/docs"></label>
+    <div class="sp"></div>
+    <div class="grid">
+      <label class="f">Gitee 账号 <input id="cfOwner" placeholder="owner"></label>
+      <label class="f">仓库 <input id="cfRepo" placeholder="nkhub"></label>
+      <label class="f">分支 <input id="cfBranch" placeholder="main"></label>
+    </div>
+    <div class="hint">填了账号/仓库/分支，发版页会自动拼出下载地址。</div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn primary" id="btnCfgSave">保存配置</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  .replace(/"/g,'&quot;');
+
+let state = null, notice = null, release = null;
+
+function toast(msg, bad) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast on' + (bad ? ' bad' : '');
+  clearTimeout(toast._h);
+  toast._h = setTimeout(() => { t.className = 'toast' + (bad ? ' bad' : ''); }, 3200);
+}
+
+async function api(path, opt) {
+  const r = await fetch(path, opt);
+  const txt = await r.text();
+  let j;
+  try { j = JSON.parse(txt); } catch (e) { throw new Error('返回不是 JSON：' + txt.slice(0, 120)); }
+  if (!j || j.ok === false && j.message) toast(j.message, true);
+  return j;
+}
+
+const post = (path, body) => api(path, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body || {})
+});
+
+/* ---------------- 导航 ---------------- */
+$$('nav a').forEach(a => a.onclick = e => {
+  e.preventDefault();
+  const id = a.dataset.sec;
+  $$('nav a').forEach(x => x.classList.toggle('on', x === a));
+  $$('.sec').forEach(s => s.classList.toggle('on', s.id === 'sec-' + id));
+  try { history.replaceState(null, '', '#' + id); } catch (err) {}
+  if (id === 'feedback') loadFeedback();
+  if (id === 'notice') loadNotice();
+  if (id === 'release') loadRelease();
+  if (id === 'config') fillConfig();
+});
+
+/* ---------------- 概览 ---------------- */
+async function loadState() {
+  state = await api('/api/state');
+  const v = state.version || {};
+  if (v.ok) {
+    $('#vSrc').textContent = v.version || '—';
+    $('#vReadme').textContent = v.readme || '—';
+    $('#vNotice').textContent = v.notice_ver || '—';
+    const set = new Set([v.version, v.readme, v.notice_ver].filter(Boolean));
+    $('#verHint').innerHTML = set.size === 1
+      ? '<span class="tag ok">三处一致</span>'
+      : '<span class="tag bad">三处不一致</span> 定稿要求版本号、README、#noticeVer 同步';
+  } else {
+    $('#verHint').innerHTML = '<span class="tag bad">' + esc(v.message || '版本读取失败') + '</span>';
+  }
+
+  const e = state.exe || {};
+  const rows = (e.candidates || []).map(c =>
+    `<tr><td class="mono">${esc(c.path)}</td><td class="v">${(c.size/1048576).toFixed(2)} MB</td><td class="k">${esc(c.mtime)}</td></tr>`
+  ).join('');
+  $('#exeBox').innerHTML = `
+    <table><thead><tr><th>路径</th><th>大小</th><th>修改时间</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="3" class="k">一个 exe 都没找到（先跑 build\\build.bat）</td></tr>'}</tbody></table>
+    <div class="hint">发版用的是：<span class="mono">${esc(e.chosen || '—')}</span>
+    ${e.exists ? '<span class="tag ok">存在</span>' : '<span class="tag bad">不存在</span>'}</div>`;
+
+  const f = (state.feedback || {});
+  const c = f.counts || {};
+  $('#fbNew').textContent = c.new || 0;
+  $('#fbRead').textContent = c.read || 0;
+  $('#fbDone').textContent = c.done || 0;
+  $('#fbLast').textContent = f.last_pull || '从未';
+}
+
+$('#btnProbe').onclick = async () => {
+  const b = $('#btnProbe'); b.disabled = true; b.textContent = '探测中…';
+  try {
+    const r = await api('/api/probe');
+    $('#probeRows').innerHTML = (r.sources || []).map(s => {
+      const ok = /^(HTTP 200|本地存在)/.test(s.status);
+      return `<tr>
+        <td>${esc(s.label)}</td>
+        <td><span class="tag ${ok ? 'ok' : 'bad'}">${esc(s.status)}</span></td>
+        <td class="v">${s.ms} ms</td>
+        <td class="v">${esc(s.version || '—')}</td>
+        <td class="mono">${esc(s.url)}</td></tr>`;
+    }).join('');
+  } finally { b.disabled = false; b.textContent = '探测'; }
+};
+
+/* ---------------- 公告 ---------------- */
+function renderItems() {
+  const box = $('#ntItems');
+  box.innerHTML = '';
+  (notice.items || []).forEach((t, i) => {
+    const d = document.createElement('div');
+    d.className = 'item-edit';
+    d.innerHTML = `<input value="${esc(t)}" placeholder="<b>模块</b>：说明">
+      <button class="btn mini" title="删除">✕</button>`;
+    const input = $('input', d);
+    input.oninput = () => { notice.items[i] = input.value; renderPreview(); };
+    $('button', d).onclick = () => { notice.items.splice(i, 1); renderItems(); renderPreview(); };
+    box.appendChild(d);
+  });
+}
+$('#btnAddItem').onclick = () => {
+  notice.items = notice.items || [];
+  notice.items.push('');
+  renderItems();
+  const inputs = $$('#ntItems input');
+  inputs[inputs.length - 1].focus();
+};
+
+function renderPreview() {
+  $('#pvVer').textContent = notice.ver || 'v—';
+  const items = (notice.items || []).filter(x => x.trim());
+  $('#pvBody').innerHTML = items.length
+    ? '<ol style="margin:0;padding-left:18px">' + items.map(t => '<li>' + t + '</li>').join('') + '</ol>'
+    : '<span class="k">还没写条目</span>';
+}
+
+async function loadNotice() {
+  const r = await api('/api/notice');
+  notice = r.draft || {};
+  notice.items = notice.items || [];
+  $('#ntTitle').value = notice.title || '';
+  $('#ntVer').value = notice.ver || '';
+  $('#ntDate').value = notice.publishAt || '';
+  $('#ntMin').value = notice.minVersion || '';
+  $('#ntId').value = notice.id || '';
+  $('#ntSticky').checked = !!notice.sticky;
+  renderItems();
+  renderPreview();
+}
+
+function collectNotice() {
+  notice.title = $('#ntTitle').value.trim();
+  notice.ver = $('#ntVer').value.trim();
+  notice.publishAt = $('#ntDate').value.trim();
+  notice.minVersion = $('#ntMin').value.trim();
+  notice.id = $('#ntId').value.trim();
+  notice.sticky = $('#ntSticky').checked;
+  notice.items = $$('#ntItems input').map(i => i.value);
+  return notice;
+}
+
+['ntTitle','ntVer'].forEach(id => $('#' + id).oninput = renderPreview);
+
+$('#btnNoticeSave').onclick = async () => {
+  const r = await post('/api/notice/save', collectNotice());
+  if (r.ok) { toast('草稿已存'); notice = r.draft; $('#ntId').value = r.draft.id; }
+};
+$('#btnNoticeExport').onclick = async () => {
+  const r = await post('/api/notice/export', collectNotice());
+  if (r.ok) toast(r.message || '已导出');
+};
+
+/* ---------------- 发版 ---------------- */
+async function loadRelease() {
+  const r = await api('/api/release');
+  release = r;
+  if (!r.ok) {
+    $('#relExe').innerHTML = '<div class="warn">' + esc(r.message) + '</div>';
+    return;
+  }
+  const d = r.draft;
+  $('#relExe').innerHTML = `<div class="mono">${esc(r.exe)}</div>
+    <div class="hint">大小 ${(d.size/1048576).toFixed(2)} MB · 修改时间 ${esc(r.mtime)}</div>
+    <div class="mono" style="margin-top:6px">sha256 ${esc(d.sha256)}</div>`;
+  $('#rlVersion').value = d.version || '';
+  $('#rlDate').value = d.publishedAt || '';
+  $('#rlUrl').value = d.url || '';
+  $('#rlSha').value = d.sha256 || '';
+  if (!$('#rlNotes').value) $('#rlNotes').value = '';
+}
+
+$('#btnRelScan').onclick = () => loadRelease();
+
+$('#btnRelExport').onclick = async () => {
+  const r = await post('/api/release/export', {
+    version: $('#rlVersion').value.trim(),
+    notes: $('#rlNotes').value.trim(),
+    url: $('#rlUrl').value.trim(),
+  });
+  if (r.ok) toast(r.message || '已导出');
+};
+
+/* ---------------- 反馈 ---------------- */
+async function loadFeedback() {
+  const q = encodeURIComponent($('#fbQ').value.trim());
+  const f = $('#fbFilter').value;
+  const r = await api(`/api/feedback?filter=${f}&q=${q}`);
+  const rows = r.rows || [];
+  $('#fbRows').innerHTML = rows.length ? rows.map(x => `
+    <tr>
+      <td class="k">${esc(x.got_at)}</td>
+      <td><span class="tag">${esc(x.kind || '—')}</span></td>
+      <td class="txt">${esc(x.text)}</td>
+      <td class="k">${esc(x.contact || '—')}</td>
+      <td class="k">${esc(x.version || '—')}</td>
+      <td>
+        <select data-id="${esc(x.id)}" class="st" style="width:110px">
+          <option value="new"${x.status === 'new' ? ' selected' : ''}>待处理</option>
+          <option value="read"${x.status === 'read' ? ' selected' : ''}>已读</option>
+          <option value="done"${x.status === 'done' ? ' selected' : ''}>已处理</option>
+        </select>
+      </td>
+    </tr>`).join('') : '<tr><td colspan="6" class="k">没有记录</td></tr>';
+
+  $$('.st').forEach(sel => sel.onchange = async () => {
+    const r2 = await post('/api/feedback/mark', { ids: [sel.dataset.id], status: sel.value });
+    if (r2.ok) { toast('状态已更新'); loadState(); }
+  });
+}
+
+$('#btnFbSearch').onclick = loadFeedback;
+$('#fbFilter').onchange = loadFeedback;
+$('#fbQ').onkeydown = e => { if (e.key === 'Enter') loadFeedback(); };
+
+$('#btnFbPull').onclick = async () => {
+  const b = $('#btnFbPull'); b.disabled = true; b.textContent = '拉取中…';
+  try {
+    const r = await post('/api/feedback/pull', {});
+    if (r.ok) { toast(r.message || '已拉取'); await loadFeedback(); await loadState(); }
+  } finally { b.disabled = false; b.textContent = '拉取反馈'; }
+};
+
+/* ---------------- 配置 ---------------- */
+function fillConfig() {
+  const c = (state && state.config) || {};
+  $('#cfTopic').value = c.ntfy_topic || '';
+  $('#cfExe').value = c.exe_path || '';
+  $('#cfBase').value = c.download_base || '';
+  $('#cfOwner').value = c.gitee_owner || '';
+  $('#cfRepo').value = c.gitee_repo || '';
+  $('#cfBranch').value = c.gitee_branch || '';
+}
+
+$('#btnGenTopic').onclick = () => {
+  const rnd = Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 8);
+  $('#cfTopic').value = 'nkhub-fb-' + rnd;
+  toast('已生成主题，记住它——主题名等于密码');
+};
+
+$('#btnCfgSave').onclick = async () => {
+  const r = await post('/api/config', {
+    ntfy_topic: $('#cfTopic').value.trim(),
+    exe_path: $('#cfExe').value.trim(),
+    download_base: $('#cfBase').value.trim(),
+    gitee_owner: $('#cfOwner').value.trim(),
+    gitee_repo: $('#cfRepo').value.trim(),
+    gitee_branch: $('#cfBranch').value.trim(),
+  });
+  if (r.ok) { toast('配置已保存'); await loadState(); fillConfig(); }
+};
+
+/* ---------------- 启动 ---------------- */
+(async () => {
+  await loadState();
+  fillConfig();
+  const h = (location.hash || '').replace('#', '');
+  const target = h && $$('nav a').find(x => x.dataset.sec === h);
+  if (target) target.click();
+})();
+</script>
+</body>
+</html>

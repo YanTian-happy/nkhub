@@ -18,6 +18,9 @@ feedback.json
 settings.json
 users.json
 
+# ---- 本地后台运行时数据（tools\admin 的库和配置）----
+tools/admin/_data/
+
 # ---- 临时 / 日志 ----
 *.log
 *.tmp
