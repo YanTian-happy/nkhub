@@ -17,9 +17,8 @@ REQUIRED = [
     "esc", "nf", "ico", "toast", "api", "post",
     # 物品渲染
     "itemMeta", "itemCell", "gemCell", "aggCard",
-    # 页签 / 侧栏（v4.23：renderHomeSide 随总览侧栏一起删除）
-    "routeSide", "renderAccSide", "renderChestSide",
-    "renderChatSide", "renderBoxSide",
+    # 页签 / 侧栏（v4.58：账号/聊天/百宝箱左栏已删除，只剩箱子页侧栏）
+    "routeSide", "renderChestSide",
     # 总览
     "loadOverview", "setSrv", "loadRank", "findItem", "showItemModal",
     # 账号

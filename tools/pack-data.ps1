@@ -20,7 +20,7 @@ New-Item -ItemType Directory -Path $stage -Force | Out-Null
 $allowRootJson = @(
     "items_meta.json", "items_manual.json", "items_extra.json", "items_seen.json", "elf_suits.json", "enchant_desc.json", "gem_effects.json",
     "enchant_map.json", "gem_names.json", "gem_effect_names.json", "equip_meta.json", "gem_inlay.json", "enchant_num.json", "legendary.json", "summon.json",
-    "jobbase.json"
+    "jobbase.json", "catalog_rules.json", "items_zh.json"
 )
 
 $copied = 0

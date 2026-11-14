@@ -24,7 +24,7 @@
   }
   /* v4.09：整页不滚动，内容区自己分配高度，避免右侧出现整页滚动条 */
   html{height:100%}
-  body{height:100%;overflow:hidden;display:flex;flex-direction:column}
+  body{height:100%;overflow:hidden;display:flex;flex-direction:row}
   *,*::before,*::after{box-sizing:border-box}
   .shell{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;overflow:hidden}
   main{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
@@ -43,32 +43,42 @@
   #chestAggView{overflow:auto}
   .tablewrap{height:auto;max-height:none;min-height:0}
   #page-chest .tablewrap, #chestOneView, #chestOneView > .tablewrap{min-height:0}
-  /* 顶栏 */
+  /* 左侧工作栏（v4.58：原顶部横栏改为左侧竖排工作栏） */
   header{
-    display:flex;align-items:center;gap:16px;padding:0 18px;height:58px;
-    background:linear-gradient(180deg,#3d2c19,#2b2015);
-    border-bottom:2px solid var(--gold-2);
-    box-shadow:0 6px 18px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08);
-    position:sticky;top:0;z-index:50;
+    flex:none;width:168px;position:relative;display:flex;flex-direction:column;
+    align-items:stretch;gap:10px;padding:16px 12px 14px;
+    background:linear-gradient(90deg,#3d2c19,#2b2015);
+    border-right:2px solid var(--gold-2);
+    box-shadow:6px 0 18px rgba(0,0,0,.45), inset -1px 0 0 rgba(255,255,255,.05);
+    z-index:50;
   }
-  .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:16px;
-    color:var(--gold);letter-spacing:1px;text-shadow:0 2px 0 rgba(0,0,0,.5)}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;
+    color:var(--gold);letter-spacing:1px;text-shadow:0 2px 0 rgba(0,0,0,.5);
+    padding:2px 5px 11px;border-bottom:1px solid rgba(233,201,124,.16)}
   .brand .dot{width:12px;height:12px;border-radius:3px;
     background:linear-gradient(135deg,#8fd15a,#4d7a22);border:1px solid #a8dd76;
     box-shadow:0 0 8px rgba(143,193,80,.55)}
-  nav{display:flex;gap:4px;margin-left:8px}
+  nav{display:flex;flex-direction:column;gap:5px;margin-left:0;width:100%}
   nav button{border:1px solid transparent;background:transparent;font:inherit;
-    color:var(--text-2);padding:7px 14px;border-radius:8px;cursor:pointer;transition:.15s}
+    color:var(--text-2);padding:9px 11px;border-radius:8px;cursor:pointer;transition:.15s;
+    width:100%;display:flex;align-items:center;gap:9px;text-align:left}
+  /* 工作栏页签图标 */
+  nav button::before{width:16px;text-align:center;font-size:14px;line-height:1;flex:none;opacity:.92}
+  nav button[data-tab="home"]::before{content:"🏠"}
+  nav button[data-tab="acc"]::before{content:"👤"}
+  nav button[data-tab="chest"]::before{content:"📦"}
+  nav button[data-tab="chat"]::before{content:"💬"}
+  nav button[data-tab="box"]::before{content:"🧰"}
   nav button:hover{background:rgba(233,201,124,.12);color:var(--gold)}
   nav button.on{background:linear-gradient(180deg,#4a5265,#3a4152);border-color:var(--line-2);
     color:var(--gold);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 0 rgba(0,0,0,.3)}
-  .hright{margin-left:auto;display:flex;gap:10px;align-items:center}
-  .chip-status{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-2);
-    background:rgba(0,0,0,.28);border:1px solid var(--gold-3);padding:5px 11px;border-radius:6px}
+  .hright{margin-left:0;margin-top:auto;display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%}
+  .chip-status{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;color:var(--text-2);
+    background:rgba(0,0,0,.28);border:1px solid var(--gold-3);padding:6px 8px;border-radius:6px}
   .chip-status i{width:7px;height:7px;border-radius:2px;background:var(--green-1);box-shadow:0 0 7px var(--green-1)}
   .chip-status.bad i{background:var(--red);box-shadow:0 0 7px var(--red)}
-  .hbtn{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;
-    padding:6px 12px;border-radius:7px;font-size:12px;color:var(--text-2);
+  .hbtn{display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;user-select:none;
+    padding:7px 10px;border-radius:7px;font-size:12px;color:var(--text-2);
     background:rgba(0,0,0,.28);border:1px solid var(--gold-3);transition:.14s}
   .hbtn:hover{color:var(--gold);border-color:var(--gold-2);background:rgba(233,201,124,.12)}
   .hbtn.on{color:var(--green-1);border-color:rgba(143,193,80,.6);background:rgba(143,193,80,.12)}
@@ -76,8 +86,8 @@
     background:linear-gradient(135deg,#8fc150,#5d8a2e);display:flex;align-items:center;
     justify-content:center;font-size:9px;color:#fff;font-weight:700}
   /* 更多菜单 */
-  .moreWrap{position:relative}
-  .moreMenu{position:absolute;right:0;top:calc(100% + 8px);min-width:200px;display:none;
+  .moreWrap{position:relative;width:100%}
+  .moreMenu{position:absolute;left:calc(100% + 10px);bottom:0;min-width:210px;display:none;
     background:linear-gradient(180deg,#3a4150,#2f3542);border:1px solid var(--gold-3);
     border-radius:10px;box-shadow:0 16px 40px rgba(0,0,0,.6);padding:6px;z-index:200}
   .moreMenu.on{display:block}
@@ -89,10 +99,10 @@
   /* 布局 */
   /* v4.12：必须 border-box，否则 100vh+padding 会让内容溢出到底部被裁，
      看起来就是「下面空一条」而且拖拽拉伸没反应 */
-  /* header 占 58px，shell 只吃剩下的高度（之前用 100vh 会多出 32px 被裁） */
+  /* header 改为左侧 168px 工作栏，shell 占满剩余宽度（v4.58） */
   /* minmax(0,1fr) 很关键：用 1fr 时行高会被内容的最小高度顶大，导致页面比窗口高 */
   .shell{display:grid;grid-template-columns:272px 1fr;grid-template-rows:minmax(0,1fr);gap:16px;
-    padding:22px 26px 26px;align-items:stretch;flex:1 1 auto;min-height:0;
+    padding:20px 24px 24px 20px;align-items:stretch;flex:1 1 auto;min-height:0;min-width:0;
     overflow:hidden;box-sizing:border-box}
   .shell > main, .shell > aside{min-height:0;min-width:0;overflow:hidden}
   /* v4.11：所有内容严格贴左右留白，不许出血 */
@@ -167,8 +177,9 @@
   .panel .ph{display:flex;align-items:center;gap:10px;padding:11px 16px;
     background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(0,0,0,.08));
     border-bottom:1px solid var(--line)}
-  .panel .ph h3{margin:0;font-size:13px;font-weight:700;color:var(--gold);letter-spacing:.4px}
-  .panel .ph .sub{font-size:11px;color:var(--text-3)}
+  .panel .ph h3{margin:0;font-size:13px;font-weight:700;color:var(--gold);letter-spacing:.4px;
+    flex:none;white-space:nowrap}
+  .panel .ph .sub{font-size:11px;color:var(--text-3);white-space:nowrap}
   .panel .ph .right{margin-left:auto;display:flex;gap:8px;align-items:center}
   .panel .ph .right .btn{width:auto;padding:5px 11px;font-size:12px}
   /* 表格 */
@@ -218,10 +229,11 @@
   .page.on .panel:nth-of-type(2){animation-delay:.1s}
   .page.on .panel:nth-of-type(3){animation-delay:.15s}
   @keyframes itemIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
-  /* 顶栏切页按钮的高亮条 */
+  /* 工作栏切页按钮的高亮条（v4.58：底部下划线 → 左侧竖条） */
   #nav button{position:relative}
-  #nav button.on:after{content:"";position:absolute;left:14px;right:14px;bottom:-1px;height:2px;
-    background:linear-gradient(90deg,transparent,var(--gold-2),transparent);animation:barIn .3s ease}
+  #nav button.on:after{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;
+    border-radius:0 2px 2px 0;
+    background:linear-gradient(180deg,transparent,var(--gold-2),transparent);animation:barIn .3s ease}
   @keyframes barIn{from{transform:scaleX(.2);opacity:0}to{transform:none;opacity:1}}
   /* 启动画面 */
   #splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;
@@ -245,10 +257,25 @@
     background:linear-gradient(180deg,#2a2f3a,#20242c);border:1px solid #454c5e;border-radius:4px;
     box-shadow:inset 0 1px 2px rgba(0,0,0,.55);flex:none;
     width:var(--isz,40px);height:var(--isz,40px)}
-  .cellName{display:flex;align-items:center;vertical-align:middle}
-  .namewrap{display:flex;flex-direction:column;line-height:1.45;min-width:0}
+  .cellName{vertical-align:middle}
+  /* v0.15.5：弹性格局挪到内层 div。td 保持 table-cell 才会跟整行一起拉伸——
+     之前 td 直接 display:flex，宝石列比物品列高时物品格只到内容高度，
+     行背景和底边在物品列断开一截，看起来就是一条「断层」。 */
+  .icell{display:flex;align-items:center;min-width:0}
+  .namewrap{display:flex;flex-direction:column;line-height:1.45;min-width:0;flex:0 0 200px;max-width:200px}
   .namewrap .nm{color:var(--text)}
   .namewrap .meta{font-size:10.5px;white-space:normal}
+  /* v0.15.3：单箱视图把附魔挪到物品列中部的空区，字号 10.5 → 13px（原来挤在名字下方） */
+  .encol{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;padding:0 10px}
+  /* v0.15.4：去掉「附魔」二字；每条属性各自成段、只整条换行，不再把「坚固Ⅲ」这种词折成两半 */
+  .enlist{display:flex;flex-wrap:wrap;justify-content:center;column-gap:14px;font-size:13px;line-height:1.5;color:#e6c98a;text-align:center}
+  .enlist span{white-space:nowrap}
+  /* v0.15.4：窗口窄于 1400px 时改成「每行两种属性」，同时让名称列收窄给附魔腾地方 */
+  @media (max-width:1399px){
+    .namewrap{flex:0 0 150px;max-width:150px}
+    .enlist{display:grid;grid-template-columns:repeat(2,max-content);justify-content:center;column-gap:18px}
+    .enlist span:nth-child(odd):last-child{grid-column:1/-1;justify-self:center}
+  }
   .meta.en{color:#e6c98a}
   .meta.fairy{color:#f0a94c;font-weight:600}
   .meta.dur{color:var(--text-3)}
@@ -274,6 +301,10 @@
   .liPicked{position:absolute;right:8px;top:8px;color:var(--gold);font-weight:700;font-size:12px}
   #sideList .li{position:relative}
   #chestEditBar .btn{width:auto}
+  /* v0.15.1：修左侧箱子列表滚不动。.bd 是 display:block，高度自动撑满全部行，
+     卡片再 overflow:hidden 把下半截藏掉 → .list 算出的 scrollHeight 等于 clientHeight，
+     滚轮永远没效果。补上高度链：.bd 当 flex 列容器 + min-height:0，让 .list 拿到剩余高度。 */
+  .side > .card:first-child > .bd{display:flex;flex-direction:column;min-height:0}
 
   /* v4.23：箱子内容搜索结果 */
   .isResults{padding:0 16px 10px}
@@ -411,7 +442,7 @@
   .gchip:hover{border-color:var(--gold-3);transform:translateY(-1px)}
   .gchip.on{font-weight:700}
   .gemPicker{position:fixed;display:none;z-index:400;padding:6px;border-radius:9px;
-    background:linear-gradient(180deg,#3d4453,#2c313d);border:1px solid var(--gold-3);
+    background:linear-gradient(180deg,#4a3a2a,#3b2e22);border:1px solid #6b5638;
     box-shadow:0 12px 30px rgba(0,0,0,.6)}
   .gemPicker .gpick{display:inline-block;min-width:44px;text-align:center;cursor:pointer;
     padding:4px 10px;margin:0 3px;border-radius:6px;font-size:12px;font-weight:700;
@@ -422,11 +453,12 @@
   /* ---------- 百宝箱 ---------- */
   /* 工具卡片：固定 4 列居中，卡片放大填满，避免空旷 */
   .toolGrid{
-    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
-    gap:18px;max-width:1240px;margin:0 auto;padding:8px 0 14px;
+    display:grid;grid-template-columns:repeat(6,minmax(0,1fr));
+    gap:12px;max-width:1400px;margin:0 auto;padding:8px 0 14px;
   }
-  @media (max-width:1180px){ .toolGrid{grid-template-columns:repeat(2,minmax(0,1fr))} }
-  @media (max-width:720px){ .toolGrid{grid-template-columns:1fr} }
+  @media (max-width:1280px){ .toolGrid{grid-template-columns:repeat(3,minmax(0,1fr))} }
+  @media (max-width:820px){ .toolGrid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  @media (max-width:620px){ .toolGrid{grid-template-columns:1fr} }
   .toolCard{
     position:relative;cursor:pointer;padding:30px 22px 26px;border-radius:13px;
     background:linear-gradient(180deg,rgba(255,255,255,.065),rgba(0,0,0,.16));
@@ -458,6 +490,24 @@
   .switchRow{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;font-size:12px}
   .switchRow input{width:15px;height:15px;accent-color:var(--green-1);cursor:pointer;margin:0}
   .switchRow span{color:var(--text-2)}
+  /* v0.14.0：插件页头部的滑块开关（开机自动抓包，按插件各自独立） */
+  .tgl{display:inline-flex;align-items:center;gap:7px;cursor:pointer;user-select:none;
+    white-space:nowrap;font-size:11.5px;color:var(--text-3)}
+  .tgl input{position:absolute;opacity:0;width:0;height:0;pointer-events:none}
+  .tgl .tg{position:relative;flex:none;width:32px;height:17px;border-radius:9px;
+    background:#3d4453;border:1px solid #545b6e;transition:background .16s,border-color .16s}
+  .tgl .tg::after{content:"";position:absolute;left:2px;top:1px;width:11px;height:11px;
+    border-radius:50%;background:#98a1b6;transition:left .16s,background .16s}
+  .tgl input:checked + .tg{background:rgba(143,193,80,.3);border-color:var(--green-1)}
+  .tgl input:checked + .tg::after{left:17px;background:var(--green-1)}
+  .tgl input:checked ~ .tglTxt{color:var(--green-1)}
+  .tgl input:focus-visible + .tg{outline:2px solid rgba(143,193,80,.5);outline-offset:2px}
+  /* 开关直接占掉一张统计卡（箱子页「当前箱子坐标」/ 聊天页「覆盖服务器」） */
+  .statSw{display:flex;flex-direction:column;justify-content:center;gap:7px}
+  .swCard{font-size:12.5px;font-weight:700;color:var(--text-2);max-width:100%;overflow:hidden}
+  .swCard .tg{width:36px;height:19px;border-radius:10px}
+  .swCard .tg::after{width:13px;height:13px;top:2px;left:2px}
+  .swCard input:checked + .tg::after{left:19px}
   /* ---------- 总览页：欢迎条 ---------- */
   .homeHero{display:flex;align-items:center;gap:16px;padding:14px 18px;border-radius:11px;
     background:linear-gradient(135deg,rgba(233,201,124,.13),rgba(233,201,124,.03));
@@ -479,13 +529,17 @@
 
   /* 账号概览卡片 */
   /* v4.10：卡片居中排布，不再挤在左下角 */
-  /* v4.16：手机端样式 */
-  .mobile header{flex-wrap:nowrap;gap:6px;padding:0 8px}
-  .mobile .brand{font-size:13px;gap:5px;flex:none}
-  .mobile #nav{flex:1;min-width:0;display:flex;gap:2px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+  /* v4.16：手机端样式（v4.58：body 已改为横排，手机端恢复竖排顶栏） */
+  .mobile body{flex-direction:column}
+  .mobile header{width:auto;height:58px;flex-direction:row;align-items:center;flex-wrap:nowrap;gap:6px;padding:0 8px;
+    border-right:0;border-bottom:2px solid var(--gold-2);
+    box-shadow:0 6px 18px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08)}
+  .mobile .brand{font-size:13px;gap:5px;flex:none;padding:0;border-bottom:0}
+  .mobile #nav{flex:1;min-width:0;display:flex;flex-direction:row;gap:2px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;width:auto}
   .mobile #nav::-webkit-scrollbar{display:none}
-  .mobile #nav button{flex:none;padding:6px 9px;font-size:12px}
-  .mobile .hright{gap:4px;flex:none}
+  .mobile #nav button{flex:none;width:auto;display:block;padding:6px 9px;font-size:12px}
+  .mobile #nav button::before{content:none}
+  .mobile .hright{margin-left:auto;margin-top:0;flex-direction:row;align-items:center;gap:4px;width:auto;flex:none}
   .mobile .hright .hbtn{padding:5px 8px;font-size:12px}
   .mobile .hright .moreWrap{display:none}
   .mobile .hright #btnSettings{display:none}
@@ -526,6 +580,7 @@
   .chatSide::-webkit-scrollbar-thumb:hover{background:rgba(150,158,180,.65)}
   .chatSide::-webkit-scrollbar-track{background:transparent}
   .chatSide .panel{flex:none}
+  #freqPanel{flex:none}
   #histResult{max-height:150px;overflow:auto}
   #srvStatList{max-height:120px;overflow:auto}
   #chatDiag{max-height:160px;overflow:auto}
@@ -648,72 +703,126 @@
   .boxRecT{font-size:13px;font-weight:700;color:var(--green-1);letter-spacing:.3px}
   .boxRecD{font-size:11.5px;color:var(--text-3);margin-top:4px;line-height:1.6}
   .boxRecD b{color:var(--gold)}
+  /* 百宝箱 · 奶块数据总览（v0.14.0） */
+  .catChips{display:flex;flex-wrap:wrap;gap:7px;padding:12px 18px 6px}
+  .catChip{cursor:pointer;padding:4px 11px;border-radius:7px;font-size:11.5px;color:var(--text-2);
+    background:rgba(255,255,255,.05);border:1px solid #4d5466;transition:.12s;
+    display:inline-flex;gap:6px;align-items:center;user-select:none}
+  .catChip:hover{border-color:var(--gold-2);color:var(--text)}
+  .catChip.on{color:var(--gold);border-color:var(--gold-2);background:rgba(233,201,124,.14);font-weight:700}
+  .catChip i{font-style:normal;color:var(--text-3);font-size:10px}
+  .catChip.on i{color:var(--gold-2)}
+  .catGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(186px,1fr));gap:9px;
+    padding:8px 18px 4px;max-height:calc(100vh - 400px);min-height:180px;overflow:auto}
+  .catGrid::-webkit-scrollbar{width:9px}
+  .catGrid::-webkit-scrollbar-thumb{background:#565d72;border-radius:8px}
+  .catItem{display:flex;gap:9px;align-items:center;padding:8px 9px;border-radius:8px;cursor:pointer;
+    background:rgba(255,255,255,.035);border:1px solid #454c5e;transition:.12s;min-width:0}
+  .catItem:hover{border-color:var(--gold-2);background:rgba(233,201,124,.08);transform:translateY(-1px)}
+  .catIc{width:34px;height:34px;flex:none;image-rendering:pixelated;border-radius:7px;
+    background:linear-gradient(180deg,#2a2f3a,#20242c);border:1px solid #454c5e}
+  .catNm{font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .catSub{font-size:10px;color:var(--text-3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .varRow{display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:8px;
+    background:rgba(255,255,255,.04);border:1px solid #454c5e;margin-bottom:6px;cursor:pointer}
+  .varRow:hover{border-color:var(--gold-2);background:rgba(233,201,124,.1)}
+  .catIcTxt{display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;
+    color:var(--text-3);background:linear-gradient(180deg,#262b34,#20242c);border:1px dashed #3f4657}
+  .catPager{display:flex;gap:10px;align-items:center;justify-content:center;padding:10px 18px 16px}
+  .catPageInfo{font-size:11.5px;color:var(--text-3)}
+  .catPager .btn[disabled]{opacity:.4;cursor:not-allowed}
   #boxSub{display:flex;flex-direction:column;gap:12px}
 
   /* ---------- 宝石点数计算（网格面板） ---------- */
-  .gcScroll{overflow:auto;max-height:calc(100vh - 330px)}
+  /* 子工具页：让内容区吃满高度，表格在小窗口里内滚，不再被 .page 裁掉 */
+  #boxSub{min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain}
+  #boxSub > .panel:first-child{position:sticky;top:0;z-index:6;
+    background:rgba(15,19,24,.97);backdrop-filter:blur(8px)}
+  #boxSub > div[id^="tool-"]{min-height:0}
+  #tool-gemcalc{display:flex;flex-direction:column;gap:0;min-height:0;flex:1 1 auto}
+  #tool-gemcalc > .stats{flex:none}
+  #tool-gemcalc > .panel{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
+  /* 这两个工具页信息密度高：摘要带与面板头比全局再紧一档 */
+  #tool-gemcalc > .stats .stat,#tool-geminlay > .stats .stat{padding:9px 16px 10px}
+  #boxSub .panel > .ph{padding:7px 16px}
+  /* 矮窗口（<880 高）再让一档：摘要带、图例收窄，18 行 + 综合/差值仍要一屏 */
+  @media (max-height:880px){
+    #tool-gemcalc > .stats .stat{padding:6px 16px 7px}
+    #tool-gemcalc > .stats .stat span{margin-bottom:4px}
+    #tool-gemcalc > .stats .stat b{font-size:22px}
+    .gcLegend{padding:3px 16px}
+    table.gcGrid{--gc-row:clamp(19px,calc((100vh - 450px)/18),29px)}
+  }
+  .gcScroll{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
   .gcScroll::-webkit-scrollbar{width:9px;height:9px}
   .gcScroll::-webkit-scrollbar-thumb{background:#565d72;border-radius:8px}
-  table.gcGrid{width:100%;border-collapse:separate;border-spacing:0;font-size:12px;min-width:960px}
+  /* 定宽居中：列不再随窗口无限拉宽；行高随窗口高度浮动，18 行在 768 高也能一屏看完 */
+  table.gcGrid{width:100%;max-width:1080px;margin:0 auto;table-layout:fixed;
+    --gc-row:clamp(20px,calc((100vh - 500px)/18),29px);
+    border-collapse:separate;border-spacing:0;font-size:11.5px;min-width:840px;
+    border-left:1px solid rgba(255,255,255,.07);border-right:1px solid rgba(255,255,255,.07)}
   .gcGrid th,.gcGrid td{padding:0;text-align:center;
     border-right:1px solid rgba(0,0,0,.3);border-bottom:1px solid rgba(0,0,0,.3)}
   .gcGrid thead th{
-    padding:9px 4px;font-size:11.5px;font-weight:700;color:var(--gold);
+    padding:4px 3px;font-size:11px;font-weight:700;color:var(--gold);
     background:linear-gradient(180deg,#4b5468,#3d4555);
     border-bottom:2px solid var(--gold-3);position:sticky;top:0;z-index:3}
-  .gcGrid .gcColPart{width:78px;text-align:left;padding-left:14px}
-  .gcGrid .gcColGem{min-width:76px}
-  .gcGrid .gcColSum{width:66px;color:var(--text-2)}
-  .gcGrid .gcColCtl{width:86px}
+  .gcGrid .gcColPart{width:72px;text-align:left;padding-left:10px}
+  .gcGrid .gcColSum{width:60px;color:var(--text-2)}
+  .gcGrid .gcColCtl{width:78px}
   /* 目标行 */
-  .gcTargetRow td{background:rgba(233,201,124,.1);padding:5px 3px;font-weight:700;color:var(--gold)}
-  .gcTargetRow td.gcColPart{text-align:left;padding-left:14px;font-size:12px}
-  .gcTgtIn{
-    width:64px;padding:4px 2px;text-align:center;font-size:12px;font-weight:700;color:var(--gold);
-    background:rgba(0,0,0,.35);border:1px solid var(--gold-3);border-radius:5px;outline:none}
-  .gcTgtIn:focus{border-color:var(--gold);box-shadow:0 0 0 2px rgba(233,201,124,.2)}
+  .gcTargetRow td{background:rgba(233,201,124,.1);padding:2px 3px;font-weight:700;color:var(--gold)}
+  .gcTargetRow td.gcColPart{text-align:left;padding-left:10px;font-size:11.5px}
+  .gcGrid input.gcTgtIn{
+    width:56px;height:22px;box-sizing:border-box;margin:0;padding:0 2px;
+    text-align:center;font:700 11.5px/20px Consolas,"Microsoft YaHei",monospace;color:var(--gold);
+    background:rgba(0,0,0,.35);border:1px solid var(--gold-3);border-radius:4px;outline:none}
+  .gcGrid input.gcTgtIn:focus{border-color:var(--gold);background:#0e1216;
+    box-shadow:0 0 0 2px rgba(233,201,124,.2)}
   /* 部位行 */
   .gcPartRow td{background:rgba(255,255,255,.045)}
   .gcPartRow.alt td{background:rgba(255,255,255,.085)}
   .gcPartRow.gap td{border-top:2px solid var(--gold-3)}
-  .gcGapRow td{height:14px;line-height:0;font-size:0;padding:0!important;
+  .gcGapRow td{height:clamp(4px,.6vh,8px);line-height:0;font-size:0;padding:0!important;
     background:#1e222a!important;border-right:0!important;
     border-bottom:1px solid #171b21!important;border-top:1px solid #171b21!important}
   .gcGrid td.gcPartName{
-    text-align:left;padding-left:14px;font-size:13px;font-weight:700;color:var(--gold);
+    text-align:left;padding-left:10px;font-size:11.5px;font-weight:700;color:var(--gold);
     background:linear-gradient(90deg,rgba(233,201,124,.15),rgba(233,201,124,.03))!important;
     border-right:2px solid var(--gold-3);vertical-align:middle;white-space:nowrap}
-  .gcIdxTag{font-size:9.5px;color:var(--text-3);background:rgba(0,0,0,.32);
-    border-radius:4px;padding:1px 5px;margin-left:5px;font-weight:400;vertical-align:middle}
-  /* 单元格输入 */
-  .gcCellIn{
-    width:100%;box-sizing:border-box;padding:5px 4px;border:0;background:transparent;
-    color:var(--text);font:inherit;font-size:12px;text-align:center;outline:none;
-    font-variant-numeric:tabular-nums;transition:.1s}
-  .gcCellIn:hover{background:rgba(233,201,124,.1)}
-  .gcCellIn:focus{background:rgba(233,201,124,.2);box-shadow:inset 0 0 0 2px var(--gold-2)}
-  .gcCellIn.has-val{color:#ffe6a8;font-weight:700;background:rgba(233,201,124,.16);
+  .gcIdxTag{font-size:9px;color:var(--text-3);background:rgba(0,0,0,.32);
+    border-radius:4px;padding:0 4px;margin-left:4px;font-weight:400;vertical-align:middle}
+  /* 单元格输入：必须压过全局 input[type=number] 的内边距，否则一行能有 37px 高 */
+  .gcGrid input.gcCellIn{
+    width:100%;height:var(--gc-row);box-sizing:border-box;margin:0;padding:0 4px;
+    border:0;border-radius:0;background:transparent;color:var(--text);
+    font:400 11.5px/1 Consolas,"Microsoft YaHei",monospace;
+    text-align:center;outline:none;box-shadow:none;
+    font-variant-numeric:tabular-nums;transition:background .1s}
+  .gcGrid input.gcCellIn:hover{background:rgba(233,201,124,.1)}
+  .gcGrid input.gcCellIn:focus{background:rgba(233,201,124,.2);box-shadow:inset 0 0 0 2px var(--gold-2)}
+  .gcGrid input.gcCellIn.has-val{color:#ffe6a8;font-weight:700;background:rgba(233,201,124,.16);
     box-shadow:inset 0 0 0 1px rgba(233,201,124,.35)}
   .gcCellIn::-webkit-outer-spin-button,.gcCellIn::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-  .gcGrid td.gcRowSum{font-weight:700;color:var(--text-3);font-size:11.5px;font-variant-numeric:tabular-nums;
+  .gcGrid td.gcRowSum{font-weight:700;color:var(--text-3);font-size:11px;font-variant-numeric:tabular-nums;
     background:rgba(0,0,0,.18)}
   .gcGrid td.gcRowSum.nz{color:var(--gold);background:rgba(233,201,124,.08)}
   /* 孔位增减 */
   .gcCtl{display:flex;align-items:center;justify-content:center;gap:3px}
   .gcCtl button{
-    width:19px;height:19px;line-height:1;padding:0;font-size:12px;cursor:pointer;
+    width:16px;height:16px;line-height:1;padding:0;font-size:11px;cursor:pointer;
     border-radius:4px;border:1px solid #5d6478;background:linear-gradient(180deg,#4c5364,#3b4251);
     color:var(--text-2)}
   .gcCtl button:hover{filter:brightness(1.25);color:var(--gold);border-color:var(--gold-3)}
-  .gcCtl b{font-size:11.5px;color:var(--text);min-width:15px;font-variant-numeric:tabular-nums}
+  .gcCtl b{font-size:11px;color:var(--text);min-width:13px;font-variant-numeric:tabular-nums}
   /* 综合 / 差值 */
   .gcSumRow td{background:linear-gradient(180deg,#4c5568,#3d4555)!important;
-    padding:9px 4px;font-weight:700;font-size:12.5px;color:var(--gold);
+    padding:5px 4px;font-weight:700;font-size:11.5px;color:var(--gold);
     border-top:2px solid var(--gold-3)}
-  .gcSumRow td.gcColPart{text-align:left;padding-left:14px}
-  .gcDiffRow td{background:rgba(0,0,0,.24)!important;padding:9px 4px;font-weight:700;font-size:12.5px}
-  .gcDiffRow td.gcColPart{text-align:left;padding-left:14px;color:var(--text-2)}
-  .gcDiffVal{display:inline-block;min-width:42px;padding:2px 8px;border-radius:5px;font-size:11.5px}
+  .gcSumRow td.gcColPart{text-align:left;padding-left:10px}
+  .gcDiffRow td{background:rgba(0,0,0,.24)!important;padding:5px 4px;font-weight:700;font-size:11.5px}
+  .gcDiffRow td.gcColPart{text-align:left;padding-left:10px;color:var(--text-2)}
+  .gcDiffVal{display:inline-block;min-width:34px;padding:1px 6px;border-radius:4px;font-size:10.5px}
   .gcDiffVal.ok{color:#fff;background:linear-gradient(180deg,#8fc150,#6d9d38);border:1px solid #a6d46a}
   .gcDiffVal.short{color:#fff7ec;background:linear-gradient(180deg,#cf9a5f,#a8763f);border:1px solid #e0b181}
   .gcDiffVal.zero{color:var(--text-3);background:rgba(255,255,255,.05);border:1px solid #545b6e}
@@ -749,48 +858,48 @@
   .gcpLoading{font-size:11.5px;color:var(--text-3);padding:12px 0;text-align:center}
   /* ---------- 装备镶嵌数据表（新布局） ---------- */
   .giProdPanel{border-color:var(--gold-3);box-shadow:0 0 0 1px rgba(233,201,124,.14),var(--shadow)}
-  .giProdWrap{padding:14px 16px 16px;max-width:760px;margin:0 auto}
+  .giProdWrap{padding:10px 12px 12px;max-width:620px;margin:0 auto}
   /* 成品卡片 */
   .giCard{
     border:1px solid #4d5466;border-radius:9px;overflow:hidden;
     background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(0,0,0,.14))}
   .giCardProd{border-color:var(--gold-3)}
   .giCardHd{
-    display:flex;align-items:center;gap:8px;padding:7px 11px;
+    display:flex;align-items:center;gap:8px;padding:4px 10px;
     background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.1));
     border-bottom:1px solid rgba(255,255,255,.08)}
-  .giCardName{font-size:12px;font-weight:700;color:var(--gold);white-space:nowrap}
-  .giCardSum{font-size:11.5px;color:var(--text-3);font-variant-numeric:tabular-nums;margin-left:auto}
+  .giCardName{font-size:11.5px;font-weight:700;color:var(--gold);white-space:nowrap}
+  .giCardSum{font-size:11px;color:var(--text-3);font-variant-numeric:tabular-nums;margin-left:auto}
   .giCardSum.nz{color:var(--gold);font-weight:700}
-  .giRow{display:flex;align-items:center;gap:6px;padding:6px 10px;
+  .giRow{display:flex;align-items:center;gap:6px;padding:3px 9px;
     border-bottom:1px solid rgba(255,255,255,.045)}
   .giRow:last-child{border-bottom:0}
-  .giIdx{width:46px;flex:none;font-size:10.5px;color:var(--text-3)}
-  .giRow .giPts{width:52px;flex:none;padding:5px 4px;font-size:11.5px;text-align:center}
+  .giIdx{width:42px;flex:none;font-size:10px;color:var(--text-3)}
+  .giRow .giPts{width:44px;flex:none;padding:2px 3px;font-size:11px;text-align:center;height:22px}
   .giRow .giPts:disabled{opacity:.38}
   .giUnit{font-size:10px;color:var(--text-3);flex:none}
 
   /* 属性选择按钮 */
   .giPickBtn{
     flex:1;min-width:0;display:flex;align-items:center;gap:5px;
-    padding:6px 9px;border-radius:6px;font:inherit;font-size:11.5px;cursor:pointer;
+    padding:3px 9px;border-radius:6px;font:inherit;font-size:11.5px;cursor:pointer;line-height:1.5;
     background:linear-gradient(180deg,#23272f,#2b303a);border:1px solid #3c4351;
     color:var(--text);text-align:left;transition:.12s;
     box-shadow:inset 0 2px 4px rgba(0,0,0,.42)}
   .giPickBtn:hover{border-color:var(--gold-3);
     box-shadow:inset 0 2px 4px rgba(0,0,0,.42),0 0 0 1px rgba(233,201,124,.16)}
-  .giPickBtn.empty{color:#6e6a5f}
+  .giPickBtn.noattr{color:#6e6a5f}
   .giPickBtn .giPickTxt{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .giPickBtn .giPickCaret{font-size:9px;opacity:.5;flex:none}
   .giPickBtn:hover .giPickCaret{opacity:1}
 
   /* 吞并目标 */
-  .giSwallowRow{display:flex;align-items:center;gap:10px;margin-top:12px;
-    padding-top:12px;border-top:1px dashed rgba(255,255,255,.1)}
-  .giSwallowLab{font-size:12px;color:var(--text-3);flex:none}
+  .giSwallowRow{display:flex;align-items:center;gap:10px;margin-top:8px;
+    padding-top:8px;border-top:1px dashed rgba(255,255,255,.1)}
+  .giSwallowLab{font-size:11.5px;color:var(--text-3);flex:none}
   .giSwallowBtns{display:flex;gap:6px;flex-wrap:wrap}
   .giSwBtn{
-    padding:5px 13px;border-radius:6px;font:inherit;font-size:11.5px;cursor:pointer;
+    padding:3px 11px;border-radius:6px;font:inherit;font-size:11px;cursor:pointer;
     background:linear-gradient(180deg,#4c5364,#3b4251);border:1px solid var(--line-2);
     color:var(--text-2);transition:.12s}
   .giSwBtn:hover{filter:brightness(1.14);color:var(--gold)}
@@ -798,8 +907,8 @@
     color:#fff;font-weight:700;box-shadow:0 0 0 2px rgba(143,193,80,.2)}
 
   /* 垫子一排 */
-  .giMatRow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;
-    padding:14px 16px}
+  .giMatRow{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;
+    padding:10px 12px;max-width:1120px;margin:0 auto}
   .giMatRow .giCard{position:relative;transition:.14s}
   .giMatRow .giCard.hit{box-shadow:0 0 0 1px rgba(143,193,80,.4)}
   .giMatRow .giCard.miss{opacity:.72}
@@ -808,36 +917,154 @@
   .giCardHd.clickable:hover{background:linear-gradient(180deg,rgba(233,201,124,.16),rgba(0,0,0,.1))}
 
   /* 概率条 */
-  .giProb{padding:7px 10px;border-top:1px solid rgba(255,255,255,.07);
+  .giProb{padding:4px 9px;border-top:1px solid rgba(255,255,255,.07);
     background:rgba(0,0,0,.16)}
-  .giProbTop{display:flex;align-items:baseline;gap:6px;margin-bottom:4px}
-  .giProbVal{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+  .giProbTop{display:flex;align-items:baseline;gap:6px;margin-bottom:3px}
+  .giProbVal{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
   .giProbVal.ok{color:#8fc150}
   .giProbVal.warn{color:#d8a35a}
   .giProbVal.bad{color:#e06c75}
-  .giProbLab{font-size:10.5px;color:var(--text-3)}
-  .giProbTrack{height:5px;border-radius:3px;background:rgba(0,0,0,.45);overflow:hidden}
+  .giProbLab{font-size:10px;color:var(--text-3)}
+  .giProbTrack{height:4px;border-radius:3px;background:rgba(0,0,0,.45);overflow:hidden}
   .giProbTrack i{display:block;height:100%;transition:.25s}
-  .giProbWhy{font-size:10.5px;color:var(--text-3);line-height:1.5;margin-top:5px}
+  .giProbWhy{font-size:10px;color:var(--text-3);line-height:1.45;margin-top:3px}
 
   /* 判定结论 */
-  .giVerdict{padding:11px 14px;margin:0 16px 12px;border-radius:8px;font-size:12.5px}
+  .giVerdict{padding:8px 12px;margin:0 16px 10px;border-radius:8px;font-size:12px}
   .giVerdict.ok{background:rgba(143,193,80,.12);border:1px solid rgba(143,193,80,.42);color:#8fc150}
   .giVerdict.no{background:rgba(207,154,95,.12);border:1px solid rgba(207,154,95,.42);color:#e8b47c}
   .giVerdict b{color:var(--gold)}
-  table.giTable{width:100%;border-collapse:separate;border-spacing:0;font-size:11.5px}
-  .giTable th{text-align:left;padding:7px 12px;font-size:10.5px;color:var(--gold);
+  table.giTable{width:100%;max-width:1120px;margin:0 auto;border-collapse:separate;border-spacing:0;font-size:11px}
+  .giTable th{text-align:left;padding:5px 12px;font-size:10px;color:var(--gold);
     background:rgba(255,255,255,.05);border-bottom:1px solid var(--gold-3);white-space:nowrap}
-  .giTable td{padding:7px 12px;border-bottom:1px solid rgba(255,255,255,.055)}
+  .giTable td{padding:4px 12px;border-bottom:1px solid rgba(255,255,255,.055)}
   .giTable tr:last-child td{border-bottom:0}
   .giTable .num{text-align:right;font-variant-numeric:tabular-nums}
-  .giTag{display:inline-block;padding:1px 8px;border-radius:4px;font-size:10.5px;font-weight:700;white-space:nowrap}
+  .giTag{display:inline-block;padding:1px 8px;border-radius:4px;font-size:10px;font-weight:700;white-space:nowrap}
   .giTag.ok{color:#fff;background:linear-gradient(180deg,#8fc150,#6d9d38);border:1px solid #a6d46a}
   .giTag.warn{color:#fff7ec;background:linear-gradient(180deg,#cf9a5f,#a8763f);border:1px solid #e0b181}
   .giTag.bad{color:#fff;background:linear-gradient(180deg,#d05f68,#a8464e);border:1px solid #e08087}
-  .giLegend{display:flex;align-items:center;gap:16px;padding:9px 16px;font-size:10.5px;
+  .giLegend{display:flex;align-items:center;gap:16px;padding:6px 16px;font-size:10px;
     color:var(--text-3);border-top:1px solid rgba(255,255,255,.07)}
   .giLegend span{display:flex;align-items:center;gap:5px}
+  /* 规则说明：宽屏两栏，避免一长条把页面撑高 */
+  .giHelp{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
+    gap:2px 28px;padding:8px 16px 10px;font-size:11px;color:var(--text-3);line-height:1.65}
+  .giHelp p{margin:0}
+  .giHelp b{color:var(--text-2);font-weight:600}
+  .giHelpSub{padding-left:14px;color:var(--text-2)}
+
+  /* ---------- 装备模拟（v0.16.0） ---------- */
+  #tool-gemsim{display:flex;flex-direction:column;gap:10px;padding-bottom:12px}
+  #tool-gemsim > .stats{flex:none}
+  #tool-gemsim > .stats .stat{padding:9px 16px 10px}
+  .gsGrid{display:grid;grid-template-columns:minmax(320px,.95fr) minmax(440px,1.3fr);
+    gap:12px;padding:12px 14px;align-items:start}
+  @media (max-width:1180px){
+    .gsGrid{grid-template-columns:1fr}
+  }
+  html.mobile .gsGrid{grid-template-columns:1fr}
+  .gsPoolPanel,.gsEquipPanel{min-width:0}
+  .gsAddRow{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 2px}
+  .gsAddRow .btn.mini{width:auto}
+  .gsEmptyHint{padding:16px 12px;font-size:11.5px;color:var(--text-3);line-height:1.8;text-align:center}
+  .gsPoolList{display:flex;flex-direction:column;gap:6px;padding:8px 12px 12px;max-height:min(52vh,470px);overflow:auto}
+  .gsGem{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer;
+    border:1px solid var(--rule);background:rgba(255,255,255,.022);
+    transition:border-color .13s var(--ease),background .13s var(--ease)}
+  .gsGem:hover{border-color:var(--gold-3);background:rgba(230,180,92,.06)}
+  .gsGem.on{border-color:var(--gold-2);background:rgba(230,180,92,.11);box-shadow:inset 0 0 0 1px rgba(230,180,92,.2)}
+  .gsGemIc{flex:none;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:6px;
+    background:linear-gradient(180deg,#232833,#1b2029);border:1px solid rgba(255,255,255,.08)}
+  .gsGemIc img{width:26px;height:26px;image-rendering:pixelated}
+  .gsGemBody{flex:1;min-width:0}
+  .gsGemTop{display:flex;align-items:baseline;gap:6px}
+  .gsGemType{font-size:11.5px;font-weight:700;color:var(--text)}
+  .gsGemPts{font-size:10px;color:var(--text-3);font-variant-numeric:tabular-nums}
+  .gsAttrs{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+  .gsAttr{font-size:10.5px;line-height:1.6;padding:0 5px;border-radius:4px;white-space:nowrap;
+    color:var(--text-2);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+  .gsAttr b{font-weight:700;color:var(--text);margin-left:2px}
+  .gsGemBtn{flex:none;width:auto;padding:2px 7px;border-radius:5px;cursor:pointer;font-family:inherit;font-size:10px;line-height:1.6;
+    background:rgba(255,255,255,.04);border:1px solid var(--rule);color:var(--text-3);transition:.12s}
+  .gsGemBtn:hover{color:var(--gold);border-color:var(--gold-3);background:rgba(230,180,92,.1)}
+  .gsGemBtn.primary{color:var(--gold);border-color:var(--gold-3)}
+  .gsEquipHead{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--rule-2)}
+  .gsEquipIc{width:52px;height:52px;flex:none;image-rendering:pixelated;border-radius:8px;
+    background:linear-gradient(180deg,#232833,#1b2029);border:1px solid rgba(255,255,255,.08)}
+  .gsEquipNm{font-size:12.5px;font-weight:700;color:var(--text)}
+  .gsTagMini{font-size:9px;font-weight:400;color:var(--text-3);border:1px solid var(--rule);
+    border-radius:4px;padding:0 4px;margin-left:4px;vertical-align:1px}
+  .gsEquipSub{font-size:10.5px;color:var(--text-3);margin-top:3px;line-height:1.55}
+  .gsEquipCtl{margin-left:auto;flex:none}
+  .gsSeg{display:inline-flex;border:1px solid var(--line-2);border-radius:6px;overflow:hidden}
+  .gsSeg button{padding:3px 10px;font-family:inherit;font-size:10.5px;cursor:pointer;border:0;
+    background:transparent;color:var(--text-3);transition:.12s}
+  .gsSeg button + button{border-left:1px solid var(--line-2)}
+  .gsSeg button.on{background:rgba(230,180,92,.16);color:var(--gold)}
+  .gsSeg button:hover{color:var(--gold)}
+  .gsSlots{display:flex;flex-direction:column;gap:6px;padding:10px 12px}
+  .gsSlot{border:1px solid var(--rule);border-radius:8px;padding:6px 9px;
+    transition:border-color .14s var(--ease),background .14s var(--ease)}
+  .gsSlot.eat{border-color:rgba(94,201,143,.5);cursor:pointer}
+  .gsSlot.eat:hover{background:rgba(94,201,143,.08)}
+  .gsSlot.target{border-color:var(--accent);box-shadow:0 0 0 2px rgba(230,180,92,.22)}
+  .gsSlot.hit{animation:gsHit .6s var(--ease)}
+  @keyframes gsHit{0%{background:rgba(230,180,92,.3)}100%{background:transparent}}
+  .gsSlotHd{display:flex;align-items:center;gap:7px;min-height:18px}
+  .gsSlotNo{font-size:10px;color:var(--text-3);font-variant-numeric:tabular-nums;letter-spacing:.06em}
+  .gsSlotType{font-size:11.5px;font-weight:700;color:var(--text)}
+  .gsSlotPts{font-size:10px;color:var(--text-3)}
+  .gsSlotBadge{margin-left:auto;font-size:9.5px;padding:1px 6px;border-radius:4px;border:1px solid;white-space:nowrap}
+  .gsSlotBadge.ok{color:var(--ok);border-color:rgba(94,201,143,.45);background:rgba(94,201,143,.1)}
+  .gsSlotBadge.no{color:var(--text-3);border-color:var(--rule)}
+  .gsSlot.empty{border-style:dashed;border-color:rgba(255,255,255,.12)}
+  .gsSlotEmpty{margin-left:auto;font-size:10px;color:var(--text-3)}
+  .gsPending{padding:0 12px 12px}
+  .gsPendingEmpty{font-size:10.5px;color:var(--text-3);line-height:1.65;padding:6px 9px;border-radius:6px;
+    background:rgba(255,255,255,.022);border:1px dashed var(--rule)}
+  .gsPendingRow{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:7px 9px;border-radius:8px;
+    border:1px solid var(--gold-3);background:rgba(230,180,92,.05)}
+  .gsPendingLab{font-size:10px;color:var(--text-3);letter-spacing:.05em}
+  .gsPendIc{width:22px;height:22px;image-rendering:pixelated;flex:none}
+  .gsPendName{font-size:11.5px;font-weight:700;color:var(--text)}
+  .gsPendSum{font-size:10px;color:var(--text-2);font-variant-numeric:tabular-nums}
+  .gsPendTag{font-size:9.5px;padding:1px 6px;border-radius:4px;border:1px solid}
+  .gsPendTag.ok{color:var(--ok);border-color:rgba(94,201,143,.45);background:rgba(94,201,143,.1)}
+  .gsPendTag.warn{color:var(--bad);border-color:rgba(226,121,122,.45);background:rgba(226,121,122,.08)}
+  .gsPendSrc{font-size:9.5px;color:var(--text-3)}
+  .gsPendingRow .btn.mini{width:auto}
+  .gsLog{padding:4px 0 6px;max-height:210px;overflow:auto}
+  .gsLogRow{display:flex;align-items:flex-start;gap:8px;padding:4px 14px;font-size:11px;
+    border-bottom:1px solid var(--rule-2)}
+  .gsLogRow:last-child{border-bottom:0}
+  .gsLogT{flex:none;font-family:Consolas,"Cascadia Mono",monospace;font-size:10px;color:var(--text-3);padding-top:1px}
+  .gsLogTag{flex:none;font-size:9.5px;padding:0 5px;border-radius:4px;border:1px solid;line-height:1.6}
+  .gsLogTag.ok{color:var(--ok);border-color:rgba(94,201,143,.4)}
+  .gsLogTag.warn{color:var(--bad);border-color:rgba(226,121,122,.4)}
+  .gsLogTag.info{color:var(--info);border-color:rgba(127,166,217,.4)}
+  .gsLogX{flex:1;min-width:0;color:var(--text-2);line-height:1.65}
+  .gsLogX b{color:var(--gold);font-weight:700}
+  .gsNote{padding:0 16px 12px;font-size:10.5px;color:var(--text-3)}
+  .gsFoot .giHelp{font-size:10.5px;line-height:1.55;gap:2px 16px;padding-bottom:6px}
+  .gsFoot .giHelp p{margin:0 0 1px}
+  .gsFoot .gsLog{max-height:190px}
+  .gsFoot{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.95fr);gap:12px;align-items:start}
+  @media (max-width:1080px){.gsFoot{grid-template-columns:1fr}}
+  html.mobile .gsFoot{grid-template-columns:1fr}
+  /* 自定义宝石编辑器 */
+  .gsEdBox{width:560px;max-width:94vw}
+  .gsEdType{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .gsEdType button{padding:5px 11px;border-radius:6px;font-family:inherit;font-size:11.5px;cursor:pointer;
+    border:1px solid var(--line-2);background:rgba(255,255,255,.03);color:var(--text-3);transition:.12s}
+  .gsEdType button.on{color:var(--gold);border-color:var(--gold-2);background:rgba(230,180,92,.14);font-weight:700}
+  .gsEdRow{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+  .gsEdRow select{flex:1;min-width:0;padding:5px 8px;font-size:11.5px}
+  .gsEdRow input{width:64px;flex:none;padding:5px 6px;font-size:11.5px;text-align:center}
+  .gsEdUnit{font-size:10px;color:var(--text-3);flex:none}
+  .gsEdHint{font-size:10.5px;color:var(--text-3);line-height:1.6;margin-top:6px}
+  .gsEdHint b{color:var(--text-2)}
+  .gsEdErr{font-size:11px;color:var(--bad);min-height:18px;margin-top:4px}
 
   /* ---------- 宝石属性选择器 ---------- */
   .giPickerBox{width:670px;max-height:88vh}
@@ -857,6 +1084,28 @@
     color:var(--gold);transform:translateY(-1px)}
   .giChip.on{background:linear-gradient(180deg,#8fc150,#6d9d38);border-color:#a6d46a;
     color:#fff;font-weight:700;box-shadow:0 0 0 2px rgba(143,193,80,.24)}
+
+  /* ---------- 宝石高亮（外观对齐上面这套属性选择器） ---------- */
+  .hbtn.gemHiBtn{color:#f2e6ce;border-color:#6b5638;
+    background:linear-gradient(180deg,#4a3a2a,#3b2e22)}
+  .hbtn.gemHiBtn:hover{color:#ffdf9e;border-color:var(--gold-2);
+    background:linear-gradient(180deg,#5a4630,#443528)}
+  .gemHiBox{width:670px;max-height:88vh;
+    background:linear-gradient(180deg,#41332a,#33281f);border-color:#6b5638;
+    box-shadow:0 22px 60px rgba(0,0,0,.66)}
+  .gemHiBox .gemHiHd{background:linear-gradient(180deg,#4a3a2a,#3b2e22);border-bottom-color:#6b5638}
+  .gemHiBox .gemHiHd h3{color:#f2e6ce}
+  .gemHiBox .mbody{padding:12px 14px}
+  .gemHiBox .mbody::-webkit-scrollbar-thumb{background:#6b5638}
+  .gemHiBox .gemHiFt{background:linear-gradient(180deg,rgba(74,58,42,.55),rgba(51,40,31,.55));
+    border-top-color:#5a4630}
+  .gemHiBox .giPickFilter{margin-bottom:12px;background:linear-gradient(180deg,#3a3026,#332a21);
+    border-color:#6b5638;color:#f2e6ce;box-shadow:none}
+  .gemHiCatHd{display:flex;align-items:center;gap:8px}
+  .gemHiCnt{margin-left:auto;font-size:10.5px;font-weight:400;color:#c9b795;opacity:.85}
+  .gemHiChip.on{box-shadow:inset 0 0 0 1px currentColor,0 0 0 1px rgba(0,0,0,.2)}
+  .gemHiTip{margin-top:2px;padding-top:9px;border-top:1px dashed rgba(255,255,255,.08);
+    font-size:10.5px;color:#b9a888;line-height:1.7}
 
   /* 侧栏内滑块 */
   #freqPanel .freqWrap{padding:10px 12px 12px}
@@ -900,7 +1149,7 @@
   .chatTip.warn{background:linear-gradient(180deg,rgba(207,154,95,.12),rgba(207,154,95,.05));
     border-color:rgba(207,154,95,.45);color:#e8b47c}
   /* 图例 */
-  .gcLegend{display:flex;align-items:center;gap:16px;padding:9px 16px;font-size:11px;
+  .gcLegend{display:flex;align-items:center;gap:16px;padding:6px 16px;font-size:10.5px;
     color:var(--text-3);border-top:1px solid rgba(255,255,255,.07)}
   .gcLegend span{display:flex;align-items:center;gap:5px}
   .lgDot{width:8px;height:8px;border-radius:2px;display:inline-block}
@@ -908,6 +1157,385 @@
   .lgShort{background:#cf9a5f}
   .lgEmpty{background:#545b6e}
 
+
+      /* ==================== 视觉方案 C：夜班工作单（暗色） ==================== */
+  /* 结构沿用「一张工作单 + 印刷分栏 + 印章状态」，整体压到近黑：
+     纸面变石墨、墨色反转成浅色、强调色只留给交互（琥珀），其余靠细线与留白分层。 */
+  :root{
+    --desk:#08090b;
+    --sheet:#12161b; --sheet-2:#171c22; --sheet-3:#1d232b;
+    --ink:#e9e5da; --ink-2:#a9a59b; --ink-3:#7e8188;
+    --rule:rgba(255,255,255,.09); --rule-2:rgba(255,255,255,.055);
+    --accent:#e6b45c; --accent-2:rgba(230,180,92,.16); --accent-3:rgba(230,180,92,.45);
+    --ok:#5ec98f; --bad:#e2797a; --info:#7fa6d9;
+    --radius:6px;
+    --ease:cubic-bezier(.2,.7,.3,1);
+    --shadow:0 30px 70px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.05);
+    /* 旧变量映射：基础样式里的深色组件统一到新配色 */
+    --gold:var(--accent); --gold-2:#b98f45; --gold-3:#8a6d38;
+    --text:var(--ink); --text-2:var(--ink-2); --text-3:var(--ink-3);
+    --line:var(--rule); --line-2:rgba(255,255,255,.14);
+    --green-1:var(--ok); --purple:#b39ddb; --blue:var(--info); --red:var(--bad);
+  }
+  body{
+    font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+    line-height:1.55;-webkit-font-smoothing:antialiased;background-color:var(--desk);
+  }
+  /* 台面：壁纸压暗但不吃死——面板不透明度由设置里的 --palpha 控制 */
+  body::before{
+    content:"";position:fixed;inset:-14px;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(120% 80% at 50% -25%, rgba(230,180,92,.05), transparent 55%),
+      radial-gradient(90% 70% at 82% -10%, rgba(127,166,217,.04), transparent 60%),
+      linear-gradient(180deg, rgba(6,7,9,.52), rgba(4,5,7,.74));
+    backdrop-filter:blur(5px) saturate(.62);
+    -webkit-backdrop-filter:blur(5px) saturate(.62);
+  }
+  ::selection{background:rgba(230,180,92,.28);color:#fff}
+  :focus-visible{outline:2px solid rgba(230,180,92,.6);outline-offset:2px}
+
+  /* ---------- 左侧夹具栏 ---------- */
+  header{
+    width:94px;padding:14px 8px 12px;gap:10px;
+    background:linear-gradient(180deg,#0d1014,#0a0c0f 70%,#090a0d);
+    border-right:1px solid var(--rule);
+    box-shadow:1px 0 0 rgba(0,0,0,.6), 12px 0 30px rgba(0,0,0,.35);
+  }
+  .brand{flex-direction:column;gap:7px;font-size:10.5px;letter-spacing:1.6px;color:#cfc9bb;
+    padding:2px 0 13px;border-bottom:1px solid var(--rule);text-align:center;text-shadow:none}
+  .brand .dot{width:8px;height:8px;border-radius:50%;transform:none;background:transparent;
+    border:1px solid var(--accent-3);box-shadow:0 0 0 3px rgba(230,180,92,.06)}
+  nav{position:relative;gap:2px}
+  .navPill{position:absolute;left:2px;right:2px;top:0;height:54px;border-radius:8px;
+    background:rgba(230,180,92,.1);box-shadow:inset 0 0 0 1px rgba(230,180,92,.16);
+    opacity:0;pointer-events:none;z-index:0;
+    transition:transform .42s cubic-bezier(.34,1.56,.64,1),height .28s var(--ease),opacity .2s}
+  nav button{position:relative;z-index:1;flex-direction:column;justify-content:center;gap:6px;
+    padding:10px 2px 9px;border-radius:8px;border:1px solid transparent;color:#8b8f96;
+    font-size:10.5px;letter-spacing:.7px;line-height:1;
+    transition:background .18s var(--ease),color .18s,border-color .18s,transform .1s var(--ease)}
+  nav button::before{content:"";width:18px;height:18px;flex:none;opacity:.85;background:currentColor;
+    filter:none;
+    -webkit-mask:var(--ico) center/18px 18px no-repeat;
+    mask:var(--ico) center/18px 18px no-repeat;
+    transition:opacity .18s,transform .2s var(--ease)}
+  nav button[data-tab="home"]::before{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.6v-6h-4.8v6H5a1 1 0 0 1-1-1z'/%3E%3C/svg%3E")}
+  nav button[data-tab="acc"]::before{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.2'/%3E%3Cpath d='M3.5 19.5c0-3.2 2.5-5.2 5.5-5.2s5.5 2 5.5 5.2'/%3E%3Cpath d='M16.6 6.2a2.8 2.8 0 0 1 0 5.6M17 14.6c2.2.6 3.6 2.3 3.6 4.9'/%3E%3C/svg%3E")}
+  nav button[data-tab="chest"]::before{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 9.6h16.8V19a1 1 0 0 1-1 1H4.6a1 1 0 0 1-1-1z'/%3E%3Cpath d='M3.6 9.6 5.3 5h13.4l1.7 4.6'/%3E%3Cpath d='M9.8 13.2h4.4'/%3E%3C/svg%3E")}
+  nav button[data-tab="chat"]::before{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 5.5h15v10.5h-8.6l-4.4 3.6v-3.6H4.5z'/%3E%3Cpath d='M8.5 10h7'/%3E%3C/svg%3E")}
+  nav button[data-tab="box"]::before{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='7' height='7'/%3E%3Crect x='13' y='4' width='7' height='7'/%3E%3Crect x='4' y='13' width='7' height='7'/%3E%3Crect x='13' y='13' width='7' height='7'/%3E%3C/svg%3E")}
+  nav button:hover{background:rgba(255,255,255,.05);color:#e9e5da;border-color:transparent}
+  nav button:hover::before{opacity:1;transform:translateY(-1px)}
+  nav button.on{background:transparent;color:var(--accent);border-color:transparent;box-shadow:none;
+    animation:nkNavPop .4s cubic-bezier(.34,1.56,.64,1)}
+  nav button.on::before{opacity:1;transform:translateY(-1px)}
+  nav button:active{transform:scale(.955)}
+  #nav button.on:after{content:"";position:absolute;left:0;top:12px;bottom:12px;width:2px;
+    border-radius:2px;background:var(--accent);box-shadow:0 0 8px rgba(230,180,92,.55);
+    transform-origin:center;animation:nkBarGrow .34s cubic-bezier(.34,1.56,.64,1)}
+  /* 原导航用 emoji 当图标，这里统一换成自绘 SVG 蒙版 */
+  #nav button::before{content:""}
+
+  /* ---------- 骨架：石墨工作单 ---------- */
+  .shell{grid-template-columns:302px minmax(0,1fr);gap:14px;padding:16px 18px 18px 16px}
+  main{gap:0;border-radius:8px;overflow:visible;
+    background:linear-gradient(180deg,rgba(21,25,31,var(--palpha,.88)),rgba(13,16,20,var(--palpha,.88)));
+    box-shadow:0 0 0 1px rgba(255,255,255,.09), 0 30px 70px rgba(0,0,0,.6),
+      inset 0 1px 0 rgba(255,255,255,.07)}
+  .sheetHead{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 14px;
+    border-bottom:1px solid var(--rule);border-radius:8px 8px 0 0;
+    background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.005))}
+  .shTitle{font:600 10.5px/1 Consolas,"Cascadia Mono",monospace;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--ink-3);white-space:nowrap}
+  .hright{margin-left:auto;display:flex;align-items:center;gap:6px;width:auto;flex-direction:row}
+  .chip-status{display:inline-flex;align-items:center;gap:6px;font:600 9.5px/1 Consolas,monospace;
+    letter-spacing:.1em;color:var(--ok);border:1.5px solid currentColor;border-radius:3px;
+    padding:4px 7px 3px;background:rgba(94,201,143,.06);transform:rotate(-1.2deg);white-space:nowrap;
+    transition:color .25s,border-color .25s,background .25s}
+  .chip-status i{display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;
+    animation:nkPulse 2.6s ease-in-out infinite}
+  .chip-status.bad{color:var(--bad);background:rgba(226,121,122,.07)}
+  .hbtn{font:600 10.5px/1 Consolas,monospace;letter-spacing:.1em;color:var(--ink-2);
+    border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:6px 9px;background:transparent;
+    justify-content:center;transition:background .16s,border-color .16s,color .16s,transform .12s}
+  .hbtn:hover{background:rgba(255,255,255,.07);color:var(--accent);border-color:rgba(230,180,92,.4);
+    transform:translateY(-1px)}
+  .hbtn:active{transform:translateY(0) scale(.985)}
+  .hbtn.on{background:rgba(94,201,143,.1);color:var(--ok);border-color:rgba(94,201,143,.45)}
+  .hbtn.gemHiBtn{color:var(--ink-2);border-color:rgba(255,255,255,.1);background:transparent}
+  .hbtn.gemHiBtn:hover{background:rgba(255,255,255,.07);color:var(--accent);border-color:rgba(230,180,92,.4)}
+  .moreWrap{position:relative;width:auto}
+  .moreMenu{left:auto;right:0;top:calc(100% + 8px);bottom:auto;min-width:236px;
+    background:#161b21;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:5px;
+    box-shadow:0 24px 60px rgba(0,0,0,.7);
+    animation:nkMenu .16s var(--ease)}
+  .moreMenu .mi{color:var(--ink-2);font-size:12px;padding:7px 9px;border-radius:5px;
+    transition:background .12s,color .12s}
+  .moreMenu .mi:hover{background:rgba(230,180,92,.12);color:var(--accent)}
+  .moreMenu .mi .ico{display:none}
+  .moreMenu .sep{background:var(--rule);margin:4px 6px}
+
+  /* ---------- 石墨分栏 ---------- */
+  .card,.panel,.stat{background:transparent;border:0;border-radius:0;box-shadow:none}
+  .page.on{gap:0}
+  .page > .panel{border-top:1px solid var(--rule-2)}
+  .page > .stats + .panel,.page > .homeHero + .panel{border-top:0}
+  .panel .ph{padding:9px 16px;border-bottom:1px solid var(--rule-2);
+    background:rgba(255,255,255,.015)}
+  .panel .ph h3{color:var(--ink);font-size:12px;font-weight:700;letter-spacing:.04em}
+  .panel .ph h3::before{display:inline-block;content:"";width:2px;height:11px;border-radius:1px;
+    margin-right:8px;vertical-align:-1px;
+    background:var(--accent);box-shadow:0 0 8px rgba(230,180,92,.35)}
+  .panel .ph .sub{color:var(--ink-3);font:400 10.5px/1.4 Consolas,monospace;letter-spacing:.02em}
+  .card .hd{padding:10px 12px;border-bottom:1px solid var(--rule);background:rgba(255,255,255,.02);
+    color:var(--ink);font-size:11.5px;letter-spacing:.04em}
+
+  /* 侧栏：同一张石墨纸 */
+  .side{gap:12px;top:0;height:100%;min-height:0;overflow:hidden}
+  .side > .card{border-radius:8px;
+    background:linear-gradient(180deg,rgba(21,25,31,var(--palpha,.88)),rgba(13,16,20,var(--palpha,.88)));
+    display:flex;flex-direction:column;min-height:0;
+    box-shadow:0 0 0 1px rgba(255,255,255,.09), 0 24px 50px rgba(0,0,0,.5),
+      inset 0 1px 0 rgba(255,255,255,.06)}
+  .side > .card:first-child{flex:1 1 0;min-height:0;overflow:hidden}
+  .side > .card:last-child{flex:none}
+  .side .list{flex:1 1 auto;min-height:0;max-height:none;overscroll-behavior:contain}
+
+  /* ---------- 摘要带 ---------- */
+  .stats{gap:0;border-bottom:1px solid var(--rule);background:rgba(255,255,255,.012)}
+  .stat{display:flex;flex-direction:column;justify-content:center;padding:13px 16px 14px;
+    border-right:1px solid var(--rule-2);position:relative;transition:background .18s}
+  .stat:hover{background:rgba(255,255,255,.025)}
+  .stats .stat:last-child{border-right:0}
+  .stat:before{display:none}
+  .stat b{order:2;font:600 26px/1.15 Consolas,"Cascadia Mono",monospace;
+    color:var(--ink);letter-spacing:-.01em;text-shadow:none;font-variant-numeric:tabular-nums;
+    transition:color .18s}
+  .stat:hover b{color:var(--accent)}
+  .stat span{order:1;font:600 9.5px/1 Consolas,monospace;letter-spacing:.14em;
+    color:var(--ink-3);text-transform:uppercase;margin-bottom:7px}
+  .statSub{order:3;font:400 10.5px/1.4 Consolas,monospace;color:var(--ink-3);margin-top:5px}
+  .statSub b{display:inline;font:inherit;color:var(--ok)}
+
+  /* ---------- 表格 ---------- */
+  table{font-size:12.5px;color:var(--ink)}
+  thead th{position:sticky;top:0;z-index:2;background:rgba(23,28,34,.96);
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    color:var(--ink-3);font:600 9.5px/1.45 Consolas,monospace;letter-spacing:.11em;
+    text-transform:uppercase;padding:9px 12px;border-bottom:1px solid var(--rule);white-space:nowrap}
+  tbody td{padding:8px 12px;border-bottom:1px solid var(--rule-2);color:var(--ink);
+    transition:background .12s}
+  tbody tr:nth-child(even) td{background:transparent}
+  tbody tr:hover td{background:rgba(255,255,255,.035)}
+  tbody tr.sel td{background:rgba(230,180,92,.08);box-shadow:none}
+  .num,.mono{font-family:Consolas,"Cascadia Mono",monospace}
+  .mono{color:var(--ink-2);font-size:11px}
+
+  /* ---------- 控件 ---------- */
+  .btn{border-radius:6px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.035);
+    color:var(--ink);font:600 11px/1.2 "Segoe UI","Microsoft YaHei",sans-serif;letter-spacing:.05em;
+    padding:8px 13px;box-shadow:none;text-shadow:none;
+    transition:background .16s var(--ease),border-color .16s,color .16s,transform .12s var(--ease),box-shadow .18s}
+  .btn:hover{background:rgba(255,255,255,.07);border-color:rgba(230,180,92,.45);color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 8px 18px rgba(0,0,0,.32)}
+  .btn:active{transform:translateY(0) scale(.985);box-shadow:none;transition-duration:.06s}
+  .btn:disabled{opacity:.38;transform:none;box-shadow:none}
+  .btn.primary{background:linear-gradient(180deg,#f0c477,#d9a44b);border-color:#f4d493;color:#191204;
+    font-weight:700;box-shadow:0 4px 14px rgba(217,164,75,.22)}
+  .btn.primary:hover{background:linear-gradient(180deg,#f5cd87,#e2ae57);border-color:#f7dc9f;color:#191204;
+    box-shadow:0 10px 24px rgba(217,164,75,.3)}
+  .btn.danger{color:var(--bad);border-color:rgba(226,121,122,.4);background:transparent}
+  .btn.danger:hover{background:rgba(226,121,122,.12);color:#f0a0a0;border-color:rgba(226,121,122,.65)}
+  .btn.mini{padding:4px 9px;font-size:10.5px;letter-spacing:.04em}
+  input[type=text],input[type=number],input[type=password],select{
+    background:#0c0f13;border:1px solid rgba(255,255,255,.09);border-radius:6px;
+    color:var(--ink);padding:8px 11px;box-shadow:none;
+    font-family:Consolas,"Microsoft YaHei",monospace;font-size:12.5px;
+    transition:border-color .16s,box-shadow .18s,background .16s}
+  input::placeholder{color:#6f7379}
+  input:focus,select:focus{border-color:rgba(230,180,92,.6);background:#0e1216;
+    box-shadow:0 0 0 3px rgba(230,180,92,.14)}
+  select option,select optgroup{background:#161b21;color:var(--ink)}
+  select option:checked{background:var(--accent);color:#191204}
+  input[type=range]{accent-color:#b98f45;height:16px}
+  input[type=checkbox]{accent-color:var(--ok)}
+  .lab{font:600 9.5px/1.4 Consolas,monospace;letter-spacing:.1em;color:var(--ink-3);
+    text-transform:uppercase}
+  .check{font-size:12px;color:var(--ink-2)}
+  /* 聊天右栏里写死深色底的内联输入框，统一成暗色输入 */
+  .chatSide input[type=text]{background:#0c0f13 !important;border:1px solid rgba(255,255,255,.09) !important;
+    border-radius:6px !important;color:var(--ink) !important;padding:8px 11px !important}
+
+  /* ---------- 分段 / 标签 ---------- */
+  .seg{gap:0;padding:0;background:transparent;border:0;border-bottom:1px solid var(--rule-2);border-radius:0}
+  .seg button{border:0;border-radius:0;background:transparent;color:var(--ink-3);
+    padding:6px 10px;font:600 11px/1 "Microsoft YaHei",sans-serif;position:relative;
+    transition:color .16s}
+  .seg button:hover{color:var(--ink);filter:none}
+  .seg button:active{transform:scale(.97);transition-duration:.06s}
+  .seg button.on{background:transparent;color:var(--ink);box-shadow:none;font-weight:700}
+  .seg button.on:after{content:"";position:absolute;left:9px;right:9px;bottom:-1px;height:2px;
+    background:var(--accent);transform-origin:left;animation:nkUnderline .22s var(--ease)}
+  .tag{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:4px;
+    color:var(--ink-2);font:600 9.5px/1 Consolas,monospace;letter-spacing:.08em;padding:2px 6px}
+  .tag.g{background:rgba(94,201,143,.1);border-color:rgba(94,201,143,.4);color:var(--ok)}
+  .tag.purple{background:rgba(179,157,219,.1);border-color:rgba(179,157,219,.4);color:#c9b6ea}
+  .tag.blue{background:rgba(127,166,217,.1);border-color:rgba(127,166,217,.4);color:#a9c6ee}
+  .tag.y{background:rgba(230,180,92,.1);border-color:rgba(230,180,92,.4);color:var(--accent)}
+  .tag.gray{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1);color:var(--ink-3)}
+
+  /* ---------- 聊天配色：公屏=世界绿（取自游戏画面 #87C939），附近=蓝 #41ABF6 ---------- */
+  .chatTxt{color:var(--ink);transition:color .15s}
+  .chatTxt.ch-pub{color:#87c939}
+  .chatTxt.ch-near{color:#41abf6}
+  .chatTxt.ch-priv{color:#c9b6ea}
+  .chatTxt.ch-team{color:#7fd3e0}
+  .chatTxt.ch-guild{color:#d9b3e8}
+  .chatTxt.ch-sys{color:var(--ink-3)}
+  .chatName{color:var(--ink-2);transition:color .15s}
+  .chatName.vip{color:#f5d06f;font-weight:700}
+
+  /* ---------- 列表 / 空态 ---------- */
+  .li{background:transparent;border:0;border-bottom:1px solid var(--rule-2);border-radius:0;
+    margin:0;padding:9px 8px;transition:background .14s}
+  .li:hover{background:rgba(255,255,255,.05);border-color:var(--rule-2)}
+  .li:active{background:rgba(255,255,255,.08);transition-duration:.06s}
+  .li.on{background:linear-gradient(90deg,rgba(230,180,92,.12),rgba(230,180,92,.02) 70%,transparent);
+    border-color:var(--rule-2);box-shadow:none;font-weight:600}
+  .li.on .t{color:var(--accent)}
+  .empty{padding:44px 20px;color:var(--ink-3)}
+  .empty .ic{background:rgba(255,255,255,.03);border:1px solid var(--rule);color:var(--ink-3);border-radius:6px}
+  .hint{font-size:11.5px;color:var(--ink-2);line-height:1.8}
+
+  /* ---------- 总览 ---------- */
+  .homeHero{padding:14px 16px;border-radius:0;border:0;border-bottom:1px solid var(--rule);
+    background:rgba(255,255,255,.012)}
+  .hhUser{font-size:15px;font-weight:700;color:var(--ink);letter-spacing:.02em}
+  .hhUser .hhIcon{display:none}
+  .hhMeta{font:400 10.5px/1.5 Consolas,monospace;color:var(--ink-3);margin-top:5px}
+  #srvRows{display:flex;flex-direction:column;gap:0;padding:6px 16px 10px;counter-reset:srv}
+  #srvRows .srvRow{flex:1 1 0;min-height:34px;border-bottom:1px solid var(--rule-2)}
+  .srvRow{padding:6px 0;gap:10px;counter-increment:srv;transition:background .14s}
+  .srvRow:hover{background:rgba(255,255,255,.025)}
+  .srvRow::before{content:counter(srv,decimal-leading-zero);flex:none;width:22px;
+    font:400 9.5px/1 Consolas,monospace;color:#5f6369;letter-spacing:.06em}
+  .srvName{width:88px;font-size:12px;color:var(--ink)}
+  .srvBar{height:4px;border-radius:0;background:rgba(255,255,255,.07);border:0}
+  .srvBar > i{border-radius:0;background:linear-gradient(90deg,#3a4f66,#5d7f9f);
+    transform-origin:left;animation:nkBar .5s var(--ease) backwards}
+  .srvBar > i.off{background:#4a4e55}
+  .srvNum{width:58px;font:400 12px/1 Consolas,monospace;color:var(--ink)}
+  .srvDot{width:5px;height:5px;border-radius:50%;background:#4a4e55;box-shadow:none}
+  .srvDot.on{background:var(--ok);box-shadow:0 0 8px rgba(94,201,143,.5)}
+
+  /* ---------- 库存网格 ---------- */
+  #aggCards{gap:0;grid-template-columns:repeat(auto-fill,minmax(142px,1fr))}
+  .aggCard{background:transparent;border:0;border-right:1px solid var(--rule-2);
+    border-bottom:1px solid var(--rule-2);border-radius:0;padding:12px 10px;
+    transition:background .16s,border-color .16s,transform .18s var(--ease),box-shadow .2s}
+  .aggCard:hover{background:rgba(255,255,255,.05);
+    box-shadow:inset 0 0 0 1px rgba(230,180,92,.55), 0 16px 30px rgba(0,0,0,.45);
+    transform:translateY(-2px)}
+  .aggCard:active{transform:translateY(0) scale(.99);transition-duration:.06s}
+  .aggCard:hover .it{transform:scale(1.05)}
+  .it{transition:transform .2s var(--ease)}
+  .acNum{color:var(--ink);font-family:Consolas,monospace;text-shadow:none}
+  .acStacks{color:var(--ink-3);font-family:Consolas,monospace;opacity:1}
+  .acName{color:var(--ink-2)}
+  .acBar{background:rgba(255,255,255,.07);border-radius:0;height:2px}
+  .acBar i{background:var(--accent);border-radius:0}
+  .acSub{color:var(--ink-3)}
+
+  /* ---------- 百宝箱 ---------- */
+  .toolGrid{gap:0;padding:0;border-top:1px solid var(--rule-2)}
+  .toolCard{border:0;border-right:1px solid var(--rule-2);border-bottom:1px solid var(--rule-2);
+    border-radius:0;background:transparent;min-height:340px;padding:34px 20px 26px;
+    transition:background .16s}
+  .toolCard:hover{background:rgba(255,255,255,.03);border-color:var(--rule-2);transform:none;
+    box-shadow:inset 0 0 0 1px rgba(230,180,92,.28)}
+  .toolCard:hover .tcName{color:var(--accent)}
+  .toolCard:active{transform:scale(.995);transition-duration:.06s}
+  .toolCard:before{display:none}
+  .tcIcon{min-height:74px;margin-bottom:18px}
+  .tcImg{width:66px;height:66px;border-radius:6px;background:rgba(255,255,255,.03);
+    border:1px solid var(--rule);box-shadow:none;transition:transform .2s var(--ease)}
+  .toolCard:hover .tcImg{transform:translateY(-2px) scale(1.03)}
+  .tcName{color:var(--ink);font-size:15px;letter-spacing:.03em;transition:color .16s}
+  .tcDesc{color:var(--ink-2);font-size:11.5px;max-width:216px;min-height:3.2em}
+  .tcTag{color:var(--accent);border:1px solid rgba(230,180,92,.35);background:rgba(230,180,92,.06);
+    border-radius:4px;font:600 9.5px/1.4 Consolas,monospace;letter-spacing:.1em;
+    text-transform:uppercase;padding:2px 7px}
+  .boxRec{border:1px solid var(--rule);border-radius:8px;margin-top:24px;
+    background:rgba(94,201,143,.04)}
+  .boxRecT{color:var(--ink)}
+  .boxRecD{color:var(--ink-3)}
+  #page-box > #boxHome{display:flex;flex:1 1 auto;min-height:0}
+  #boxHome > .panel{flex:1;display:flex;flex-direction:column;min-height:0}
+  #boxHome .panel > div[style]{flex:1;display:flex;flex-direction:column;justify-content:flex-start;min-height:0}
+
+  /* ---------- 弹窗 / 浮层 ---------- */
+  .modal.on{background:rgba(3,4,6,.68);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  .modal.on .modalBox{animation:nkModal .2s var(--ease)}
+  .modalBox{background:linear-gradient(180deg,#171c22,#12161b);border:1px solid rgba(255,255,255,.12);
+    border-radius:10px;box-shadow:0 40px 90px rgba(0,0,0,.72), inset 0 1px 0 rgba(255,255,255,.05)}
+  .modalBox .mh{padding:12px 16px;border-bottom:1px solid var(--rule);
+    background:linear-gradient(180deg,rgba(255,255,255,.04),transparent)}
+  .modalBox .mh h3{color:var(--ink);font-size:12.5px}
+  .modalBox .mh .sub{color:var(--ink-3)}
+  .modalBox .mh .x{color:var(--ink-3);border-radius:6px;transition:background .14s,color .14s}
+  .modalBox .mh .x:hover{background:rgba(255,255,255,.08);color:var(--ink)}
+  .modalBox .mfoot{border-top:1px solid var(--rule)}
+  .modalBox .mbody::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14)}
+  .toast{background:#161b21;border:1px solid rgba(230,180,92,.4);color:var(--accent);
+    border-radius:8px;box-shadow:0 18px 40px rgba(0,0,0,.6);
+    font:600 11.5px/1 "Microsoft YaHei",sans-serif;letter-spacing:.04em}
+
+  /* ---------- 滚动条 / 启动画面 ---------- */
+  *::-webkit-scrollbar{width:10px;height:10px}
+  *::-webkit-scrollbar-track{background:transparent}
+  *::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:6px;
+    border:2px solid transparent;background-clip:padding-box}
+  *::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.24);background-clip:padding-box}
+  #splash .spName{color:var(--ink)}
+  #splash .spSub{color:var(--ink-3)}
+  #splash .spBar{background:rgba(255,255,255,.1)}
+  #splash .spBar i{background:var(--accent)}
+
+  /* ---------- 动效：一次成型 + 交互反馈 ---------- */
+  @keyframes nkPageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes nkRowIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+  @keyframes nkMenu{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  @keyframes nkModal{from{opacity:0;transform:translateY(6px) scale(.995)}to{opacity:1;transform:none}}
+  @keyframes nkUnderline{from{transform:scaleX(.3);opacity:.4}to{transform:scaleX(1);opacity:1}}
+  @keyframes nkBar{from{opacity:.5}to{opacity:1}}
+  @keyframes nkPulse{0%,100%{opacity:1}50%{opacity:.35}}
+  @keyframes nkNavPop{0%{transform:scale(.94)}55%{transform:scale(1.035)}100%{transform:scale(1)}}
+  @keyframes nkBarGrow{0%{transform:scaleY(.2);opacity:0}60%{transform:scaleY(1.12);opacity:1}100%{transform:scaleY(1);opacity:1}}
+  .page.on{animation:nkPageIn .24s var(--ease)}
+  .page.on .panel,.page.on .stats{animation:nkRowIn .3s var(--ease) backwards}
+  .page.on .panel:nth-of-type(2){animation-delay:.04s}
+  .page.on .panel:nth-of-type(3){animation-delay:.08s}
+  .page.on .panel:nth-of-type(4){animation-delay:.12s}
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+  }
+
+  /* ---------- 手机端 ---------- */
+  html.mobile header{width:auto;height:56px;flex-direction:row;align-items:center;gap:4px;
+    padding:0 8px;border-right:0;border-bottom:1px solid var(--rule);box-shadow:0 6px 18px rgba(0,0,0,.45)}
+  html.mobile .brand{flex-direction:row;padding:0 6px 0 0;border-bottom:0;font-size:11px}
+  html.mobile .brand .dot{width:7px;height:7px}
+  html.mobile nav{flex-direction:row;gap:2px;width:auto;flex:1;overflow-x:auto}
+  html.mobile nav button{flex-direction:row;gap:5px;padding:6px 8px;font-size:11px;white-space:nowrap}
+  html.mobile nav button::before{width:14px;height:14px;
+    -webkit-mask-size:14px 14px;mask-size:14px 14px}
+  html.mobile #nav button.on:after{display:none}
+  html.mobile .navPill{display:none}
+  html.mobile nav button.on{background:rgba(230,180,92,.1)}
+  html.mobile .shell{padding:8px 10px 12px;grid-template-columns:1fr}
+  html.mobile .sheetHead{flex-wrap:wrap;min-height:0;padding:6px 10px}
+  html.mobile .shTitle{font-size:9px}
+  html.mobile .stats{grid-template-columns:repeat(2,1fr) !important}
 </style>
 </head>
 <body>
@@ -915,37 +1543,13 @@
 <header>
   <div class="brand"><span class="dot"></span>奶块中枢</div>
   <nav id="nav">
+    <div class="navPill" id="navPill" aria-hidden="true"></div>
     <button data-tab="home" class="on">总览</button>
     <button data-tab="acc">账号管理</button>
     <button data-tab="chest">箱子内容</button>
     <button data-tab="chat">聊天分析</button>
     <button data-tab="box">百宝箱</button>
   </nav>
-  <div class="hright">
-    <div class="chip-status" id="srvChip"><i></i><span id="srvState">连接中…</span></div>
-    <div class="chip-status" id="liveChip" title="实时推送通道（绿色=已连接，开箱瞬间刷新）"><i></i><span id="liveState">实时·连接中</span></div>
-    <div class="hbtn" id="btnSettings">⚙ 设置</div>
-    <div class="moreWrap">
-      <div class="hbtn" id="btnMore">⋯ 更多</div>
-      <div class="moreMenu" id="moreMenu">
-        <div class="mi" data-act="notice"><span class="ico">📢</span>启动公告</div>
-        <div class="mi" data-act="doc"><span class="ico">📖</span>使用说明</div>
-        <div class="sep"></div>
-        <div class="mi" data-act="envcheck"><span class="ico">🩺</span>环境检测</div>
-        <div class="mi" data-act="plugins"><span class="ico">🧩</span>插件管理</div>
-        <div class="mi" data-act="gemhi"><span class="ico">💎</span>宝石高亮设置</div>
-        <div class="mi" data-act="export"><span class="ico">📤</span>导出物品排行 CSV</div>
-        <div class="mi" data-act="refreshnames"><span class="ico">🏷</span>刷新物品名（快，不扫内存）</div>
-        <div class="mi" data-act="refreshitems"><span class="ico">🧾</span>完整重建字典（扫内存）</div>
-        <div class="mi" data-act="dumptables"><span class="ico">🗃</span>从游戏数据表重建名字库</div>
-        <div class="mi" data-act="paths"><span class="ico">📁</span>数据目录</div>
-        <div class="sep"></div>
-        <div class="mi" data-act="reload"><span class="ico">🔄</span>重新加载界面</div>
-        <div class="mi" data-act="devtools"><span class="ico">🛠</span>开发者信息</div>
-        <div class="mi" data-act="about"><span class="ico">ℹ</span>关于奶块中枢</div>
-      </div>
-    </div>
-  </div>
 </header>
 
 <div id="splash">
@@ -974,20 +1578,6 @@
         <div class="list" id="sideList"></div>
       </div>
     </div>
-    <!-- 刷新频率（仅聊天页显示） -->
-    <div class="card" id="freqPanel" style="display:none">
-      <div class="hd">🔔 新消息提醒 <span class="freqNow" id="freqNow" style="margin-left:auto">1条</span></div>
-      <div class="bd">
-        <div class="freqWrap">
-          <input type="range" id="thrPub" min="0" max="4" step="1" value="4" class="freqSlider">
-          <div class="freqTicks" id="freqTicks">
-            <span data-v="0">关</span><span data-v="1">20条</span><span data-v="2">10条</span>
-            <span data-v="3">5条</span><span data-v="4">1条</span>
-          </div>
-          <div class="freqHint" id="freqSub">累计到设定条数后刷新一次</div>
-        </div>
-      </div>
-    </div>
     <div class="card"><div class="bd" style="padding:11px">
       <button class="btn primary" id="sideAction">刷新</button>
       <div id="sideExtra"></div>
@@ -995,6 +1585,34 @@
   </aside>
 
   <main>
+    <div class="sheetHead">
+      <div class="shTitle">NKHUB · 本机工作单</div>
+      <div class="hright">
+        <div class="chip-status" id="srvChip"><i></i><span id="srvState">连接中…</span></div>
+        <div class="chip-status" id="liveChip" title="实时推送通道（绿色=已连接，开箱瞬间刷新）"><i></i><span id="liveState">实时·连接中</span></div>
+        <div class="hbtn" id="btnSettings">设置</div>
+        <div class="moreWrap">
+          <div class="hbtn" id="btnMore">更多</div>
+          <div class="moreMenu" id="moreMenu">
+            <div class="mi" data-act="notice"><span class="ico">📢</span>启动公告</div>
+            <div class="mi" data-act="doc"><span class="ico">📖</span>使用说明</div>
+            <div class="sep"></div>
+            <div class="mi" data-act="envcheck"><span class="ico">🩺</span>环境检测</div>
+            <div class="mi" data-act="plugins"><span class="ico">🧩</span>插件管理</div>
+            <div class="mi" data-act="export"><span class="ico">📤</span>导出物品排行 CSV</div>
+            <div class="mi" data-act="refreshnames"><span class="ico">🏷</span>刷新物品名（快，不扫内存）</div>
+            <div class="mi" data-act="refreshitems"><span class="ico">🧾</span>完整重建字典（扫内存）</div>
+            <div class="mi" data-act="dumptables"><span class="ico">🗃</span>从游戏数据表重建名字库</div>
+            <div class="mi" data-act="paths"><span class="ico">📁</span>数据目录</div>
+            <div class="sep"></div>
+            <div class="mi" data-act="reload"><span class="ico">🔄</span>重新加载界面</div>
+            <div class="mi" data-act="devtools"><span class="ico">🛠</span>开发者信息</div>
+            <div class="mi" data-act="about"><span class="ico">ℹ</span>关于奶块中枢</div>
+          </div>
+        </div>
+        <div class="hbtn gemHiBtn" id="btnGemHi" title="设置宝石词条的高亮颜色">宝石高亮</div>
+      </div>
+    </div>
     <!-- 总览 -->
     <section class="page on" id="page-home">
       <!-- 欢迎条：当前用户 + 数据时间 + 快捷入口 -->
@@ -1052,12 +1670,6 @@
       </div>
       <div class="panel">
         <div class="ph"><h3>账号清单</h3><span class="sub" id="accHint">点击「登录账号」或「密码」一键复制</span>
-          <label id="accAutoWrap" style="display:none;margin-left:12px;font-size:11.5px;color:var(--text-3);cursor:pointer">
-            <input type="checkbox" id="accAutoLogin" style="vertical-align:-2px;margin-right:4px">
-            自动上号（需游戏停在登录界面）
-          </label>
-          <button class="btn mini" id="btnCalib" style="display:none;width:auto;margin-left:8px">标定登录框</button>
-          <button class="btn mini" id="btnCalibClose" style="display:none;width:auto;margin-left:6px">标定公告×</button>
           <div class="right">
             <input type="text" id="accQ" placeholder="搜索账号/昵称" style="width:140px">
             <select id="accGroup" style="width:120px"><option value="all">全部分类</option></select>
@@ -1089,7 +1701,12 @@
         <div class="stat"><b id="chCount">-</b><span>箱子数量</span></div>
         <div class="stat"><b id="chTypes">-</b><span>物品种类</span></div>
         <div class="stat"><b id="chTotal">-</b><span>物品总件数</span></div>
-        <div class="stat"><b id="chCoord">-</b><span>当前箱子坐标</span></div>
+        <div class="stat statSw">
+          <label class="tgl swCard" title="启动软件时自动抓包箱子，并把抓到的箱子自动写进本页">
+            <input type="checkbox" id="setChestAuto"><i class="tg"></i><span class="tglTxt">开机自动抓包</span>
+          </label>
+          
+        </div>
       </div>
       <!-- v4.23：跨箱子搜索（物品 / 宝石 / 附魔），结果显示在哪个箱子里 -->
       <div class="panel" id="searchPanel">
@@ -1180,7 +1797,12 @@
         <div class="stat"><b id="cTotalMsg">-</b><span>消息总数</span></div>
         <div class="stat"><b id="cFiltered">-</b><span>当前筛选</span></div>
         <div class="stat"><b id="cUniq">-</b><span>独立玩家</span></div>
-        <div class="stat"><b id="cServers">-</b><span>覆盖服务器</span></div>
+        <div class="stat statSw">
+          <label class="tgl swCard" title="启动软件时自动抓包聊天">
+            <input type="checkbox" id="setChatAuto"><i class="tg"></i><span class="tglTxt">开机自动抓包</span>
+          </label>
+          
+        </div>
       </div>
 
       <div class="chatSplit">
@@ -1189,9 +1811,9 @@
           <div class="right">
             <input type="text" id="chatQ" placeholder="搜索消息/昵称" style="width:150px">
             <select id="chatSource" style="width:140px">
+              <option value="live">应用内采集</option>
               <option value="tail">日志实时跟踪</option>
               <option value="log">日志(一次性)</option>
-              <option value="live">应用内采集</option>
             </select>
             <select id="chatChannel" style="width:104px">
               <option value="all">全部频道</option>
@@ -1211,11 +1833,20 @@
             <tbody></tbody></table>
         </div>
       </div>
-      <!-- v4.10：右侧信息栏（参考聊天监视器）-->
+      <!-- v4.58：新消息提醒顶替原「区服状态」位置，区服状态已删除 -->
       <div class="chatSide">
-        <div class="panel">
-          <div class="ph"><h3>区服状态</h3><span class="sub" id="srvStatSub">—</span></div>
-          <div id="srvStatList" style="padding:10px 14px;font-size:11.5px;line-height:1.9"></div>
+        <div class="card" id="freqPanel">
+          <div class="hd">新消息提醒 <span class="freqNow" id="freqNow" style="margin-left:auto">1条</span></div>
+          <div class="bd">
+            <div class="freqWrap">
+              <input type="range" id="thrPub" min="0" max="4" step="1" value="4" class="freqSlider">
+              <div class="freqTicks" id="freqTicks">
+                <span data-v="0">关</span><span data-v="1">20条</span><span data-v="2">10条</span>
+                <span data-v="3">5条</span><span data-v="4">1条</span>
+              </div>
+              <div class="freqHint" id="freqSub">累计到设定条数后刷新一次</div>
+            </div>
+          </div>
         </div>
         <div class="panel">
           <div class="ph"><h3>历史记录搜索</h3></div>
@@ -1282,6 +1913,20 @@
                 <div class="tcName">装备镶嵌数据表</div>
                 <div class="tcDesc">成品与垫子属性对照，判断垫子是否必吞</div>
                 <div class="tcTag">镶嵌</div>
+              </div>
+              <div class="toolCard" data-tool="gemsim">
+                <div class="tcIcon"><img class="tcImg" src="/icon/items_w_t8_torso.png" alt="装备模拟"
+                  onerror="this.onerror=null;this.src='/icon/no_icon.png'"></div>
+                <div class="tcName">装备模拟</div>
+                <div class="tcDesc">模拟宝石镶嵌：随机生成或自定义宝石，看它顶掉哪一颗，还是随机替换</div>
+                <div class="tcTag">模拟</div>
+              </div>
+              <div class="toolCard" data-tool="catalog">
+                <div class="tcIcon"><img class="tcImg" src="/icon/bookshelf.png" alt="数据总览"
+                  onerror="this.onerror=null;this.src='/icon/no_icon.png'"></div>
+                <div class="tcName">奶块数据总览</div>
+                <div class="tcDesc">建材、装备、炼金、植物、食物、宝石……全部物品按类浏览与搜索</div>
+                <div class="tcTag">图鉴</div>
               </div>
             </div>
 
@@ -1361,6 +2006,27 @@
         </div>
 
 
+        <!-- 奶块数据总览（v0.14.0） -->
+        <div id="tool-catalog" style="display:none">
+          <div class="stats">
+            <div class="stat"><b id="catTotal">0</b><span>收录条目</span><span class="statSub">本机物品字典</span></div>
+            <div class="stat"><b id="catShown">0</b><span>当前筛选</span><span class="statSub" id="catShownSub">分类 / 搜索后</span></div>
+            <div class="stat"><b id="catCats">0</b><span>分类数</span><span class="statSub">见下方分类条</span></div>
+            <div class="stat"><b id="catNoIcon">0</b><span>缺图标</span><span class="statSub">显示占位图</span></div>
+          </div>
+          <div class="panel">
+            <div class="ph"><h3>物品图鉴</h3>
+              <span class="sub">按分类浏览 · 点条目看物品详情</span>
+              <div class="right">
+                <input type="text" id="catQ" placeholder="搜物品名 / 物品 id" style="width:220px">
+                <button class="btn mini" id="catQClear">清空</button>
+              </div></div>
+            <div class="catChips" id="catChips"></div>
+            <div class="catGrid" id="catGrid"></div>
+            <div class="catPager" id="catPager"></div>
+          </div>
+        </div>
+
         <!-- 装备镶嵌数据表 -->
         <div id="tool-phrases" style="display:none">
   <div class="panel">
@@ -1426,12 +2092,90 @@
 
           <div class="panel">
             <div class="ph"><h3>规则说明</h3><span class="sub">来源 nkwiki 宝石镶嵌计算器</span></div>
-            <div style="padding:12px 16px" class="giHelp">
-              <p>· 成品（待镶嵌）与垫子（已镶嵌）各有 <b>3</b> 个属性位，每颗宝石最多 <b>12</b> 点。</p>
-              <p>· 属性顺序与点数请与游戏内镶嵌界面<b>保持一致</b>。</p>
-              <p>· 垫子可被顶掉需同时满足：</p>
-              <p style="padding-left:18px">① 垫子的每个属性都被成品包含　② 垫子总点数 &lt; 成品总点数</p>
-              <p>· 全部垫子都不可顶掉时，说明没有必吞项，打宝石基本是随机上，不建议继续。</p>
+            <div class="giHelp">
+              <div>
+                <p>· 成品（待镶嵌）与垫子（已镶嵌）各有 <b>3</b> 个属性位，每颗宝石最多 <b>12</b> 点。</p>
+                <p>· 属性顺序与点数请与游戏内镶嵌界面<b>保持一致</b>。</p>
+                <p>· 全部垫子都不可顶掉时，说明没有必吞项，打宝石基本是随机上，不建议继续。</p>
+              </div>
+              <div>
+                <p>· 垫子可被顶掉需同时满足：</p>
+                <p class="giHelpSub">① 垫子的每个属性都被成品包含　② 垫子总点数 &lt; 成品总点数</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 装备模拟（v0.16.0） -->
+        <div id="tool-gemsim" style="display:none">
+          <div class="stats">
+            <div class="stat"><b id="gsHoles">3</b><span>装备孔位</span><span class="statSub">可切 2 / 3 孔</span></div>
+            <div class="stat"><b id="gsFilled">3/3</b><span>已镶嵌</span><span class="statSub">空孔优先填入</span></div>
+            <div class="stat"><b id="gsPoolCnt">0</b><span>宝石库存</span><span class="statSub">左侧存放区</span></div>
+            <div class="stat"><b id="gsRollCnt">0</b><span>镶嵌次数</span><span class="statSub" id="gsRollSub">顶掉 0 · 随机 0</span></div>
+          </div>
+
+          <div class="gsGrid">
+            <!-- 左：宝石存放区 -->
+            <div class="panel gsPoolPanel">
+              <div class="ph"><h3>宝石存放区</h3><span class="sub">点卡片选中，点「镶嵌」装到装备</span></div>
+              <div class="gsAddRow">
+                <button class="btn mini" data-gsadd="tri">＋ 三角</button>
+                <button class="btn mini" data-gsadd="quad">＋ 四角</button>
+                <button class="btn mini" data-gsadd="penta">＋ 五角</button>
+                <button class="btn mini" data-gsadd="random">＋ 随机</button>
+                <button class="btn mini primary" id="gsCustom">自定义…</button>
+              </div>
+              <div class="gsPoolList" id="gsPoolList"></div>
+            </div>
+
+            <!-- 中：装备 -->
+            <div class="panel gsEquipPanel">
+              <div class="ph"><h3>装备</h3><span class="sub" id="gsEquipSub">孔位 3 · 已镶嵌 3/3</span>
+                <div class="right">
+                  <button class="btn mini" id="gsFillRand">随机装备</button>
+                  <button class="btn mini" id="gsClearEquip">清空</button>
+                </div></div>
+              <div class="gsEquipHead">
+                <img class="gsEquipIc" src="/icon/items_w_t8_torso.png" alt=""
+                     onerror="this.onerror=null;this.src='/icon/no_icon.png'">
+                <div style="min-width:0;flex:1">
+                  <div class="gsEquipNm">演示装备<span class="gsTagMini">模拟</span></div>
+                  <div class="gsEquipSub">孔位可切 2 / 3；装备上的宝石按「镶嵌数据表」判定能否被顶掉</div>
+                </div>
+                <div class="gsEquipCtl">
+                  <div class="gsSeg" id="gsHoleSeg">
+                    <button data-holes="2">2 孔</button><button data-holes="3" class="on">3 孔</button>
+                  </div>
+                </div>
+              </div>
+              <div class="gsSlots" id="gsSlots"></div>
+              <div class="gsPending" id="gsPending"></div>
+            </div>
+          </div>
+
+          <div class="gsFoot">
+            <div class="panel">
+              <div class="ph"><h3>镶嵌记录</h3><span class="sub" id="gsLogSub">顶掉 / 随机替换 / 填入空孔都会记在这里</span>
+                <div class="right"><button class="btn mini" id="gsClearLog">清空记录</button></div></div>
+              <div class="gsLog" id="gsLog"></div>
+            </div>
+
+            <div class="panel">
+              <div class="ph"><h3>规则说明</h3><span class="sub">按「装备镶嵌数据表」的简化模型判定</span></div>
+              <div class="giHelp">
+                <div>
+                  <p>· 三角：单条 <b>1–3</b>、总值 ≤ <b>5</b>；四角：<b>2–6</b>、≤ <b>10</b>；五角：<b>3–6</b>、≤ <b>12</b>。</p>
+                  <p>· 每颗最多 <b>3</b> 条不同属性；三角只有 1 条属性时必定 3 点。「自定义」按类型校验。区间来自 591 颗真实宝石统计。</p>
+                  <p>· 有空孔先填入；孔满才判定顶掉。镶嵌后新宝石消失，被顶掉的旧宝石也消耗。</p>
+                </div>
+                <div>
+                  <p>· 原有宝石「可被顶掉」：每条属性都被新宝石包含，且总点数更少。</p>
+                  <p>· 全部不可顶掉 → 随机替换一颗。</p>
+                  <p>· 点「可顶掉」孔位可指定目标；不指定时按孔位顺序取第一颗。</p>
+                </div>
+              </div>
+              <div class="gsNote">* 区间来自游戏配置 + 抓包统计；顶掉 / 随机替换由服务器判定，此处为简化模拟。</div>
             </div>
           </div>
         </div>
@@ -1505,7 +2249,7 @@
 <!-- 弹窗：启动公告 -->
 <div class="modal" id="noticeModal">
   <div class="modalBox" style="width:640px;max-width:92vw">
-    <div class="mh"><h3>📢 启动公告</h3><span class="sub" id="noticeVer">v3.35</span><span class="x" id="noticeClose">✕</span></div>
+    <div class="mh"><h3>📢 启动公告</h3><span class="sub" id="noticeVer">v0.16.0</span><span class="x" id="noticeClose">✕</span></div>
     <div class="mbody ntBody">
       <div class="ntHero">
         <img src="/icon/items_christmas_fix_table.png" alt="">
@@ -1515,13 +2259,12 @@
         </div>
       </div>
 
-      <h4 class="ntH">本次更新（v4.36）</h4>
+      <h4 class="ntH">本次更新（v0.16.0）</h4>
       <ul class="ntList">
-        <li><b>箱子内容</b>：新增跨箱子搜索，能按物品名 / 宝石词条（如「锋矢5」）/ 附魔名搜，结果显示在哪个箱子。</li>
-        <li><b>箱子编辑</b>：列表「编辑」进入多选，点箱子即选中、再点取消，可批量改名 / 标色 / 删除。</li>
-        <li><b>物品详情</b>：宝石改成一颗一行铺开；传说装备显示 Ⅰ~Ⅴ 阶与专属技能；附魔按 T 级 / 戒指档显示数值。</li>
-        <li><b>百宝箱</b>：新增「玩家村庄查询」，输入 UID + 区服即可查村庄贡献。</li>
-        <li><b>修复</b>：杂货架不再被当成箱子记录；空箱子（0 件）现在也会记录；各页搜索不再互相干扰；总览页侧栏恢复全宽。</li>
+        <li><b>装备模拟</b>：百宝箱新增工具 —— 模拟宝石镶嵌：点左侧「＋ 三角 / 四角 / 五角 / 随机」生成宝石，直接看它会顶掉装备上的哪一颗。</li>
+        <li><b>装备模拟</b>：三角 / 四角 / 五角按真实数值区间随机（单条 1–3 / 2–6 / 3–6，总值 ≤5 / ≤10 / ≤12；三角只有 1 条属性时固定 3 点）；也可以自定义属性与点数，装备可在 2 孔 / 3 孔之间切换。</li>
+        <li><b>装备模拟</b>：装备上每颗宝石会标出「可顶掉 / 不可顶掉」，全部不可顶掉时按规则随机替换，每次结果都记在「镶嵌记录」里。</li>
+        <li><b>百宝箱</b>：工具入口改为 6 个卡片排布，窄窗口自动换行。</li>
       </ul>
 
       <h4 class="ntH">快速上手</h4>
@@ -1529,7 +2272,7 @@
         <li><b>账号管理</b>：直接可用，不需要登录（v3.34 起去掉了本地用户系统）。点「编辑模式」可增删改。</li>
         <li><b>箱子内容</b>：先用<b>百宝箱 → 数据采集</b>抓包，开箱后内容会自动记录。</li>
         <li><b>聊天分析</b>：左侧「刷新频率」只控制列表刷新速度，抓聊天要到数据采集里勾选「聊天」。</li>
-        <li><b>百宝箱</b>：宝石点数计算、装备镶嵌数据表等工具。</li>
+        <li><b>百宝箱</b>：宝石点数计算、装备镶嵌数据表、装备模拟等工具。</li>
       </ol>
 
       <h4 class="ntH">推荐网站</h4>
@@ -1651,15 +2394,10 @@
       <div class="setRow"><div class="lab2">关窗行为</div><div class="ctl">
         <label class="switchRow"><input type="checkbox" id="setTray"><span>关窗时最小化到托盘</span></label>
       </div></div>
-      <div class="setRow"><div class="lab2">开机自动抓包</div><div class="ctl">
-        <label class="switchRow"><input type="checkbox" id="setAutoCapture"><span>启动软件就自动抓包（箱子＋聊天）</span></label>
-      </div></div>
-      <div class="setRow"><div class="lab2">抓包自动导入</div><div class="ctl">
-        <label class="switchRow"><input type="checkbox" id="setAutoImport"><span>抓到箱子后自动写进「箱子内容」</span></label>
-      </div></div>
       <div class="setRow"><div class="lab2">当前区服</div><div class="ctl">
-        <input type="text" id="setServerName" list="serverNameList" placeholder="如：无尽之海（聊天归属用）" style="width:100%">
+        <input type="text" id="setServerName" list="serverNameList" placeholder="留空 = 自动识别（按聊天报文 f10）" style="width:100%">
         <datalist id="serverNameList"></datalist>
+        <div class="hint" style="margin-top:6px;font-size:11px;color:var(--text-3)">v4.59 起自动识别每个玩家所在区服；这里只用于报文没带区服时兜底</div>
       </div></div>
       <div class="setRow"><div class="lab2">数据目录</div><div class="ctl"><span class="mono">%APPDATA%\NkHub\data\</span></div></div>
       <div class="setRow"><div class="lab2">版本</div><div class="ctl">
@@ -1680,16 +2418,17 @@
   </div>
 </div>
 
-<!-- 弹窗：宝石高亮 -->
+<!-- 弹窗：宝石高亮（外观与「选择宝石属性」选择器一致） -->
 <div class="modal" id="gemHiModal">
-  <div class="modalBox" style="width:520px">
-    <div class="mh"><h3>宝石高亮</h3><span class="sub">点词条选颜色</span><span class="x" id="gemHiClose">✕</span></div>
+  <div class="modalBox gemHiBox">
+    <div class="mh gemHiHd"><h3>宝石高亮</h3><span class="sub">点词条选颜色</span><span class="x" id="gemHiClose">✕</span></div>
     <div class="mbody">
-      <div class="gemtabs" id="gemTabs"></div>
-      <input type="text" id="gemHiSearch" placeholder="搜索词条" style="margin-bottom:8px">
-      <div id="gemHiList" class="gemchips"></div>
+      <select id="gemHiFilter" class="giPickFilter">
+        <option value="all">全部属性</option>
+      </select>
+      <div id="gemHiBody"></div>
     </div>
-    <div class="mfoot">
+    <div class="mfoot gemHiFt">
       <button class="btn" id="gemHiClear">清除全部</button>
       <button class="btn primary" id="gemHiDone" style="margin-left:auto">完成</button>
     </div>
@@ -1721,6 +2460,23 @@
     <div class="mfoot">
       <button class="btn" id="giPickClear">清空此位</button>
       <button class="btn" id="giPickCancel" style="margin-left:auto">取消</button>
+    </div>
+  </div>
+</div>
+<!-- 弹窗：自定义宝石（装备模拟） -->
+<div class="modal" id="gsEditor">
+  <div class="modalBox gsEdBox">
+    <div class="mh"><h3>自定义宝石</h3><span class="sub">选类型 + 属性，按规则校验</span><span class="x" id="gsEdClose">✕</span></div>
+    <div class="mbody">
+      <div class="gsEdType" id="gsEdType"></div>
+      <div class="gsEdRows" id="gsEdRows"></div>
+      <div class="gsEdHint" id="gsEdHint"></div>
+      <div class="gsEdErr" id="gsEdErr"></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn" id="gsEdRand">随机填充</button>
+      <button class="btn" id="gsEdCancel" style="margin-left:auto">取消</button>
+      <button class="btn primary" id="gsEdAdd">加入存放区</button>
     </div>
   </div>
 </div>
@@ -1762,8 +2518,11 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('on'), 2400);
 }
 
+// 图标 URL 的缓存键：WebView2 会把占位图按 24h 缓存住，图标修好后同 URL 仍拿旧的空槽，
+// 所以 URL 上带一个键；以后替换图标资源时 bump 这个值即可强制刷新。
+const ICON_CACHE_KEY = '20261113a';
 function ico(name, size) {
-  const src = '/icon/' + encodeURIComponent(name || 'no_icon.png');
+  const src = '/icon/' + encodeURIComponent(name || 'no_icon.png') + '?k=' + ICON_CACHE_KEY;
   // 注意：不传 size 时不能写 inline width/height，否则会盖掉 applyIconSize 设置的 CSS 变量，
   // 导致「设置 → 图标大小」完全无效（这是之前的 BUG）。
   const st = size ? (' style="width:' + size + 'px;height:' + size + 'px"') : '';
@@ -1798,7 +2557,6 @@ function applyIconSize(px) {
 const GEM_PALETTE = [{hex:'#e9c97c',name:'金'},{hex:'#c792ea',name:'紫'},{hex:'#7cb3ff',name:'蓝'},{hex:'',name:'无'}];
 let gemHi = {};
 let gemDefs = [];
-let gemJobFilter = 'all';
 const JOB_ORDER = ['骑士','弓箭手','魔导师','召唤师','龙骑士','影刃','猎魔人','占星师'];
 
 function loadGemHi() {
@@ -1941,45 +2699,86 @@ function ensureGemDefs() {
   return gemDefsLoading;
 }
 
-/* 宝石高亮面板 */
+/* 宝石高亮面板（v4.59：分组/外观对齐「选择宝石属性」选择器） */
+let gemHiCats = null;          // /api/gem/inlay/meta 的分类：物理输出/法师输出/骑士/治疗/其他
+let gemHiCatsLoading = null;
+let gemHiCatsError = false;
+function ensureGemHiCats() {
+  if (gemHiCats && gemHiCats.length) return Promise.resolve(gemHiCats);
+  if (giMeta && Array.isArray(giMeta.categories) && giMeta.categories.length) {
+    gemHiCats = giMeta.categories;       // 百宝箱里已经拉过就直接复用
+    return Promise.resolve(gemHiCats);
+  }
+  if (gemHiCatsLoading) return gemHiCatsLoading;
+  gemHiCatsError = false;
+  gemHiCatsLoading = api('/api/gem/inlay/meta').then(d => {
+    gemHiCats = (d && Array.isArray(d.categories)) ? d.categories : [];
+    if (!gemHiCats.length) { gemHiCatsLoading = null; gemHiCatsError = true; }
+    return gemHiCats;
+  }).catch(() => { gemHiCatsLoading = null; gemHiCatsError = true; return []; });
+  return gemHiCatsLoading;
+}
+
 function openGemHi() {
-  ensureGemDefs().then(() => renderGemHiList()).catch(() => {});
+  ensureGemDefs().catch(() => {});
+  ensureGemHiCats().then(() => { renderGemHiFilter(); renderGemHiList(); }).catch(() => {});
+  renderGemHiFilter();
   renderGemHiList();
   $('#gemHiModal').classList.add('on');
 }
 
+function renderGemHiFilter() {
+  const sel = $('#gemHiFilter');
+  if (!sel) return;
+  const cur = sel.value || 'all';
+  sel.innerHTML = '<option value="all">全部属性</option>' +
+    (gemHiCats || []).map(c => '<option value="' + esc(c.name) + '">' + esc(c.name) + '</option>').join('');
+  sel.value = (gemHiCats || []).some(c => c.name === cur) ? cur : 'all';
+}
+
+function gemHiChipHtml(name) {
+  const c = gemHi[name] || '';
+  return '<span class="giChip gemHiChip' + (c ? ' on' : '') + '" data-n="' + esc(name) + '"' +
+    (c ? ' style="border-color:' + c + ';color:' + c + ';background:' + c + '26"' : '') +
+    '>' + esc(name) + '</span>';
+}
+
 function renderGemHiList() {
-  const jobs = ['all', '通用'].concat(JOB_ORDER);
-  $('#gemTabs').innerHTML = jobs.map(j =>
-    '<button class="gtab' + (gemJobFilter === j ? ' on' : '') + '" data-j="' + esc(j) + '">' +
-    (j === 'all' ? '全部' : esc(j)) + '</button>').join('');
-  $$('#gemTabs .gtab').forEach(b => b.onclick = () => { gemJobFilter = b.dataset.j; renderGemHiList(); });
-
-  const kw = (($('#gemHiSearch') || {}).value || '').trim();
-  let list = gemDefs.filter(d => {
-    if (gemJobFilter !== 'all' && d.job !== gemJobFilter) return false;
-    if (kw && (d.name || '').indexOf(kw) < 0) return false;
-    return true;
-  });
-  const byJob = {};
-  list.forEach(d => { const j = d.job || '通用'; (byJob[j] = byJob[j] || []).push(d); });
-  const order = ['通用'].concat(JOB_ORDER);
+  const box = $('#gemHiBody');
+  if (!box) return;
+  const cats = gemHiCats || [];
+  const cat = ($('#gemHiFilter') || {}).value || 'all';
+  if (!cats.length) {
+    box.innerHTML = '<div class="hint" style="padding:16px;text-align:center">' +
+      (gemHiCatsError ? '分类表没读到（gem_inlay.json），稍后重试' : '正在读取分类…') + '</div>';
+    return;
+  }
+  const known = {};
+  cats.forEach(c => (c.gems || []).forEach(g => { known[g] = 1; }));
   let h = '';
-  order.forEach(j => {
-    const arr = byJob[j];
-    if (!arr || !arr.length) return;
-    h += '<div class="ghead"><span class="' + (j === '通用' ? 'ctag' : 'jtag') + '">' + esc(j) +
-         '</span><span class="gcnt">' + arr.length + ' 个</span></div>';
-    h += '<div class="gemchips">' + arr.map(d => {
-      const c = gemHi[d.name];
-      return '<span class="gchip' + (c ? ' on' : '') + '" data-n="' + esc(d.name) + '"' +
-        (c ? ' style="background:' + c + '2e;border-color:' + c + ';color:' + c + '"' : '') +
-        '>' + esc(d.name) + '</span>';
-    }).join('') + '</div>';
+  cats.forEach(c => {
+    if (cat !== 'all' && cat !== c.name) return;
+    const gems = c.gems || [];
+    if (!gems.length) return;
+    h += '<div class="giCat"><div class="giCatHd gemHiCatHd">' + esc(c.name) +
+      '<span class="gemHiCnt">' + gems.length + ' 个</span></div><div class="giCatChips">' +
+      gems.map(gemHiChipHtml).join('') + '</div></div>';
   });
-  $('#gemHiList').innerHTML = h || '<div class="hint">没有匹配的词条</div>';
-
-  $$('#gemHiList .gchip').forEach(chip => chip.onclick = (ev) => showGemPicker(ev, chip.dataset.n));
+  // 兜底：词条表里有、分类表没收录的（正常情况下 0 条）
+  const extra = gemDefs.map(d => d.name).filter(n => n && !known[n]);
+  if (extra.length && cat === 'all') {
+    h += '<div class="giCat"><div class="giCatHd gemHiCatHd">未分类' +
+      '<span class="gemHiCnt">' + extra.length + ' 个</span></div><div class="giCatChips">' +
+      extra.map(gemHiChipHtml).join('') + '</div></div>';
+  }
+  h += '<div class="gemHiTip">点词条选颜色：' +
+    '<b style="color:#e9c97c">金</b> / <b style="color:#c792ea">紫</b> / ' +
+    '<b style="color:#7cb3ff">蓝</b> / 无。设置后箱子页和宝石属性选择器里的同一词条都按这个颜色高亮。</div>';
+  box.innerHTML = h;
+  $$('#gemHiBody .gemHiChip').forEach(chip => chip.onclick = (ev) => {
+    ev.stopPropagation();          // 不冒泡到 document，否则下面的“点外面收起”会立刻关掉选色板
+    showGemPicker(ev, chip.dataset.n);
+  });
 }
 
 function showGemPicker(ev, name) {
@@ -1990,8 +2789,10 @@ function showGemPicker(ev, name) {
     '>' + c.name + '</span>').join('');
   p.style.display = 'flex';
   const r = ev.target.getBoundingClientRect();
+  const ph = p.offsetHeight || 44;
   p.style.left = Math.min(window.innerWidth - 210, Math.max(8, r.left)) + 'px';
-  p.style.top = (r.bottom + 6) + 'px';
+  p.style.top = ((r.bottom + 6 + ph > window.innerHeight - 8)
+    ? Math.max(8, r.top - ph - 6) : (r.bottom + 6)) + 'px';
   p.querySelectorAll('.gpick').forEach(g => g.onclick = (e2) => {
     e2.stopPropagation();
     const hex = g.dataset.hex;
@@ -2003,11 +2804,20 @@ function showGemPicker(ev, name) {
 }
 
 /* ==================== 物品渲染 ==================== */
-function itemMeta(r) {
+/* v0.15.3：单箱视图的主行把附魔放到物品列中部（原来挤在名字下面，右侧一大片空区没人用）
+   v0.15.4：不再显示「附魔」二字，属性拆成独立 span（窄窗按每行两条排，见 .enlist 媒体查询） */
+function enchantBlockHtml(r) {
+  if (!r.enchants || !r.enchants.length) return '';
+  return '<div class="encol"><div class="enlist">' +
+    r.enchants.map(e => '<span>' + esc(e.name) + '</span>').join('') + '</div></div>';
+}
+function itemMeta(r, skipEnchant) {
   let h = '';
   // v0.10.13：词条已从 field6（重复）正确解析，名字取自 enchant_map（带等级，如 坚固Ⅲ）
-  if (r.enchants && r.enchants.length)
-    h += '<div class="meta en">附魔 ' + r.enchants.map(e => esc(e.name)).join(' ') + '</div>';
+  // v0.15.3：单箱视图主行传 skipEnchant=true，附魔改由 enchantBlockHtml() 渲染到物品列中部
+  // v0.15.4：去掉「附魔」二字，只留属性本身
+  if (!skipEnchant && r.enchants && r.enchants.length)
+    h += '<div class="meta en">' + r.enchants.map(e => esc(e.name)).join(' ') + '</div>';
   // v0.10.13：耐久按 v2.2 显示原值（数字越大越破），后面跟一条「剩余」进度条
   if (r.durableWorn > 0) {
     const left = Math.max(0, 65535 - r.durableWorn);
@@ -2025,10 +2835,10 @@ function itemMeta(r) {
 }
 function itemCell(r) {
   const unknown = !r.name || r.name === r.itemId;
-  return '<td class="cellName">' + ico(r.icon) +
+  return '<td class="cellName"><div class="icell">' + ico(r.icon) +
          '<div class="namewrap"><div class="nm">' + esc(unknown ? '未知道具' : r.name) + '</div>' +
          (unknown ? '<div class="meta" style="opacity:.65">' + esc(r.itemId || '') + '</div>' : '') +
-         itemMeta(r) + '</div></td>';
+         itemMeta(r, true) + '</div>' + enchantBlockHtml(r) + '</div></td>';
 }
 /* v4.18：宝石行渲染（列表列与物品详情共用） */
 function gemRowsHtml(gemList, opts) {
@@ -2272,6 +3082,19 @@ function switchTab(tab) {
   if (tab === 'box') closeBoxTool();
   if (tab === 'mod') { renderBuiltinPlugins(); loadModules(); }
   routeSide();
+  moveNavPill();
+}
+
+/** 选中药丸跟着页签走：位置用浏览器的 offsetTop，过冲靠 CSS 的 spring 曲线 */
+function moveNavPill() {
+  const nav = document.getElementById('nav');
+  const pill = document.getElementById('navPill');
+  if (!nav || !pill) return;
+  const btn = nav.querySelector('button.on');
+  if (!btn) { pill.style.opacity = '0'; return; }
+  pill.style.opacity = '1';
+  pill.style.height = btn.offsetHeight + 'px';
+  pill.style.transform = 'translateY(' + btn.offsetTop + 'px)';
 }
 
 function goTab(tab) {
@@ -2286,6 +3109,7 @@ function goTab(tab) {
   if (current === 'box') closeBoxTool();
   if (current === 'mod') { renderBuiltinPlugins(); loadModules(); }
   routeSide();
+  moveNavPill();
 }
 
 $$('#nav button').forEach(b => {
@@ -2300,6 +3124,17 @@ $$('#nav button').forEach(b => {
   b.onclick = () => goTab(tab);
 });
 
+/* 选中药丸首次定位：字体/布局稳定后再量一次，窗口变化时跟随
+   （Node 里的 UI 自检没有 rAF / window，这里做兜底） */
+if (typeof requestAnimationFrame === 'function') {
+  requestAnimationFrame(function(){ moveNavPill(); requestAnimationFrame(moveNavPill); });
+} else {
+  try { moveNavPill(); } catch (e) {}
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('resize', function(){ moveNavPill(); });
+}
+
 /* ==================== 侧栏 ==================== */
 let chestList = [];
 let curChest = null;
@@ -2307,11 +3142,12 @@ let accGroups = ['主号','挂机号','江团号'];
 
 function routeSide() {
   if (current === 'acc') loadAccounts();
-  // v4.24：总览页不显示左栏；隐藏 aside 时网格要一起改成单列，否则 main 会被挤进 272px 的第一列
+  // v4.58：账号 / 聊天 / 百宝箱页的左侧栏已删除，只有箱子页和插件页保留侧栏
+  const showSide = (current === 'chest' || current === 'mod');
   const side = document.querySelector('.side');
   const shell = document.querySelector('.shell');
-  if (side) side.style.display = (current === 'home') ? 'none' : '';
-  if (shell) shell.classList.toggle('noSide', current === 'home');
+  if (side) side.style.display = showSide ? '' : 'none';
+  if (shell) shell.classList.toggle('noSide', !showSide);
   const cf = $('#chestFilter');
   if (cf) cf.style.display = (current === 'chest') ? '' : 'none';
   const ceb = $('#btnChestEdit');
@@ -2319,11 +3155,8 @@ function routeSide() {
   if (current !== 'chest' && chestEditMode) { chestEditMode = false; selChests.clear(); }
   const cbar = $('#chestEditBar');
   if (cbar) cbar.style.display = (current === 'chest' && chestEditMode) ? 'flex' : 'none';
-  const titles = {home:'', acc:'账号分组', chest:'箱子列表', chat:'日志设置', box:'百宝箱工具', mod:'插件'};
+  const titles = {chest:'箱子列表', mod:'插件'};
   $('#sideTitle').textContent = titles[current] || '列表';
-  // 刷新频率只在聊天页显示
-  const fp = $('#freqPanel');
-  if (fp) fp.style.display = (current === 'chat') ? '' : 'none';
   if (current === 'mod') {
     const sl = $('#sideList');
     if (sl) sl.innerHTML = '<div class="empty" style="padding:14px;font-size:11.5px;color:var(--text-3)">插件列表在右侧，可单独启停 / 卸载</div>';
@@ -2331,31 +3164,11 @@ function routeSide() {
     $('#sideAction').onclick = loadModules;
     return;
   }
-  if (current === 'acc') { renderAccSide(); return; }
-  if (current === 'chest') { renderChestSide(); return; }
-  if (current === 'chat') { renderChatSide(); return; }
-  renderBoxSide();
+  if (current === 'chest') renderChestSide();
 }
 
 // v4.23：总览页的「物品分类」侧栏已删除；这个值只给 loadRank 的默认过滤用
 let homeRankFilter = 'all';
-
-function renderAccSide() {
-  if (current !== 'acc') return;    // 只在账号页动侧栏
-  const gl = ['全部'].concat(accGroups);
-  $('#sideList').innerHTML = gl.map(g =>
-    '<div class="li" data-g="' + esc(g) + '"><div class="t">' + esc(g) + '</div><div class="s">点击筛选</div></div>').join('');
-  $$('#sideList .li').forEach(li => li.onclick = () => {
-    const g = li.dataset.g;
-    const sel = $('#accGroup');
-    if (sel) sel.value = (g === '全部') ? 'all' : g;
-    $$('#sideList .li').forEach(x => x.classList.remove('on'));
-    li.classList.add('on');
-    loadAccounts();
-  });
-  $('#sideAction').textContent = '刷新账号';
-  $('#sideAction').onclick = () => loadAccounts();
-}
 
 const selChests = new Set();
 
@@ -2426,53 +3239,6 @@ async function chestBatch(fn, label) {
     await fn(coords);
     await loadChests();
   } catch(e) { toast(label + '失败：' + e.message); }
-}
-
-function renderChatSide() {
-  if (current !== 'chat') return;   // 只在聊天页动侧栏
-  $('#sideList').innerHTML =
-    '<div style="padding:4px 2px">' +
-      '<div class="lab">日志目录</div>' +
-      '<input type="text" id="chatDir" placeholder="留空则使用默认目录">' +
-      '<div style="height:10px"></div>' +
-      '<button class="btn primary" id="btnChatLoad">载入 / 刷新日志</button>' +
-    '</div>';
-  $('#sideAction').textContent = '载入日志';
-  $('#sideAction').onclick = () => { const b = $('#btnChatLoad'); if (b) b.click(); };
-  const b = $('#btnChatLoad');
-  if (b) b.onclick = async () => {
-    const dir = ($('#chatDir').value || '').trim();
-    try {
-      const r = await post('/api/chat/load', { dir: dir });
-      toast(r.message || '已载入');
-      loadChat();
-      loadOverview();
-    } catch(e) { toast('载入失败：' + e.message); }
-  };
-
-  // 回填后端默认目录（避免在 HTML 里硬编码 C:\\Users\\<用户名>\\...）
-  (async () => {
-    try {
-      const s = await api('/api/settings');
-      const inp = $('#chatDir');
-      if (inp && !inp.value && s && s.chatDir) inp.placeholder = s.chatDir;
-    } catch(e) {}
-  })();
-}
-
-function renderBoxSide() {
-  if (current !== 'box') return;    // 只在百宝箱页动侧栏
-  const items = [];   // v3.47：抓包改为开机自动，「数据采集 / 已采集箱子」入口移除
-  $('#sideList').innerHTML = items.map(it =>
-    '<div class="li" data-k="' + it.k + '"><div class="t"><span><img class="liIc" src="/icon/' + it.im + '"> ' + it.t + '</span></div><div class="s">' + it.s + '</div></div>').join('') +
-'';
-  $$('#sideList .li').forEach(li => li.onclick = () => {
-    $$('#sideList .li').forEach(x => x.classList.remove('on'));
-    li.classList.add('on');
-    openBoxTool(li.dataset.k);
-  });
-  $('#sideAction').textContent = '返回工具列表';
-  $('#sideAction').onclick = () => { closeBoxTool(); renderBoxSide(); };
 }
 
 /* ==================== 总览 ==================== */
@@ -2672,6 +3438,7 @@ async function jumpToItem(r) {
   await loadChestItems();
   const tb = $('#tChest tbody');
   if (!tb) return;
+  let hit = false;
   tb.querySelectorAll('tr.grpKid').forEach(tr => {
     const slotTd = tr.querySelector('td');
     if (!slotTd || Number(String(slotTd.textContent).trim()) !== Number(r.slot)) return;
@@ -2680,7 +3447,22 @@ async function jumpToItem(r) {
     tr.scrollIntoView({ block: 'center' });
     tr.style.outline = '2px solid var(--gold)';
     setTimeout(() => { tr.style.outline = ''; }, 2400);
+    hit = true;
   });
+  // v0.15.4：1 格的物品没有子行，直接高亮主行（以前这里会找不到目标、什么都不标）
+  if (!hit) {
+    const groups = window.__chestGroups || [];
+    tb.querySelectorAll('tr.grpRow').forEach(tr => {
+      if (hit) return;
+      const g = groups[Number(tr.dataset.g)];
+      if (!g || !g.slots || g.slots.length !== 1) return;
+      if (Number(g.slots[0].slot) !== Number(r.slot)) return;
+      tr.scrollIntoView({ block: 'center' });
+      tr.style.outline = '2px solid var(--gold)';
+      setTimeout(() => { tr.style.outline = ''; }, 2400);
+      hit = true;
+    });
+  }
 }
 
 async function findItem(itemId) {
@@ -2853,7 +3635,8 @@ async function loadAccounts() {
     const acc = accCache[Number(b.closest('tr').dataset.idx)];
     b.disabled = true;
     try {
-      const auto = $('#accAutoLogin') && $('#accAutoLogin').checked;
+      // v4.57：上号一律走“窗口消息全自动”流程（原来的“自动上号”勾选框已删）
+      const auto = true;
       // v0.10.02：密码不在页面里，上号时按需取
       let pwd = acc.password || '';
       if (!pwd || pwd.indexOf('••') >= 0) {
@@ -3010,7 +3793,6 @@ function renderChestStats() {
   const total = chestList.reduce((a, c) => a + c.itemEntries, 0);
   $('#chTypes').textContent = nf(total);
   $('#chTotal').textContent = nf(chestList.reduce((a, c) => a + (c.slotCount || 0), 0));
-  $('#chCoord').textContent = curChest ? curChest.coord : '-';
 }
 
 function switchChestView(v) {
@@ -3113,7 +3895,6 @@ async function loadChestItems() {
   const coord = curChest.coord;
   const seq = ++_itemsSeq;
   renderChestChange();
-  $('#chCoord').textContent = coord;
   if ($('#chEditName')) $('#chEditName').textContent = (curChest.label || '（无标签）') + ' @ ' + coord;
   $('#chestSub').textContent = '当前：' + (curChest.label || '') + ' @ ' + coord;
   let rows = [];
@@ -3153,14 +3934,17 @@ async function loadChestItems() {
     const stacks = stackable ? Math.floor(g.total / 99) : 0;
     const stackTag = stacks > 0 ? ' <span class="tag y" style="font-size:10px">(' + stacks + '/组)</span>' : '';
     const gem = gemCell(g.slots[0]);
-    const head = '<tr class="grpRow" data-g="' + i + '" data-k="' + esc(g.rep.itemId || g.rep.name || ('s' + i)) + '" style="cursor:pointer">' +
+    // v0.15.4：1 格的物品没有可展开的「子行」——展开出来的还是同一件物品的重复信息
+    const expandable = g.slots.length > 1;
+    const head = '<tr class="grpRow" data-g="' + i + '"' + (expandable ? ' data-exp="1"' : '') +
+      ' data-k="' + esc(g.rep.itemId || g.rep.name || ('s' + i)) + '" style="cursor:' + (expandable ? 'pointer' : 'default') + '">' +
       '<td class="num">' + g.slots.length + ' 格</td>' +
       itemCell(g.rep) +
       '<td class="num">' + nf(g.total) + stackTag + '</td>' +
       '<td class="num" style="color:var(--gold);font-size:11.5px">' +
         (isStackable(g.rep.itemId, g.total) ? groupText(g.total) : '<span style="color:var(--text-3)">—</span>') + '</td>' +
       gem + '</tr>';
-    const kids = g.slots.map(r =>
+    const kids = !expandable ? '' : g.slots.map(r =>
       '<tr class="grpKid" data-p="' + i + '" data-k="' + esc(g.rep.itemId || g.rep.name || ('s' + i)) + '" style="display:none;background:rgba(0,0,0,.18)">' +
         '<td class="num" style="color:var(--text-3)">' + r.slot + '</td>' +
         '<td class="cellName" style="padding-left:26px"><span class="nm" style="font-weight:400">' +
@@ -3184,7 +3968,8 @@ async function loadChestItems() {
       if (g && g.slots && g.slots[0]) showItemDetail(g.slots[0]);
     };
   });
-  tb.querySelectorAll('tr.grpRow').forEach(tr => {
+  // v0.15.4：只有带子行的主行才响应展开，1 格的物品点了不再展开重复行
+  tb.querySelectorAll('tr.grpRow[data-exp="1"]').forEach(tr => {
     const key = tr.dataset.k;
     if (expandedGroups.has(key)) {
       tr.dataset.open = '1';
@@ -3198,7 +3983,7 @@ async function loadChestItems() {
       applyGroupOpen(tb, key, open);
     };
   });
-  tb.querySelectorAll('tr.grpRow').forEach(tr => {
+  tb.querySelectorAll('tr.grpRow[data-exp="1"]').forEach(tr => {
     if (tr.dataset.open === '1') applyGroupOpen(tb, tr.dataset.k, true);
   });
 }
@@ -3296,37 +4081,40 @@ function bindChestEdit() {
 }
 
 /* ==================== 杂项设置：自动导入 / 当前区服（v3.40） ==================== */
-const SERVERS = ['无尽之海','缥缈之峰','遗忘之境','铭心之界','轻云之月','暗涌之泉',
-                 '生命之树','拉普达','旷野之原','参天之林','绽放之花','应许之地'];
+const SERVERS = ['应许之地','魔女小樱','拉普达','怨灵武士','阿努比斯','生命之树','遗忘之境','无尽之海',
+                 '缥缈之峰','绽放之花','铭心之界','旷野之原','参天之林','暗涌之泉','轻云之月','流风之雪'];
 
 async function loadMiscSettings() {
-  const ai = $('#setAutoImport'), sn = $('#setServerName');
-  if (!ai && !sn) return;
+  const ca = $('#setChestAuto'), cha = $('#setChatAuto'), sn = $('#setServerName');
+  if (!ca && !cha && !sn) return;
   try {
     const s2 = await api('/api/settings');
-    if (ai) ai.checked = !(s2 && s2.autoImportChest === false);
-    const ac = $('#setAutoCapture');
-    if (ac) ac.checked = !(s2 && s2.autoCapture === false);
+    if (ca) ca.checked = !(s2 && s2.autoCaptureChest === false);
+    if (cha) cha.checked = !(s2 && s2.autoCaptureChat === false);
     if (sn) sn.value = (s2 && s2.serverName) || '';
-  } catch(e) { if (ai) ai.checked = true; }
+  } catch(e) { if (ca) ca.checked = true; if (cha) cha.checked = true; }
   const dl = $('#serverNameList');
   if (dl && !dl.innerHTML) dl.innerHTML = SERVERS.map(x => '<option value="' + x + '">').join('');
 }
 
 function bindMiscSettings() {
   loadMiscSettings();
-  const ai = $('#setAutoImport');
-  if (ai) ai.onchange = async () => {
+  const ca = $('#setChestAuto');
+  if (ca) ca.onchange = async () => {
     try {
-      const r = await post('/api/settings/save', { autoImportChest: ai.checked });
-      toast(r.ok ? (ai.checked ? '已开启自动导入' : '已关闭自动导入') : (r.message || '保存失败'));
+      // v0.14.0：箱子页的开关同时管「开机自动抓箱子」和「抓到后自动导入」
+      const r = await post('/api/settings/save', { autoCaptureChest: ca.checked, autoImportChest: ca.checked });
+      // v0.14.0：服务端会立刻切抓包范围，把结果一起提示（例如没管理员权限抓不了包）
+      toast(r.ok ? (ca.checked ? '箱子：已接入抓包' : '箱子：已停止收数据') + (r.capture ? '｜' + r.capture : '') : (r.message || '保存失败'));
+      pollCap();
     } catch(e) { toast('保存失败：' + e.message); }
   };
-  const ac = $('#setAutoCapture');
-  if (ac) ac.onchange = async () => {
+  const cha = $('#setChatAuto');
+  if (cha) cha.onchange = async () => {
     try {
-      const r = await post('/api/settings/save', { autoCapture: ac.checked });
-      toast(r.ok ? (ac.checked ? '已开启：启动即自动抓包' : '已关闭开机抓包') : (r.message || '保存失败'));
+      const r = await post('/api/settings/save', { autoCaptureChat: cha.checked });
+      toast(r.ok ? (cha.checked ? '聊天：已接入抓包' : '聊天：已停止收数据') + (r.capture ? '｜' + r.capture : '') : (r.message || '保存失败'));
+      pollCap();
     } catch(e) { toast('保存失败：' + e.message); }
   };
   const sn = $('#setServerName');
@@ -3342,7 +4130,7 @@ function bindMiscSettings() {
 const BUILTIN_PLUGINS = [
   { id: 'chest', name: '箱子内容', tab: 'chest', desc: '抓包自动记录的箱子与物品明细', mobileOff: true },
   { id: 'chat',  name: '聊天分析', tab: 'chat',  desc: '公屏/附近聊天汇总、筛选与统计', mobileOff: true },
-  { id: 'box',   name: '百宝箱',   tab: 'box',   desc: '宝石点数计算、装备镶嵌数据表' },
+  { id: 'box',   name: '百宝箱',   tab: 'box',   desc: '宝石点数计算、装备镶嵌数据表、数据总览' },
   // v4.16：一键上号归到「插件」，不再算内置插件
   { id: 'quicklogin', name: '一键上号', tab: '', defaultOff: true, isPlugin: true,
     desc: '账号管理每行加「上号」按钮：复制账号密码并把游戏切到前台', mobileOff: true }
@@ -3457,40 +4245,11 @@ async function openEnvCheck() {
   if (rf) rf.onclick = () => openEnvCheck();
 }
 
-/** v3.98：标定 4399 账号输入框位置（3 秒后取鼠标坐标） */
-async function startCalibrate(which) {
-  const what = which === 'close' ? '游戏公告右上角的 ×' : '「4399用户名」输入框';
-  toast('3 秒内把鼠标移到' + what + '上，保持不动…');
-  await new Promise(r => setTimeout(r, 3000));
-  try {
-    const p = await api('/api/login/cursor');
-    const r = await post('/api/login/setpos', { which, x: p.x, y: p.y });
-    toast(r.message || '已记录');
-  } catch(e) { toast('标定失败：' + e.message); }
-}
-
-/** v3.95：一键上号——插件的列随开关增减 */
+/** v4.57：一键上号——只保留“上号”列；自动上号/标定已由窗口消息方案取代，设置项删掉 */
 function applyQuickLogin() {
   const on = pluginOn('quicklogin');
   const th = $('#thLogin');
   if (th) th.style.display = on ? '' : 'none';
-  const wrap = $('#accAutoWrap');
-  if (wrap) wrap.style.display = on ? '' : 'none';
-  const cb = $('#accAutoLogin');
-  if (cb) {
-    cb.checked = Number(getSetting('qloginAuto', 0)) === 1;
-    cb.onchange = () => setSetting('qloginAuto', cb.checked ? 1 : 0);
-  }
-  const bc = $('#btnCalib');
-  if (bc) {
-    bc.style.display = on ? '' : 'none';
-    bc.onclick = () => startCalibrate('acc');
-  }
-  const bcl = $('#btnCalibClose');
-  if (bcl) {
-    bcl.style.display = on ? '' : 'none';
-    bcl.onclick = () => startCalibrate('close');
-  }
   loadAccounts();          // 列数变了，必须重渲染，否则按钮不会出现
 }
 
@@ -3967,14 +4726,9 @@ function chatQuery() {
   const kw = (($('#chatQ') || {}).value || '').trim();
   const ch = ($('#chatChannel') || {}).value || 'all';
   const sv = ($('#chatServer') || {}).value || 'all';
-  const dirEl = $('#chatDir');
-  const dir = dirEl ? (dirEl.value || '').trim() : '';
-  let qs = 'limit=1500&q=' + encodeURIComponent(kw) +
+  return 'limit=1500&q=' + encodeURIComponent(kw) +
     '&channel=' + encodeURIComponent(ch) +
     '&server=' + encodeURIComponent(sv);
-  // 目录为空时不传，让后端用自己的默认值
-  if (dir) qs += '&dir=' + encodeURIComponent(dir);
-  return qs;
 }
 
 async function loadChatTail() {
@@ -3992,22 +4746,45 @@ async function loadChatLog() {
 
 async function loadChatLive() {
   const kw = (($('#chatQ') || {}).value || '').trim();
+  const ch = ($('#chatChannel') || {}).value || 'all';
+  const sv = ($('#chatServer') || {}).value || 'all';
   let d;
-  try { d = await api('/api/chat/live?limit=1500&q=' + encodeURIComponent(kw)); } catch(e) { d = null; }
+  try { d = await api('/api/chat/live?limit=1500&q=' + encodeURIComponent(kw) +
+                       '&channel=' + encodeURIComponent(ch) + '&server=' + encodeURIComponent(sv)); } catch(e) { d = null; }
   renderChat(d || { total:0, filtered:0, uniq:0, servers:0, rows:[] }, d ? '应用内采集' : '读取失败');
 }
 
 /** 频道配色 */
 function chatChTag(ch) {
   const map = {
-    '公屏': 'tag',
-    '附近': 'tag y',
+    '公屏': 'tag g',
+    '附近': 'tag blue',
     '私聊': 'tag purple',
     '队伍': 'tag blue',
     '公会': 'tag purple',
     '系统': 'tag gray'
   };
   return map[ch] || 'tag gray';
+}
+
+/** 频道正文配色：公屏用游戏里的世界绿，附近用世界蓝，其余按频道区分 */
+function chatChCls(ch) {
+  const map = {
+    '公屏': 'ch-pub',
+    '附近': 'ch-near',
+    '私聊': 'ch-priv',
+    '队伍': 'ch-team',
+    '公会': 'ch-guild',
+    '系统': 'ch-sys'
+  };
+  return map[ch] || 'ch-sys';
+}
+
+/** 会员标记：游戏里会员名字是金色。报文里没有 VIP 字段，
+ *  这里只认名字自带的标记（★☆❖♛👑 / “会员” / _VIP），不做模糊匹配，避免误伤。 */
+const CHAT_VIP_RE = /^[★☆❖♛👑]|会员|[_\-]?VIP/i;
+function isChatMember(r) {
+  return !!r && CHAT_VIP_RE.test(String(r.nick || ''));
 }
 
 /** v3.85：聊天提示条已移除，保留空函数避免调用点报错 */
@@ -4017,7 +4794,6 @@ function renderChat(d, sub) {
   $('#cTotalMsg').textContent = nf(d.total);
   $('#cFiltered').textContent = nf(d.filtered);
   $('#cUniq').textContent = nf(d.uniq);
-  $('#cServers').textContent = nf(d.servers);
   $('#chatSub').textContent = sub || '';
 
   // 服务器下拉：按出现次数排序
@@ -4046,12 +4822,14 @@ function renderChat(d, sub) {
   }
   tb.innerHTML = rows.map(r => {
     const tagCls = chatChTag(r.ch);
+    const txtCls = chatChCls(r.ch);
+    const nameCls = 'chatName' + (isChatMember(r) ? ' vip' : '');
     return '<tr><td class="mono">' + esc(r.t) + '</td>' +
       '<td><span class="' + tagCls + '">' + esc(r.ch) + '</span></td>' +
-      '<td>' + esc(r.nick || '-') + '</td>' +
+      '<td class="' + nameCls + '">' + esc(r.nick || '-') + '</td>' +
       '<td class="mono">' + esc(r.uid || '-') + '</td>' +
       '<td>' + (r.server ? esc(r.server) : '<span style="color:var(--text-3)">未知</span>') + '</td>' +
-      '<td>' + esc(r.content) + '</td></tr>';
+      '<td class="chatTxt ' + txtCls + '">' + esc(r.content) + '</td></tr>';
   }).join('');
 }
 
@@ -4073,7 +4851,9 @@ const TOOL_META = {
   phrases:  { title: '常用词组', hint: '点复制直接进剪贴板' },
   gemcalc:  { title: '宝石点数计算', hint: '按孔位记录宝石与点数，对照目标算差值' },
   geminlay: { title: '装备镶嵌数据表', hint: '填成品与垫子属性，判断哪些垫子必吞' },
+  gemsim:   { title: '装备模拟', hint: '模拟宝石镶嵌：随机生成或自定义宝石，看它顶掉哪一颗、还是随机替换' },
   village:  { title: '玩家村庄查询', hint: '输入玩家 UID 与区服，查他在哪些村庄有贡献' },
+  catalog:  { title: '奶块数据总览', hint: '建材 / 装备 / 炼金 / 植物……全物品按类浏览，点条目看详情' },
 };
 
 /* ==================== 玩家村庄查询（v4.25，搬自 naikuai_chat_monitor） ==================== */
@@ -4170,6 +4950,148 @@ function bindVillageTool() {
 }
 
 
+/* ==================== 奶块数据总览（v0.14.0）==================== */
+const CAT_STATE = { cat: 'all', q: '', page: 1, size: 120, total: 0, pages: 1, cats: [], rows: [], bound: false };
+
+function renderCatalogChips() {
+  const box = $('#catChips');
+  if (!box) return;
+  const cats = CAT_STATE.cats || [];
+  const all = cats.reduce((a, c) => a + Number(c.count || 0), 0);
+  let html = '<div class="catChip' + (CAT_STATE.cat === 'all' ? ' on' : '') + '" data-cat="all">全部<i>' + nf(all) + '</i></div>';
+  html += cats.map(c => '<div class="catChip' + (CAT_STATE.cat === c.key ? ' on' : '') + '" data-cat="' +
+    esc(c.key) + '">' + esc(c.name) + '<i>' + nf(c.count) + '</i></div>').join('');
+  box.innerHTML = html;
+  box.querySelectorAll('.catChip').forEach(el => {
+    el.onclick = () => { CAT_STATE.cat = el.dataset.cat; CAT_STATE.page = 1; loadCatalog(); };
+  });
+}
+
+function renderCatalogRows(rows) {
+  const g = $('#catGrid');
+  if (!g) return;
+  if (!rows || !rows.length) {
+    g.innerHTML = '<div class="hint" style="padding:18px">没有符合条件的物品</div>';
+    return;
+  }
+  g.innerHTML = rows.map(r => {
+    const raw = r.name || r.itemId;
+    const idLike = /^[A-Za-z0-9_]+:[A-Za-z0-9_]+$/.test(raw);
+    const nm = idLike ? '未收录名称' : raw;
+    const en = idLike
+      ? ' <span class="tag y" style="font-size:9px;padding:0 4px;vertical-align:1px">无译名</span>'
+      : (/^[\x00-\x7f]+$/.test(nm) ? ' <span class="tag y" style="font-size:9px;padding:0 4px;vertical-align:1px">未翻译</span>' : '');
+    const ic = r.noIcon
+      ? '<div class="catIc catIcTxt">' + esc((nm || '?').slice(0, 1)) + '</div>'
+      : '<img class="catIc" src="/icon/' + esc(r.icon) + '" loading="lazy" alt="" ' +
+        'onerror="this.onerror=null;this.src=\'/icon/no_icon.png\'">';
+    const badge = (r.variants && r.variants > 1)
+      ? ' <span class="tag y" style="font-size:9px;padding:0 4px;vertical-align:1px">×' + r.variants + '</span>'
+      : '';
+    return '<div class="catItem" data-id="' + esc(r.itemId) + '" data-nm="' + esc(nm) + '" data-ic="' + esc(r.icon) + '">' + ic +
+      '<div style="min-width:0;flex:1">' +
+        '<div class="catNm">' + esc(nm) + badge + en + '</div>' +
+        '<div class="catSub mono">' + esc(r.catName || '') + ' · ' + esc(r.itemId) + '</div>' +
+      '</div></div>';
+  }).join('');
+  g.querySelectorAll('.catItem').forEach(el => {
+    const id = el.dataset.id;
+    el.onclick = () => {
+      const rec = (CAT_STATE.rows || []).find(x => x.itemId === id);
+      if (rec && rec.variants > 1) { showCatVariants(rec); return; }
+      showItemDetail({ itemId: id, name: el.dataset.nm, icon: el.dataset.ic, slot: 0 });
+    };
+  });
+  g.scrollTop = 0;
+}
+
+function showCatVariants(rec) {
+  const ids = rec.vids || [rec.itemId];
+  const nms = rec.vnames || [rec.name];
+  const rows = ids.map((id, i) =>
+    '<div class="varRow" data-id="' + esc(id) + '" data-nm="' + esc(nms[i] || id) + '">' +
+      '<span class="mono" style="color:var(--text-3);width:26px;flex:none">' + (i + 1) + '</span>' +
+      '<div style="flex:1;min-width:0">' +
+        '<div style="font-size:12px;color:var(--text)">' + esc(nms[i] || id) + '</div>' +
+        '<div class="mono" style="font-size:10px;color:var(--text-3)">' + esc(id) + '</div>' +
+      '</div><span class="tag">查看</span></div>').join('');
+  showInfo('同类变体 · ' + esc(rec.name),
+    '<div class="hint" style="margin-bottom:8px">共 ' + ids.length + ' 个变体（' +
+    (rec.variants > ids.length ? '仅列前 ' + ids.length + ' 个，' : '') + '点一个看详情）</div>' + rows);
+  document.querySelectorAll('#infoBody .varRow').forEach(el => {
+    el.onclick = () => showItemDetail({ itemId: el.dataset.id, name: el.dataset.nm, icon: rec.icon, slot: 0 });
+  });
+}
+
+function renderCatalogPager() {
+  const p = $('#catPager');
+  if (!p) return;
+  const st = CAT_STATE;
+  p.innerHTML =
+    '<button class="btn mini" data-p="prev"' + (st.page <= 1 ? ' disabled' : '') + ' style="width:auto">上一页</button>' +
+    '<span class="catPageInfo">第 ' + st.page + ' / ' + st.pages + ' 页 · 共 ' + nf(st.total) + ' 条</span>' +
+    '<button class="btn mini" data-p="next"' + (st.page >= st.pages ? ' disabled' : '') + ' style="width:auto">下一页</button>';
+  p.querySelectorAll('button[data-p]').forEach(b => {
+    b.onclick = () => {
+      if (b.disabled) return;
+      st.page += (b.dataset.p === 'next' ? 1 : -1);
+      loadCatalog();
+    };
+  });
+}
+
+function renderCatalogStats(res) {
+  if ($('#catTotal')) $('#catTotal').textContent = nf(res.allCount || 0);
+  if ($('#catShown')) $('#catShown').textContent = nf(res.total || 0);
+  if ($('#catShownSub')) {
+    const raw = Number(res.items || res.total || 0);
+    $('#catShownSub').textContent = raw > Number(res.total || 0)
+      ? '原始 ' + nf(raw) + ' 条 · 已合并变体' : '分类 / 搜索后';
+  }
+  if ($('#catCats')) $('#catCats').textContent = String((res.cats || []).length);
+  if ($('#catNoIcon')) $('#catNoIcon').textContent = nf(res.noIconCount || 0);
+}
+
+async function loadCatalog() {
+  const st = CAT_STATE;
+  if ($('#catGrid')) $('#catGrid').innerHTML = '<div class="hint" style="padding:18px">加载中…</div>';
+  try {
+    const r = await api('/api/catalog?cat=' + encodeURIComponent(st.cat) + '&q=' + encodeURIComponent(st.q) +
+      '&page=' + st.page + '&size=' + st.size);
+    st.cats = r.cats || []; st.total = r.total || 0; st.pages = r.pages || 1; st.page = r.page || 1;
+    st.rows = r.rows || [];
+    renderCatalogStats(r);
+    renderCatalogChips();
+    renderCatalogRows(r.rows);
+    renderCatalogPager();
+  } catch (e) {
+    if ($('#catGrid')) $('#catGrid').innerHTML = '<div class="hint" style="padding:18px">加载失败：' + esc(e.message) + '</div>';
+    toast('图鉴加载失败：' + e.message);
+  }
+}
+
+function bindCatalogTool() {
+  if (CAT_STATE.bound) return;
+  CAT_STATE.bound = true;
+  const q = $('#catQ');
+  if (q) {
+    let tmr = null;
+    q.oninput = () => {
+      clearTimeout(tmr);
+      tmr = setTimeout(() => { CAT_STATE.q = q.value.trim(); CAT_STATE.page = 1; loadCatalog(); }, 280);
+    };
+    q.onkeydown = (e) => {
+      if (e && e.key === 'Enter') { CAT_STATE.q = q.value.trim(); CAT_STATE.page = 1; loadCatalog(); }
+    };
+  }
+  const c = $('#catQClear');
+  if (c) c.onclick = () => {
+    const i = $('#catQ');
+    if (i) i.value = '';
+    CAT_STATE.q = ''; CAT_STATE.page = 1; loadCatalog();
+  };
+}
+
 function openBoxTool(name) {
   if (name === 'coming') { toast('该功能正在规划中'); return; }
   if (!TOOL_META[name]) return;
@@ -4184,7 +5106,9 @@ function openBoxTool(name) {
   if (name === 'phrases') { refreshPhrases(); }
   if (name === 'gemcalc') { loadGemCalc(); }
   if (name === 'geminlay') { loadGemInlay(); }
+  if (name === 'gemsim') { loadGemSim(); }
   if (name === 'village') { initVillageTool(); }
+  if (name === 'catalog') { bindCatalogTool(); loadCatalog(); }
 }
 
 function closeBoxTool() {
@@ -4649,7 +5573,7 @@ function giRowHtml(kind, idx, k, a) {
   const btnStyle = c ? ' style="border-color:' + c + ';background:' + c + '1f;color:' + c + '"' : '';
   return '<div class="giRow" data-kind="' + kind + '" data-i="' + idx + '" data-k="' + k + '">' +
     '<span class="giIdx">属性 ' + (k + 1) + '</span>' +
-    '<button class="giPickBtn' + (a.name ? '' : ' empty') + '"' + btnStyle + '>' +
+    '<button class="giPickBtn' + (a.name ? '' : ' noattr') + '"' + btnStyle + '>' +
       '<span class="giPickTxt">' + (a.name ? esc(a.name) : '选择属性') + '</span>' +
       '<span class="giPickCaret">▾</span>' +
     '</button>' +
@@ -5000,6 +5924,583 @@ function addGiMat() {
   renderGemInlay();
 }
 
+/* ==================== 装备模拟（v0.16.0）==================== */
+const GS_KEY = 'nk_gem_sim';
+const GS_MAX_POOL = 30;
+const GS_MAX_LOG = 40;
+const GS_TYPES = {
+  /* minPts/maxPts、counts（1/2/3 条属性概率）来自真实抓包 591 颗宝石的统计：
+     三角 单条 1–3、四角 2–6、五角 3–6；总值上限 5 / 10 / 12 与游戏一致。 */
+  tri:   { name: '三角宝石', icon: 'gemstone_level_1_1.png', maxSum: 5,  minPts: 1, maxPts: 3, counts: [0.08, 0.46, 0.46] },
+  quad:  { name: '四角宝石', icon: 'gemstone_level_2_2.png', maxSum: 10, minPts: 2, maxPts: 6, counts: [0.36, 0.27, 0.36] },
+  penta: { name: '五角宝石', icon: 'gemstone_level_3_2.png', maxSum: 12, minPts: 3, maxPts: 6, counts: [0.19, 0.54, 0.27] },
+};
+const GS_TYPE_KEYS = ['tri', 'quad', 'penta'];
+const GS_ATTR_FALLBACK = ['警惕','屏障','流血','抗寒','专注','耐热','统御','会心','穿刺','扩散','灼热',
+  '炎爆','护盾','祈福','急愈','清醒','虚弱','触须','致伤','守势'];
+let gsState = null;
+let gsBound = false;
+let gsEditor = null;
+let gsFlash = -1;
+
+function gsType(key) { return GS_TYPES[key] || GS_TYPES.penta; }
+
+function gsTotal(gem) {
+  if (!gem || !Array.isArray(gem.attrs)) return 0;
+  let s = 0;
+  gem.attrs.forEach(a => { if (a && a.name) s += Number(a.points) || 0; });
+  return s;
+}
+function gsAttrs(gem) {
+  return (gem && Array.isArray(gem.attrs)) ? gem.attrs.filter(a => a && a.name) : [];
+}
+/* 新宝石能否顶掉旧宝石：旧宝石每条属性都被新宝石包含 + 总点数更少（沿用「装备镶嵌数据表」） */
+function gsCanEat(newGem, oldGem) {
+  const olds = gsAttrs(oldGem), news = gsAttrs(newGem);
+  if (!olds.length || !news.length) return false;
+  const names = news.map(a => a.name);
+  for (let i = 0; i < olds.length; i++) if (names.indexOf(olds[i].name) < 0) return false;
+  return gsTotal(oldGem) < gsTotal(newGem);
+}
+function gsCats() {
+  if (giMeta && Array.isArray(giMeta.categories) && giMeta.categories.length) return giMeta.categories;
+  return [{ name: '宝石属性', gems: GS_ATTR_FALLBACK }];
+}
+function gsAttrPool() {
+  const seen = {}, out = [];
+  gsCats().forEach(c => (c.gems || []).forEach(g => { if (g && !seen[g]) { seen[g] = 1; out.push(g); } }));
+  GS_ATTR_FALLBACK.forEach(g => { if (!seen[g]) { seen[g] = 1; out.push(g); } });
+  return out;
+}
+function gsRandInt(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+function gsPickAttrs(n) {
+  const pool = gsAttrPool().slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+  }
+  return pool.slice(0, n);
+}
+/* 随机属性组合：按类型上限分配点数（三角总值≤5 / 四角≤10 / 五角单条3–6、总值≤12）
+   条数概率按真实宝石统计：三角 8/46/46%，四角 36/27/36%，五角 19/54/27% */
+function gsRoll(typeKey, forceCount) {
+  const t = gsType(typeKey);
+  let n = forceCount || 0;
+  if (!n) {
+    const r = Math.random();
+    const c = t.counts || [0.2, 0.53, 0.27];
+    n = r < c[0] ? 1 : (r < c[0] + c[1] ? 2 : 3);
+  }
+  n = Math.max(1, Math.min(3, n));
+  const names = gsPickAttrs(n);
+  const attrs = [];
+  if (typeKey === 'tri' && n === 1) {
+    /* 实测：三角只有 1 条属性时，点数必定是 3 */
+    return [{ name: names[0], points: 3 }];
+  }
+  let left = t.maxSum;
+  for (let i = 0; i < n; i++) {
+    const minLeft = (n - 1 - i) * t.minPts;
+    const maxVal = Math.max(t.minPts, Math.min(t.maxPts, left - minLeft));
+    const v = gsRandInt(t.minPts, maxVal);
+    attrs.push({ name: names[i], points: v });
+    left -= v;
+  }
+  return attrs;
+}
+function gsMake(typeKey, attrs) {
+  gsState.seq = (Number(gsState.seq) || 0) + 1;
+  return { id: gsState.seq, type: typeKey, attrs: attrs.map(a => ({ name: a.name, points: Number(a.points) || 0 })) };
+}
+function gsNormGem(g) {
+  if (!g || typeof g !== 'object') return null;
+  const type = GS_TYPES[g.type] ? g.type : 'penta';
+  const attrs = [], seen = {};
+  (Array.isArray(g.attrs) ? g.attrs : []).forEach(a => {
+    if (!a || typeof a.name !== 'string' || !a.name || seen[a.name]) return;
+    if (attrs.length >= 3) return;
+    seen[a.name] = 1;
+    let pts = Math.floor(Number(a.points) || 0);
+    if (!(pts > 0)) pts = 1;
+    attrs.push({ name: a.name, points: Math.max(1, Math.min(12, pts)) });
+  });
+  if (!attrs.length) return null;
+  return { id: Number(g.id) || 0, type: type, attrs: attrs };
+}
+function gsDefaultState() {
+  gsState = { v: 1, holes: 3, slots: [null, null, null], pool: [], sel: null,
+              target: -1, seq: 0, stat: { rolls: 0, eat: 0, rand: 0 }, log: [] };
+  for (let i = 0; i < 3; i++) gsState.slots[i] = gsMake('penta', gsRoll('penta', 3));
+}
+function gsLoad() {
+  let d = null;
+  try { const raw = localStorage.getItem(GS_KEY); if (raw) d = JSON.parse(raw); } catch(e) { d = null; }
+  if (!d || d.v !== 1) { gsDefaultState(); return; }
+  gsState = { v: 1, holes: d.holes === 2 ? 2 : 3, slots: [null, null, null], pool: [], sel: null,
+              target: -1, seq: Number(d.seq) || 0, stat: { rolls: 0, eat: 0, rand: 0 }, log: [] };
+  if (Array.isArray(d.slots)) for (let i = 0; i < 3; i++) gsState.slots[i] = gsNormGem(d.slots[i]);
+  if (Array.isArray(d.pool)) gsState.pool = d.pool.map(gsNormGem).filter(Boolean).slice(0, GS_MAX_POOL);
+  /* 旧版存档里的 random（右侧随机宝石面板）已废弃：若是宝石就并入存放区 */
+  const oldRandom = gsNormGem(d.random);
+  if (oldRandom && gsState.pool.length < GS_MAX_POOL) gsState.pool.push(oldRandom);
+  if (d.stat) gsState.stat = { rolls: Number(d.stat.rolls) || 0, eat: Number(d.stat.eat) || 0, rand: Number(d.stat.rand) || 0 };
+  if (Array.isArray(d.log)) gsState.log = d.log.slice(0, GS_MAX_LOG).filter(x => x && x.html);
+  if (gsState.holes === 2) gsState.slots[2] = null;
+  gsEnsure();
+  gsFixIds();
+  if (!gsState.slots.some(Boolean) && !gsState.pool.length) gsDefaultState();
+}
+function gsFixIds() {
+  let max = Number(gsState.seq) || 0;
+  const all = [];
+  gsState.slots.forEach(g => { if (g) all.push(g); });
+  gsState.pool.forEach(g => all.push(g));
+  all.forEach(g => { if (g.id > max) max = g.id; });
+  all.forEach(g => { if (!g.id) g.id = ++max; });
+  gsState.seq = max;
+}
+function gsEnsure() {
+  if (!gsState) gsDefaultState();
+  const st = gsState;
+  if (st.holes !== 2 && st.holes !== 3) st.holes = 3;
+  if (!Array.isArray(st.slots)) st.slots = [null, null, null];
+  while (st.slots.length < 3) st.slots.push(null);
+  if (st.slots.length > 3) st.slots.length = 3;
+  if (st.holes === 2) st.slots[2] = null;
+  if (!Array.isArray(st.pool)) st.pool = [];
+  if (!Array.isArray(st.log)) st.log = [];
+  if (!st.stat) st.stat = { rolls: 0, eat: 0, rand: 0 };
+  if (typeof st.target !== 'number') st.target = -1;
+  if (!st.sel || typeof st.sel !== 'object') st.sel = null;
+  return st;
+}
+function gsSave() {
+  gsEnsure();
+  try {
+    const slim = g => g ? { id: g.id, type: g.type, attrs: g.attrs } : null;
+    localStorage.setItem(GS_KEY, JSON.stringify({
+      v: 1, holes: gsState.holes, seq: gsState.seq, stat: gsState.stat,
+      slots: gsState.slots.map(slim), pool: gsState.pool.map(slim),
+      log: gsState.log.slice(0, GS_MAX_LOG),
+    }));
+  } catch(e) {}
+}
+function gsSelGem() {
+  gsEnsure();
+  const sel = gsState.sel;
+  if (!sel || sel.src !== 'pool') return null;
+  for (let i = 0; i < gsState.pool.length; i++) if (gsState.pool[i].id === sel.id) return gsState.pool[i];
+  return null;
+}
+
+/* ---------------- 渲染 ---------------- */
+function gsIcon(t) { return '/icon/' + t.icon; }
+function gsAttrsHtml(gem) {
+  return '<div class="gsAttrs">' + gsAttrs(gem).map(a => {
+    const c = gemHi[a.name] || '';
+    const st = c ? ' style="border-color:' + esc(c) + ';color:' + esc(c) + '"' : '';
+    return '<span class="gsAttr"' + st + '>' + esc(a.name) + '<b>' + (Number(a.points) || 0) + '</b></span>';
+  }).join('') + '</div>';
+}
+function gsGemCardHtml(g) {
+  const t = gsType(g.type);
+  const sel = gsState.sel && gsState.sel.src === 'pool' && gsState.sel.id === g.id;
+  return '<div class="gsGem' + (sel ? ' on' : '') + '" data-gid="' + g.id + '">' +
+    '<div class="gsGemIc"><img src="' + gsIcon(t) + '" alt="" ' +
+      'onerror="this.onerror=null;this.src=\'/icon/no_icon.png\'"></div>' +
+    '<div class="gsGemBody">' +
+      '<div class="gsGemTop"><span class="gsGemType">' + t.name + '</span>' +
+      '<span class="gsGemPts">' + gsTotal(g) + ' 点</span></div>' +
+      gsAttrsHtml(g) +
+    '</div>' +
+    '<button class="gsGemBtn primary" data-gact="inlay">镶嵌</button>' +
+    '<button class="gsGemBtn" data-gact="del" title="删除">✕</button>' +
+  '</div>';
+}
+function gsRenderPool() {
+  const box = $('#gsPoolList');
+  if (!box) return;
+  if (!gsState.pool.length) {
+    box.innerHTML = '<div class="gsEmptyHint">存放区是空的<br>用上面的「＋ 三角 / 四角 / 五角 / 随机」生成，或点「自定义」指定属性</div>';
+    return;
+  }
+  box.innerHTML = gsState.pool.map(gsGemCardHtml).join('');
+}
+function gsRenderEquip() {
+  const box = $('#gsSlots');
+  if (!box) return;
+  const st = gsState, sel = gsSelGem();
+  const cand = [];
+  if (sel) for (let i = 0; i < st.holes; i++) if (st.slots[i] && gsCanEat(sel, st.slots[i])) cand.push(i);
+  let h = '';
+  for (let i = 0; i < st.holes; i++) {
+    const g = st.slots[i];
+    if (!g) {
+      h += '<div class="gsSlot empty" data-i="' + i + '">' +
+        '<div class="gsSlotHd"><span class="gsSlotNo">孔 ' + (i + 1) + '</span>' +
+        '<span class="gsSlotEmpty">空孔 · 待镶嵌</span></div></div>';
+      continue;
+    }
+    const t = gsType(g.type);
+    const isCand = cand.indexOf(i) >= 0;
+    const isTarget = isCand && st.target === i;
+    h += '<div class="gsSlot' + (isCand ? ' eat' : '') + (isTarget ? ' target' : '') +
+      (gsFlash === i ? ' hit' : '') + '" data-i="' + i + '">' +
+      '<div class="gsSlotHd">' +
+        '<span class="gsSlotNo">孔 ' + (i + 1) + '</span>' +
+        '<span class="gsSlotType">' + t.name + '</span>' +
+        '<span class="gsSlotPts">' + gsTotal(g) + ' 点</span>' +
+        (isCand ? '<span class="gsSlotBadge ok">' + (isTarget ? '已指定顶掉' : '可顶掉') + '</span>'
+                : (sel ? '<span class="gsSlotBadge no">不可顶掉</span>' : '')) +
+      '</div>' + gsAttrsHtml(g) + '</div>';
+  }
+  box.innerHTML = h;
+  gsFlash = -1;
+}
+function gsRenderPending() {
+  const box = $('#gsPending');
+  if (!box) return;
+  const st = gsState, g = gsSelGem();
+  if (!g) {
+    box.innerHTML = '<div class="gsPendingEmpty">点左侧存放区的宝石卡片选中，装备孔位会显示「可顶掉 / 不可顶掉」</div>';
+    return;
+  }
+  const t = gsType(g.type);
+  const full = st.slots.slice(0, st.holes).every(Boolean);
+  const cand = st.slots.slice(0, st.holes).filter(x => x && gsCanEat(g, x)).length;
+  let tag;
+  if (!full) tag = '<span class="gsPendTag ok">有空孔 → 直接填入</span>';
+  else if (cand > 0) tag = '<span class="gsPendTag ok">可顶掉 ' + cand + ' 颗</span>';
+  else tag = '<span class="gsPendTag warn">无可顶掉 → 随机镶嵌</span>';
+  box.innerHTML = '<div class="gsPendingRow">' +
+    '<span class="gsPendingLab">待镶嵌</span>' +
+    '<img class="gsPendIc" src="' + gsIcon(t) + '" alt="" onerror="this.onerror=null;this.src=\'/icon/no_icon.png\'">' +
+    '<span class="gsPendName">' + t.name + '</span>' + gsAttrsHtml(g) +
+    '<span class="gsPendSum">' + gsTotal(g) + ' 点</span>' + tag +
+    '<button class="btn mini primary" id="gsInlaySel">镶嵌</button>' +
+    '<button class="btn mini" id="gsSelClear">取消</button>' +
+  '</div>';
+}
+function gsGemSummary(g) {
+  const t = gsType(g.type);
+  return t.name + '（' + gsAttrs(g).map(a => esc(a.name) + ' ' + (Number(a.points) || 0)).join('、') + '）';
+}
+function gsRenderLog() {
+  const box = $('#gsLog');
+  if (!box) return;
+  const st = gsState;
+  if (!st.log.length) {
+    box.innerHTML = '<div class="gsEmptyHint" style="padding:18px">还没有镶嵌记录</div>';
+    if ($('#gsLogSub')) $('#gsLogSub').textContent = '顶掉 / 随机替换 / 填入空孔都会记在这里';
+    return;
+  }
+  box.innerHTML = st.log.slice(0, 20).map(e => {
+    const cls = e.kind === 'eat' ? 'ok' : (e.kind === 'rand' ? 'warn' : 'info');
+    return '<div class="gsLogRow"><span class="gsLogT">' + esc(e.t || '') + '</span>' +
+      '<span class="gsLogTag ' + cls + '">' + esc(e.kindName || '') + '</span>' +
+      '<span class="gsLogX">' + e.html + '</span></div>';
+  }).join('');
+  if ($('#gsLogSub')) $('#gsLogSub').textContent = '最近 ' + Math.min(st.log.length, 20) + ' 条 · 共 ' + (st.stat.rolls || 0) + ' 次镶嵌';
+}
+function gsRender() {
+  gsEnsure();
+  const st = gsState;
+  const filled = st.slots.slice(0, st.holes).filter(Boolean).length;
+  if ($('#gsHoles')) $('#gsHoles').textContent = String(st.holes);
+  if ($('#gsFilled')) $('#gsFilled').textContent = filled + '/' + st.holes;
+  if ($('#gsPoolCnt')) $('#gsPoolCnt').textContent = String(st.pool.length);
+  if ($('#gsRollCnt')) $('#gsRollCnt').textContent = String(st.stat.rolls || 0);
+  if ($('#gsRollSub')) $('#gsRollSub').textContent = '顶掉 ' + (st.stat.eat || 0) + ' · 随机 ' + (st.stat.rand || 0);
+  if ($('#gsEquipSub')) $('#gsEquipSub').textContent = '孔位 ' + st.holes + ' · 已镶嵌 ' + filled + '/' + st.holes;
+  $$('#gsHoleSeg button').forEach(b => b.classList.toggle('on', Number(b.dataset.holes) === st.holes));
+  gsRenderPool();
+  gsRenderEquip();
+  gsRenderPending();
+  gsRenderLog();
+  gsBindDynamic();
+}
+
+/* ---------------- 操作 ---------------- */
+function gsLogPush(kind, kindName, html) {
+  const d = new Date();
+  const two = n => ('0' + n).slice(-2);
+  gsState.log.unshift({ t: two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()),
+                        kind: kind, kindName: kindName, html: html });
+  if (gsState.log.length > GS_MAX_LOG) gsState.log.length = GS_MAX_LOG;
+}
+/* 镶嵌：空孔优先 → 可顶掉（必吞）→ 无可顶掉则随机替换 */
+function gsInlay(gem, src) {
+  gsEnsure();
+  if (!gem) { toast('先点选一颗宝石'); return; }
+  const st = gsState;
+  const full = st.slots.slice(0, st.holes).every(Boolean);
+  let idx = -1, kind = 'fill';
+  if (!full) {
+    idx = st.slots.slice(0, st.holes).findIndex(x => !x);
+    st.slots[idx] = gem;
+    gsLogPush('fill', '填入', gsGemSummary(gem) + ' → 填入 <b>孔 ' + (idx + 1) + '</b>（空孔）');
+    toast('已填入 孔 ' + (idx + 1));
+  } else {
+    const cand = [];
+    for (let i = 0; i < st.holes; i++) if (st.slots[i] && gsCanEat(gem, st.slots[i])) cand.push(i);
+    if (cand.length) {
+      idx = (st.target >= 0 && cand.indexOf(st.target) >= 0) ? st.target : cand[0];
+      kind = 'eat';
+      const old = st.slots[idx];
+      st.slots[idx] = gem;
+      gsLogPush('eat', '顶掉', gsGemSummary(gem) + ' → 顶掉 <b>孔 ' + (idx + 1) + '</b> 的 ' + gsGemSummary(old));
+      toast('已顶掉 孔 ' + (idx + 1));
+    } else {
+      idx = Math.floor(Math.random() * st.holes);
+      kind = 'rand';
+      const old = st.slots[idx];
+      st.slots[idx] = gem;
+      gsLogPush('rand', '随机', gsGemSummary(gem) + ' → 无可顶掉宝石，随机替换 <b>孔 ' + (idx + 1) + '</b> 的 ' + gsGemSummary(old));
+      toast('随机镶嵌：孔 ' + (idx + 1) + ' 被替换');
+    }
+  }
+  st.stat.rolls = (st.stat.rolls || 0) + 1;
+  if (kind === 'eat') st.stat.eat = (st.stat.eat || 0) + 1;
+  else if (kind === 'rand') st.stat.rand = (st.stat.rand || 0) + 1;
+  if (src && src.src === 'pool') st.pool = st.pool.filter(g => g.id !== gem.id);
+  st.sel = null;
+  st.target = -1;
+  gsFlash = idx;
+  gsSave();
+  gsRender();
+}
+function gsAddRandom(typeKey) {
+  gsEnsure();
+  if (typeKey !== 'tri' && typeKey !== 'quad' && typeKey !== 'penta') {
+    typeKey = GS_TYPE_KEYS[Math.floor(Math.random() * GS_TYPE_KEYS.length)];
+  }
+  if (gsState.pool.length >= GS_MAX_POOL) { toast('存放区最多 ' + GS_MAX_POOL + ' 颗，先删几颗'); return; }
+  const g = gsMake(typeKey, gsRoll(typeKey));
+  gsState.pool.push(g);
+  gsState.sel = { src: 'pool', id: g.id };
+  gsState.target = -1;
+  gsSave(); gsRender();
+  toast('已生成 ' + gsType(typeKey).name + '：' + gsTotal(g) + ' 点');
+}
+function gsInlaySel() {
+  const g = gsSelGem();
+  if (!g) { toast('先点选一颗宝石'); return; }
+  gsInlay(g, gsState.sel);
+}
+function gsRemoveGem(id) {
+  gsEnsure();
+  gsState.pool = gsState.pool.filter(g => g.id !== id);
+  if (gsState.sel && gsState.sel.src === 'pool' && gsState.sel.id === id) gsState.sel = null;
+  gsState.target = -1;
+  gsSave(); gsRender();
+}
+function gsSetHoles(n) {
+  gsEnsure();
+  if (n !== 2 && n !== 3) return;
+  if (n === gsState.holes) return;
+  if (n === 2 && gsState.slots[2]) {
+    if (!confirm('切到 2 孔会把孔 3 的宝石收进存放区（满了则丢弃），继续？')) return;
+    if (gsState.pool.length < GS_MAX_POOL) gsState.pool.push(gsState.slots[2]);
+    else toast('存放区已满，孔 3 的宝石已丢弃');
+    gsState.slots[2] = null;
+  }
+  gsState.holes = n;
+  gsState.target = -1;
+  gsSave(); gsRender();
+}
+function gsFillEquip() {
+  gsEnsure();
+  if (!confirm('随机生成 ' + gsState.holes + ' 颗五角宝石覆盖当前装备宝石（原宝石不保留），继续？')) return;
+  gsState.slots = [null, null, null];
+  for (let i = 0; i < gsState.holes; i++) gsState.slots[i] = gsMake('penta', gsRoll('penta', 3));
+  gsState.sel = null; gsState.target = -1;
+  gsSave(); gsRender();
+  toast('已随机生成装备宝石');
+}
+function gsClearEquip() {
+  gsEnsure();
+  const n = gsState.slots.filter(Boolean).length;
+  if (!n) { toast('装备上没有宝石'); return; }
+  if (!confirm('清空装备上的 ' + n + ' 颗宝石？会收进存放区（满了则丢弃）')) return;
+  let dropped = 0;
+  gsState.slots.forEach(g => {
+    if (!g) return;
+    if (gsState.pool.length < GS_MAX_POOL) gsState.pool.push(g); else dropped++;
+  });
+  gsState.slots = [null, null, null];
+  gsState.sel = null; gsState.target = -1;
+  gsSave(); gsRender();
+  toast(dropped ? ('已清空，' + dropped + ' 颗因存放区已满被丢弃') : '已清空装备（宝石收进存放区）');
+}
+
+/* ---------------- 自定义宝石 ---------------- */
+function gsOpenEditor() {
+  gsEnsure();
+  gsEditor = { type: 'penta', rows: [{ name: '', points: 0 }, { name: '', points: 0 }, { name: '', points: 0 }] };
+  gsRenderEditor();
+  const m = $('#gsEditor');
+  if (m) m.classList.add('on');
+}
+function gsEditorTypesHtml() {
+  const defs = [['tri', '三角 · 单条 1–3，总值 ≤ 5'], ['quad', '四角 · 单条 2–6，总值 ≤ 10'], ['penta', '五角 · 单条 3–6，总值 ≤ 12']];
+  return defs.map(d => '<button data-gt="' + d[0] + '"' + (gsEditor.type === d[0] ? ' class="on"' : '') + '>' + d[1] + '</button>').join('');
+}
+function gsEditorRowsHtml() {
+  const t = gsType(gsEditor.type);
+  const cats = gsCats();
+  let h = '';
+  gsEditor.rows.forEach((r, i) => {
+    let opts = '<option value="">— 选择属性 —</option>';
+    cats.forEach(c => {
+      opts += '<optgroup label="' + esc(c.name) + '">' + (c.gems || []).map(g =>
+        '<option value="' + esc(g) + '"' + (g === r.name ? ' selected' : '') + '>' + esc(g) + '</option>').join('') +
+        '</optgroup>';
+    });
+    h += '<div class="gsEdRow">' +
+      '<select data-gi="' + i + '">' + opts + '</select>' +
+      '<input type="number" data-gi="' + i + '" min="' + t.minPts + '" max="' + t.maxPts + '" value="' + (Number(r.points) || 0) + '">' +
+      '<span class="gsEdUnit">点（' + t.minPts + '–' + t.maxPts + '）</span>' +
+    '</div>';
+  });
+  return h;
+}
+function gsEditorCheck() {
+  if (!gsEditor) return { ok: false, err: '' };
+  const t = gsType(gsEditor.type);
+  const filled = gsEditor.rows.filter(r => r.name);
+  const names = filled.map(r => r.name);
+  const dup = names.some((n, i) => names.indexOf(n) !== i);
+  const sum = filled.reduce((s, r) => s + (Number(r.points) || 0), 0);
+  let err = '';
+  if (!filled.length) err = '至少选 1 条属性';
+  else if (dup) err = '属性不能重复';
+  else if (gsEditor.type === 'tri' && filled.length === 1 && Number(filled[0].points) !== 3)
+    err = '三角只有 1 条属性时必定是 3 点';
+  else if (filled.some(r => !(Number(r.points) >= t.minPts && Number(r.points) <= t.maxPts)))
+    err = '每条属性点数需在 ' + t.minPts + '–' + t.maxPts + ' 之间';
+  else if (sum > t.maxSum) err = '属性总值 ' + sum + ' 超过上限 ' + t.maxSum;
+  return { ok: !err, err: err, filled: filled, sum: sum };
+}
+function gsRenderEditor() {
+  if (!gsEditor) return;
+  const t = gsType(gsEditor.type);
+  const tp = $('#gsEdType'), rows = $('#gsEdRows'), hint = $('#gsEdHint'), err = $('#gsEdErr'), add = $('#gsEdAdd');
+  if (tp) tp.innerHTML = gsEditorTypesHtml();
+  if (rows) rows.innerHTML = gsEditorRowsHtml();
+  const ck = gsEditorCheck();
+  if (hint) hint.innerHTML = '类型「' + t.name + '」· 合计 <b>' + (ck.sum || 0) + '</b> / ' + t.maxSum + ' 点' +
+    (ck.filled ? ' · ' + ck.filled.length + ' 条属性' : '');
+  if (err) err.textContent = ck.ok ? '' : ck.err;
+  if (add) add.disabled = !ck.ok;
+  if (tp) $$('#gsEdType button').forEach(b => { b.onclick = () => { gsEditor.type = b.dataset.gt; gsRenderEditor(); }; });
+  if (rows) {
+    $$('#gsEdRows select').forEach(s => {
+      s.onchange = () => {
+        const i = Number(s.dataset.gi);
+        gsEditor.rows[i].name = s.value;
+        if (!gsEditor.rows[i].points) gsEditor.rows[i].points = gsType(gsEditor.type).minPts;
+        gsRenderEditor();
+      };
+    });
+    $$('#gsEdRows input').forEach(inp => {
+      inp.onchange = () => {
+        const i = Number(inp.dataset.gi);
+        gsEditor.rows[i].points = Number(inp.value) || 0;
+        gsRenderEditor();
+      };
+    });
+  }
+}
+function gsEditorRandomFill() {
+  if (!gsEditor) return;
+  const attrs = gsRoll(gsEditor.type);
+  gsEditor.rows = [0, 1, 2].map(i => attrs[i] ? { name: attrs[i].name, points: attrs[i].points } : { name: '', points: 0 });
+  gsRenderEditor();
+}
+function gsEditorAdd() {
+  if (!gsEditor) return;
+  const ck = gsEditorCheck();
+  if (!ck.ok) { if ($('#gsEdErr')) $('#gsEdErr').textContent = ck.err || '填完再点'; return; }
+  gsEnsure();
+  if (gsState.pool.length >= GS_MAX_POOL) { toast('存放区已满（' + GS_MAX_POOL + ' 颗）'); return; }
+  const g = gsMake(gsEditor.type, gsEditor.rows.filter(r => r.name));
+  gsState.pool.push(g);
+  gsState.sel = { src: 'pool', id: g.id };
+  gsState.target = -1;
+  const m = $('#gsEditor');
+  if (m) m.classList.remove('on');
+  gsSave(); gsRender();
+  toast('已加入存放区：' + gsType(g.type).name + ' ' + gsTotal(g) + ' 点');
+}
+
+/* ---------------- 绑定 ---------------- */
+function gsBind() {
+  if (gsBound) return;
+  gsBound = true;
+  $$('#tool-gemsim .gsAddRow button[data-gsadd]').forEach(b => { b.onclick = () => gsAddRandom(b.dataset.gsadd); });
+  const custom = $('#gsCustom'); if (custom) custom.onclick = gsOpenEditor;
+  const fill = $('#gsFillRand'); if (fill) fill.onclick = gsFillEquip;
+  const clear = $('#gsClearEquip'); if (clear) clear.onclick = gsClearEquip;
+  const clr = $('#gsClearLog');
+  if (clr) clr.onclick = () => {
+    if (!gsState.log.length) { toast('还没有记录'); return; }
+    if (!confirm('清空镶嵌记录？')) return;
+    gsState.log = []; gsSave(); gsRender();
+  };
+  $$('#gsHoleSeg button').forEach(b => { b.onclick = () => gsSetHoles(Number(b.dataset.holes)); });
+  const edClose = $('#gsEdClose'); if (edClose) edClose.onclick = () => $('#gsEditor').classList.remove('on');
+  const edCancel = $('#gsEdCancel'); if (edCancel) edCancel.onclick = () => $('#gsEditor').classList.remove('on');
+  const edRand = $('#gsEdRand'); if (edRand) edRand.onclick = gsEditorRandomFill;
+  const edAdd = $('#gsEdAdd'); if (edAdd) edAdd.onclick = gsEditorAdd;
+  const ed = $('#gsEditor');
+  if (ed) ed.onclick = (e) => { if (e.target === ed) ed.classList.remove('on'); };
+}
+function gsBindDynamic() {
+  $$('#gsPoolList .gsGem').forEach(el => {
+    const id = Number(el.dataset.gid);
+    el.onclick = (ev) => {
+      const act = ev.target && ev.target.closest ? ev.target.closest('[data-gact]') : null;
+      if (act) {
+        const gem = gsState.pool.find(g => g.id === id);
+        if (!gem) return;
+        if (act.dataset.gact === 'del') gsRemoveGem(id);
+        else gsInlay(gem, { src: 'pool', id: id });
+        return;
+      }
+      gsState.sel = { src: 'pool', id: id };
+      gsState.target = -1;
+      gsRender();
+    };
+  });
+  $$('#gsSlots .gsSlot').forEach(el => {
+    if (el.classList.contains('empty')) return;
+    el.onclick = () => {
+      const i = Number(el.dataset.i);
+      const g = gsSelGem();
+      if (!g) { toast('先点选一颗待镶嵌的宝石'); return; }
+      if (!gsState.slots[i] || !gsCanEat(g, gsState.slots[i])) { toast('这颗宝石不可被顶掉'); return; }
+      gsState.target = (gsState.target === i ? -1 : i);
+      gsRender();
+    };
+  });
+  const inlaySel = $('#gsInlaySel'); if (inlaySel) inlaySel.onclick = gsInlaySel;
+  const selClear = $('#gsSelClear');
+  if (selClear) selClear.onclick = () => { gsState.sel = null; gsState.target = -1; gsRender(); };
+}
+
+async function loadGemSim() {
+  if (!giMeta || !Array.isArray(giMeta.categories) || !giMeta.categories.length) {
+    try {
+      const d = await api('/api/gem/inlay/meta');
+      if (d && Array.isArray(d.categories) && d.categories.length) giMeta = d;
+    } catch(e) {}
+  }
+  if (!gsState) gsLoad();
+  gsEnsure();
+  gsRender();
+  gsBind();
+}
+
 /* ==================== 设置 ==================== */
 async function loadTraySetting() {
   const cb = $('#setTray');
@@ -5259,23 +6760,19 @@ async function loadChatDiag() {
   let d = null;
   try { d = await api('/api/chat/diag'); } catch(e) { return; }
   if (!d || !d.ok) return;
-  const srv = $('#srvStatList');
-  if (srv) {
-    const on = (d.servers || []).filter(x => x.online).length;
-    const sub = $('#srvStatSub');
-    if (sub) sub.textContent = on + '/' + (d.servers || []).length + ' 在线';
-    srv.innerHTML = (d.servers || []).map(x =>
-      '<span style="display:inline-block;margin:2px 10px 2px 0" class="' +
-      (x.online ? 'srvOn' : 'srvOff') + '">' +
-      (x.online ? '\u25cf ' : '\u25cb ') + esc(x.name) + '</span>').join('');
-  }
   const dg = $('#chatDiag');
   if (dg) {
+    const cc = d.chCounts || [];
+    const names = { '4': '公屏', '3': '附近', '7': '公会', '6': '队伍', '5': '私聊', '-100': 'XMPP', '-1': '未识别', '-2': '无正文' };
+    const ccTxt = cc.length
+      ? cc.map(x => (names[String(x.ch)] || ('ch' + x.ch)) + '×' + x.count).join('  ')
+      : '—';
     dg.innerHTML =
       '<div>\u72b6\u6001\uff1a<span class="' + (d.running ? 'srvOn' : 'srvOff') + '">' + esc(d.status || '') + '</span></div>' +
       '<div>\u8fdc\u7aef\uff1a<span class="mono">' + esc(d.remote || '-') + '</span></div>' +
       '<div>\u6536\u5305\uff1a' + nf(d.packets) + ' / \u5e27 ' + nf(d.frames) + '</div>' +
       '<div>\u5df2\u6293\u804a\u5929\uff1a' + nf(d.chats) + ' \u6761</div>' +
+      '<div style="word-break:break-all">\u89e3\u6790\u9891\u9053\uff1a' + esc(ccTxt) + '</div>' +
       '<div>\u6570\u636e\u76ee\u5f55\uff1a<span class="mono" style="font-size:10.5px;word-break:break-all">' + esc(d.dataDir || '') + '</span></div>';
   }
 }
@@ -5408,8 +6905,6 @@ $('#moreMenu').addEventListener('click', async (e) => {
     openEnvCheck();
   } else if (act === 'plugins') {
     switchTab('mod');
-  } else if (act === 'gemhi') {
-    openGemHi();
   } else if (act === 'doc') {
     showInfo('使用说明',
       '<div class="hint">' +
@@ -5569,8 +7064,9 @@ $('#setDone').onclick = closeSettings;
 $('#infoClose').onclick = () => $('#infoModal').classList.remove('on');
 $('#infoDone').onclick = () => $('#infoModal').classList.remove('on');
 $('#gemHiClose').onclick = () => $('#gemHiModal').classList.remove('on');
-$('#gemHiSearch').addEventListener('input', renderGemHiList);
+$('#gemHiFilter').onchange = renderGemHiList;
 $('#gemHiClear').onclick = () => { gemHi = {}; saveGemHi(); renderGemHiList(); toast('已清除全部高亮'); };
+$('#btnGemHi').onclick = openGemHi;
 document.addEventListener('click', (e) => {
   const p = $('#gemPicker');
   if (p && p.style.display && p.style.display !== 'none' && !p.contains(e.target)) {
@@ -5583,7 +7079,7 @@ $$('#chestTabs button').forEach(b => b.onclick = () => switchChestView(b.dataset
 
 /* 百宝箱 */
 $$('.toolCard').forEach(c => c.onclick = () => openBoxTool(c.dataset.tool));
-$('#boxBack').onclick = () => { closeBoxTool(); renderBoxSide(); };
+$('#boxBack').onclick = () => { closeBoxTool(); };
 $('#giSave').onclick = saveGemInlay;
 $('#giPickClose').onclick = closeGiPicker;
 $('#giPickCancel').onclick = closeGiPicker;
@@ -5665,6 +7161,10 @@ init();
 })();
 setInterval(() => {
     if (capState.running) pollCap();
+    // v0.14.0：应用内采集不会自己刷新，发完消息看不到自己 → 聊天页每 3 秒拉一次
+    try {
+      if (current === 'chat' && ($('#chatSource') || {}).value === 'live') loadChatLive();
+    } catch(e) {}
     // v3.60 兜底：SSE 断了才在箱子页每 3 秒同步一次列表
     // v0.12.5：SSE 在线时不再空转全量重拉（原来 3 秒拉一次 /api/chests + 明细，白白打断增量更新）
     if (current === 'chest' && !liveOn) refreshChestsSoft();

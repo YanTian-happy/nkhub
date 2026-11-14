@@ -39,4 +39,11 @@ build/data/users/
 build/data/users.json
 *.accounts.json
 **/accounts.json
-!docs/accounts.json
+# !docs/accounts.json 已移除：账号文件绝不入库
+
+# ---- 防后世者：配置/密钥类绝不入库 ----
+.env
+*.env
+secrets/
+credentials.json
+credential.json

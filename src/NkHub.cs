@@ -647,6 +647,7 @@ namespace NkHub
             LoadElfSuits();
             LoadEnchantDesc();
             LoadEnchantMap();
+            ResolveStoredEnchantNames();   // v4.32：映射表补齐后，把老记录里写死的 #id 重解析
             LoadGemNameMaps();
             Learn.Load();
             LoadEnchantNum();
@@ -718,6 +719,32 @@ namespace NkHub
                 EnchantMap = Ser.Deserialize<Dictionary<string, string>>(txt) ?? new Dictionary<string, string>();
             }
             catch { EnchantMap = new Dictionary<string, string>(); }
+        }
+
+        /// <summary>
+        /// v4.32：chests.json 里的附魔名是抓包时写死的（映射表缺 id 时会存成 "#5527"）。
+        /// 映射表补齐后，启动时按 id 重新解析一遍；只在内存里改，不主动回写用户数据。
+        /// </summary>
+        public static void ResolveStoredEnchantNames()
+        {
+            if (EnchantMap == null || EnchantMap.Count == 0) return;
+            var items = Items;
+            if (items == null) return;
+            try
+            {
+                foreach (var it in items)
+                {
+                    if (it == null || it.enchants == null) continue;
+                    foreach (var e in it.enchants)
+                    {
+                        if (e == null) continue;
+                        string nm;
+                        if (EnchantMap.TryGetValue(e.id.ToString(), out nm) && !string.IsNullOrEmpty(nm))
+                            e.name = nm;
+                    }
+                }
+            }
+            catch { }
         }
 
         public static void LoadEnchantDesc()
@@ -1415,6 +1442,29 @@ namespace NkHub
                 }
             }
             catch { }
+
+            // v0.14.0：机译名（build\data\items_zh.json）。只补「名字还是英文/id」的条目，
+            // 官方中文名一律不动；译名是词表拼的，不是官方译名。
+            try
+            {
+                string zhTxt = ReadStaticText("items_zh.json");
+                if (!string.IsNullOrEmpty(zhTxt))
+                {
+                    var zh = Ser.Deserialize<Dictionary<string, string>>(zhTxt);
+                    if (zh != null)
+                        foreach (var kv in zh)
+                        {
+                            ItemMeta m;
+                            if (!Meta.TryGetValue(kv.Key, out m) || m == null) continue;
+                            string cur = m.name ?? "";
+                            bool ascii = true;
+                            for (int i = 0; i < cur.Length; i++) if (cur[i] > 127) { ascii = false; break; }
+                            if (!ascii || string.IsNullOrEmpty(kv.Value)) continue;
+                            m.name = kv.Value;
+                        }
+                }
+            }
+            catch { }
         }
 
         /// <summary>按 item_id 查中文名与图标；未命中返回 null</summary>
@@ -1918,6 +1968,46 @@ namespace NkHub
             if (d.TryGetValue("items", out arr))
                 Items = Ser.ConvertToType<List<ChestItem>>(arr) ?? new List<ChestItem>();
             LearnDurability();
+            CleanStaleGemDetails();
+        }
+
+        /// <summary>v0.15.6：这个物品有没有宝石孔位（能带宝石明细）。
+        /// 只有装备（weaponry:/armory:）和宝石本体（gemstone_level_*）可以；
+        /// 材料、矿石、陈旧/破损装备都不行。</summary>
+        public static bool ItemCanCarryGems(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return false;
+            string id = itemId.Trim().ToLowerInvariant();
+            if (id.StartsWith("weaponry:", StringComparison.Ordinal) ||
+                id.StartsWith("armory:", StringComparison.Ordinal)) return true;
+            int colon = id.IndexOf(':');
+            string shortId = colon >= 0 ? id.Substring(colon + 1) : id;
+            return shortId.StartsWith("gemstone_level_", StringComparison.Ordinal);
+        }
+
+        /// <summary>v0.15.6：清理历史脏数据 —— 宝石明细是按「坐标 + 槽位」缓存的，
+        /// 槽位里的装备被换成材料后旧明细会残留（材料于是显示宝石）。
+        /// 启动时把「不可镶宝石却带宝石」的记录清掉，下一步由 ImportToStore 从源头阻断。</summary>
+        public static int CleanStaleGemDetails()
+        {
+            int cleaned = 0;
+            try
+            {
+                lock (ChestLock)
+                {
+                    foreach (var it in Items)
+                    {
+                        if (it.gems == null || it.gems.Count == 0) continue;
+                        if (ItemCanCarryGems(it.itemId)) continue;
+                        it.gems = null;
+                        it.gemCount = 0;
+                        cleaned++;
+                    }
+                }
+                if (cleaned > 0) SaveChests();
+            }
+            catch { }
+            return cleaned;
         }
 
         /// <summary>
@@ -2123,6 +2213,378 @@ namespace NkHub
         }
     }
 
+    // ==================== 数据总览 / 图鉴（v0.14.0）====================
+
+    public class CatDef
+    {
+        public string key;
+        public string name;
+    }
+
+    public class CatRule
+    {
+        public string cat;
+        public string[] name;
+        public string[] id;
+    }
+
+    public class CatRulesFile
+    {
+        public List<CatDef> categories;
+        public List<CatRule> rules;
+    }
+
+    /// <summary>图鉴条目：只带浏览需要的字段，详情继续走已有的物品详情弹窗</summary>
+    public class CatalogRow
+    {
+        public string itemId;
+        public string name;
+        public string icon;
+        public string cat;
+        public string catName;
+        public bool noIcon;
+        /// <summary>同名同图带序号的变体会并成一条，这里是变体数（1 = 没合并）</summary>
+        public int variants = 1;
+        public List<string> vids;
+        public List<string> vnames;
+    }
+
+    /// <summary>
+    /// v0.14.0：百宝箱「奶块数据总览」。
+    /// 条目来自 items_meta.json（10522 条），分类来自 build\data\catalog_rules.json 的规则表，
+    /// 规则按顺序首个命中生效。改分类不用重编译：
+    ///   modules\data\catalog_rules.json  整体替换规则
+    ///   modules\data\catalog_cats.json   单条纠正 { "default:xxx": "建材·方块" }
+    /// </summary>
+    public static class Catalog
+    {
+        public static readonly List<CatDef> Cats = new List<CatDef>();
+        static readonly List<CatRule> Rules = new List<CatRule>();
+        static readonly Dictionary<string, string> Fixups = new Dictionary<string, string>(StringComparer.Ordinal);
+        /// <summary>用户拖拽改分类（itemId → 分类 key），与自定义分类一起存 %APPDATA%\NkHub\data\catalog_custom.json</summary>
+        public static readonly Dictionary<string, string> Assigned = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        public class CatalogCustomFile
+        {
+            public List<CatDef> cats;
+            public Dictionary<string, string> map;
+        }
+        static List<CatalogRow> _rows;
+        static readonly object _gate = new object();
+
+        public static void Reset()
+        {
+            lock (_gate) { _rows = null; _groups = null; }
+        }
+
+        static void EnsureRules()
+        {
+            if (Cats.Count > 0) return;
+            try
+            {
+                string txt = Store.ReadStaticText("catalog_rules.json");
+                if (!string.IsNullOrEmpty(txt))
+                {
+                    var f = Store.Ser.Deserialize<CatRulesFile>(txt);
+                    if (f != null)
+                    {
+                        if (f.categories != null)
+                            foreach (var c in f.categories)
+                                if (c != null && !string.IsNullOrEmpty(c.key)) Cats.Add(c);
+                        if (f.rules != null)
+                            foreach (var r in f.rules)
+                                if (r != null && !string.IsNullOrEmpty(r.cat)) Rules.Add(r);
+                    }
+                }
+            }
+            catch { }
+            if (Cats.Count == 0) Cats.Add(new CatDef { key = "other", name = "其他" });
+            if (!Cats.Exists(c => c.key == "other")) Cats.Add(new CatDef { key = "other", name = "其他" });
+
+            try
+            {
+                string fx = Store.ReadStaticText("catalog_cats.json");
+                if (!string.IsNullOrEmpty(fx))
+                {
+                    var d = Store.Ser.Deserialize<Dictionary<string, string>>(fx);
+                    if (d != null)
+                        foreach (var kv in d)
+                            if (!string.IsNullOrEmpty(kv.Key) && !string.IsNullOrEmpty(kv.Value))
+                                Fixups[kv.Key] = kv.Value;
+                }
+            }
+            catch { }
+
+            // 用户自定义分类与拖拽结果（改分类的编辑按钮用）
+            try
+            {
+                string cp = Path.Combine(Store.DataDir, "catalog_custom.json");
+                if (File.Exists(cp))
+                {
+                    var cf = Store.Ser.Deserialize<CatalogCustomFile>(File.ReadAllText(cp, Encoding.UTF8));
+                    if (cf != null)
+                    {
+                        if (cf.cats != null)
+                            foreach (var c in cf.cats)
+                                if (c != null && !string.IsNullOrEmpty(c.key) && !Cats.Exists(x => x.key == c.key))
+                                Cats.Add(c);
+                        if (cf.map != null)
+                            foreach (var kv in cf.map)
+                                if (!string.IsNullOrEmpty(kv.Key) && !string.IsNullOrEmpty(kv.Value))
+                                    Assigned[kv.Key] = kv.Value;
+                    }
+                }
+            }
+            catch { }
+            if (!Cats.Exists(c => c.key == "noicon"))
+                Cats.Add(new CatDef { key = "noicon", name = "无图标" });
+        }
+
+        static string CatKeyOf(string val)
+        {
+            if (string.IsNullOrEmpty(val)) return null;
+            foreach (var c in Cats)
+                if (string.Equals(c.key, val, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(c.name, val, StringComparison.Ordinal)) return c.key;
+            return null;
+        }
+
+        static bool IsWordChar(char c)
+        {
+            return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+        }
+
+        /// <summary>
+        /// 按「词边界」包含匹配。普通 Contains 会把 spring 里的 ring 当成戒指
+        /// （实测：2019 生肖字卡全被分进饰品），所以英文模式必须卡边界。
+        /// </summary>
+        static bool Hit(string hay, string pat)
+        {
+            if (string.IsNullOrEmpty(hay) || string.IsNullOrEmpty(pat)) return false;
+            int from = 0;
+            while (from <= hay.Length)
+            {
+                int i = hay.IndexOf(pat, from, StringComparison.OrdinalIgnoreCase);
+                if (i < 0) return false;
+                bool leftOk = i == 0 || !IsWordChar(pat[0]) || !IsWordChar(hay[i - 1]);
+                int end = i + pat.Length;
+                bool rightOk = end >= hay.Length || !IsWordChar(pat[pat.Length - 1]) || !IsWordChar(hay[end]);
+                if (leftOk && rightOk) return true;
+                from = i + 1;
+            }
+            return false;
+        }
+
+        static string Classify(string itemId, string name)
+        {
+            string id = (itemId ?? "").ToLowerInvariant();
+            string nm = (name ?? "").ToLowerInvariant();
+            string asg;
+            if (itemId != null && Assigned.TryGetValue(itemId, out asg) && !string.IsNullOrEmpty(asg)) return asg;
+            string fix;
+            if (itemId != null && Fixups.TryGetValue(itemId, out fix))
+            {
+                string k = CatKeyOf(fix);
+                if (k != null) return k;
+            }
+            for (int i = 0; i < Rules.Count; i++)
+            {
+                var r = Rules[i];
+                if (r.id != null)
+                    for (int j = 0; j < r.id.Length; j++)
+                    {
+                        if (Hit(id, r.id[j])) return r.cat;
+                    }
+                if (r.name != null)
+                    for (int j = 0; j < r.name.Length; j++)
+                    {
+                        if (Hit(nm, r.name[j])) return r.cat;
+                    }
+            }
+            return "other";
+        }
+
+        static readonly Regex TailNum = new Regex(
+            @"[\s·・\-_.#]*(?:\d+|[一二三四五六七八九十百千零〇两]+|[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+)\s*$",
+            RegexOptions.Compiled);
+
+        /// <summary>去掉名字末尾的序号：暗彩虹草地05 → 暗彩虹草地；"T8 农作植物 01 02 05" → "T8 农作植物"</summary>
+        static string BaseName(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            string t0 = s.Trim();
+            string cur = t0, prev;
+            do
+            {
+                prev = cur;
+                cur = TailNum.Replace(prev, "").Trim();
+            } while (cur.Length > 0 && cur != prev);
+            return cur.Length > 0 ? cur : t0;
+        }
+
+        /// <summary>名字是否全是 ASCII（= 没有中文译名，排序时沉底）</summary>
+        static bool AsciiOnly(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return true;
+            for (int i = 0; i < s.Length; i++) if (s[i] > 127) return false;
+            return true;
+        }
+
+        /// <summary>全量条目（首次访问建索引后缓存）</summary>
+        public static List<CatalogRow> All()
+        {
+            lock (_gate)
+            {
+                if (_rows != null) return _rows;
+                EnsureRules();
+                var list = new List<CatalogRow>(Store.Meta.Count);
+                foreach (var kv in Store.Meta)
+                {
+                    string nm = (kv.Value != null && !string.IsNullOrEmpty(kv.Value.name)) ? kv.Value.name : kv.Key;
+                    string icon = Store.IconOf(kv.Key);
+                    string cat = Classify(kv.Key, nm);
+                    if (icon == "no_icon.png" && !Assigned.ContainsKey(kv.Key)) cat = "noicon";
+                    CatDef def = Cats.Find(c => c.key == cat);
+                    if (def == null) def = Cats[Cats.Count - 1];
+                    list.Add(new CatalogRow
+                    {
+                        itemId = kv.Key,
+                        name = nm,
+                        icon = icon,
+                        cat = def.key,
+                        catName = def.name,
+                        noIcon = icon == "no_icon.png"
+                    });
+                }
+                var order = new Dictionary<string, int>(StringComparer.Ordinal);
+                for (int i = 0; i < Cats.Count; i++) order[Cats[i].key] = i;
+                list.Sort((a, b) =>
+                {
+                    int ca = order.ContainsKey(a.cat) ? order[a.cat] : 9999;
+                    int cb = order.ContainsKey(b.cat) ? order[b.cat] : 9999;
+                    if (ca != cb) return ca.CompareTo(cb);
+                    bool ua = AsciiOnly(a.name), ub = AsciiOnly(b.name);
+                    if (ua != ub) return ua ? 1 : -1;          // 有中文名的排前面，未翻译的沉底
+                    int n = string.Compare(a.name, b.name, StringComparison.CurrentCulture);
+                    return n != 0 ? n : string.Compare(a.itemId, b.itemId, StringComparison.Ordinal);
+                });
+                _rows = list;
+                return _rows;
+            }
+        }
+
+        static List<CatalogRow> _groups;
+
+        static List<CatalogRow> GroupRows(List<CatalogRow> src)
+        {
+            var groups = new List<CatalogRow>();
+            var byKey = new Dictionary<string, CatalogRow>(StringComparer.Ordinal);
+            for (int i = 0; i < src.Count; i++)
+            {
+                var e = src[i];
+                string bn = BaseName(e.name);
+                string gk = e.cat + "\u0001" + bn;   // 分类 + 去序号名字；换色变体图标不同也要并
+                CatalogRow g;
+                if (!byKey.TryGetValue(gk, out g))
+                {
+                    g = new CatalogRow
+                    {
+                        itemId = e.itemId, name = bn, icon = e.icon, cat = e.cat, catName = e.catName,
+                        noIcon = e.noIcon, variants = 1
+                    };
+                    g.vids = new List<string> { e.itemId };
+                    g.vnames = new List<string> { e.name };
+                    byKey[gk] = g;
+                    groups.Add(g);
+                }
+                else
+                {
+                    g.variants++;
+                    if (g.vids.Count < 60) { g.vids.Add(e.itemId); g.vnames.Add(e.name); }
+                }
+            }
+            return groups;
+        }
+
+        /// <summary>全量合并结果（分类计数用，避免筛选后别的分类变成 0）</summary>
+        static List<CatalogRow> GroupAll()
+        {
+            lock (_gate)
+            {
+                if (_groups != null) return _groups;
+                _groups = GroupRows(All());
+                return _groups;
+            }
+        }
+
+        public static object Query(string cat, string q, int page, int size)
+        {
+            var all = All();
+            if (size <= 0) size = 120;
+            if (size > 500) size = 500;
+            if (page < 1) page = 1;
+            string kw = (q ?? "").Trim();
+            string sel = string.IsNullOrEmpty(cat) ? "all" : cat;
+            var allGroups = GroupAll();
+            List<CatalogRow> view;
+            int rawCount;
+            if (kw.Length == 0)
+            {
+                view = allGroups;
+                rawCount = all.Count;
+            }
+            else
+            {
+                var hit = new List<CatalogRow>();
+                for (int i = 0; i < all.Count; i++)
+                {
+                    var e = all[i];
+                    if (e.name.IndexOf(kw, StringComparison.OrdinalIgnoreCase) < 0
+                        && e.itemId.IndexOf(kw, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    hit.Add(e);
+                }
+                view = GroupRows(hit);
+                rawCount = hit.Count;
+            }
+
+            var shown = new List<CatalogRow>();
+            for (int i = 0; i < view.Count; i++)
+                if (sel == "all" || string.Equals(view[i].cat, sel, StringComparison.Ordinal)) shown.Add(view[i]);
+
+            int pages = (shown.Count + size - 1) / size;
+            if (pages < 1) pages = 1;
+            if (page > pages) page = pages;
+            int skip = (page - 1) * size;
+            var rows = new List<CatalogRow>();
+            for (int i = skip; i < shown.Count && rows.Count < size; i++) rows.Add(shown[i]);
+
+            int noIconCount = 0;
+            for (int j = 0; j < all.Count; j++) if (all[j].noIcon) noIconCount++;
+            var counts = new List<object>();
+            for (int i = 0; i < Cats.Count; i++)
+            {
+                int n = 0;
+                for (int j = 0; j < allGroups.Count; j++) if (allGroups[j].cat == Cats[i].key) n++;
+                counts.Add(new { key = Cats[i].key, name = Cats[i].name, count = n });
+            }
+            return new
+            {
+                ok = true,
+                total = shown.Count,
+                items = rawCount,
+                allCount = all.Count,
+                noIconCount = noIconCount,
+                page = page,
+                size = size,
+                pages = pages,
+                cat = sel,
+                q = kw,
+                cats = counts,
+                rows = rows
+            };
+        }
+    }
+
     // ==================== 出站网络（白名单，只读为主）====================
     /// <summary>
     /// 程序唯一的出站网络入口。规则（v3.35）：
@@ -2304,7 +2766,7 @@ namespace NkHub
     /// </summary>
     public static class Online
     {
-        public const string Version = "0.13.0";
+        public const string Version = "0.16.0";
 
         public static string ExePath()
         {
@@ -3188,11 +3650,9 @@ namespace NkHub
         // v3.34：本地登录已移除，settings.json 里的 autoLogin / autoLoginUser 不再读写（老文件里的键会被忽略）
         // v3.35：在线功能配置（空 = 不联网）
         public static bool AutoImportChest = true;   // 抓包后自动写进箱子内容（v3.40）
-        public static bool AutoCapture = true;       // 开机立刻全量抓包（v3.47）
-        public static int LoginX = -1, LoginY = -1;  // v3.98 4399 登录框账号输入框的屏幕坐标
+        public static bool AutoCaptureChest = true;  // 开机自动抓箱子（v0.14.0：原 autoCapture 拆成两路）
+        public static bool AutoCaptureChat = true;   // 开机自动抓聊天（v0.14.0：由「聊天分析」页开关控制）
         // v3.99：相对游戏窗口左上角的坐标，换窗口位置不用重新标定
-        public static int AccRX = -1, AccRY = -1, CloseRX = -1, CloseRY = -1;
-        public static bool AccSet, CloseSet;   // 是否已标定（相对坐标可能为负，不能用 -1 判断）
         public static string ServerName = "";        // 当前区服名（聊天归属用，v3.40）
         // v4.37：GitHub 为主源（发版会同步推上去），Gitee 镜像作备用；用户清空则完全不联网
         // 之前 Gitee 为主，但镜像长期停在 3.45，导致更新检查永远看不到新版本
@@ -3215,18 +3675,13 @@ namespace NkHub
                     MinimizeToTray = Convert.ToBoolean(v);
                 if (d != null && d.TryGetValue("autoImportChest", out v))
                     AutoImportChest = Convert.ToBoolean(v);
+                // v0.14.0：旧的单一 autoCapture 拆成箱子/聊天两路，老配置文件按原值迁移
                 if (d != null && d.TryGetValue("autoCapture", out v))
-                    AutoCapture = Convert.ToBoolean(v);
-                if (d != null && d.TryGetValue("loginX", out v))
-                    LoginX = Convert.ToInt32(v);
-                if (d != null && d.TryGetValue("loginY", out v))
-                    LoginY = Convert.ToInt32(v);
-                if (d != null && d.TryGetValue("accRX", out v)) AccRX = Convert.ToInt32(v);
-                if (d != null && d.TryGetValue("accRY", out v)) AccRY = Convert.ToInt32(v);
-                if (d != null && d.TryGetValue("closeRX", out v)) CloseRX = Convert.ToInt32(v);
-                if (d != null && d.TryGetValue("closeRY", out v)) CloseRY = Convert.ToInt32(v);
-                if (d != null && d.TryGetValue("accSet", out v)) AccSet = Convert.ToBoolean(v);
-                if (d != null && d.TryGetValue("closeSet", out v)) CloseSet = Convert.ToBoolean(v);
+                    AutoCaptureChest = AutoCaptureChat = Convert.ToBoolean(v);
+                if (d != null && d.TryGetValue("autoCaptureChest", out v))
+                    AutoCaptureChest = Convert.ToBoolean(v);
+                if (d != null && d.TryGetValue("autoCaptureChat", out v))
+                    AutoCaptureChat = Convert.ToBoolean(v);
                 if (d != null && d.TryGetValue("serverName", out v))
                     ServerName = Convert.ToString(v) ?? "";
                 if (d != null && d.TryGetValue("updateBase", out v))
@@ -3257,12 +3712,20 @@ namespace NkHub
                 if (d != null && d.ContainsKey("minimizeToTray"))
                     minimize = Convert.ToBoolean(d["minimizeToTray"]);
                 bool autoImport = AutoImportChest;
-                bool autoCapture = AutoCapture;
+                bool autoChest = AutoCaptureChest;
+                bool autoChat = AutoCaptureChat;
                 string serverName = ServerName ?? "";
                 if (d != null && d.ContainsKey("autoImportChest"))
                     autoImport = Convert.ToBoolean(d["autoImportChest"]);
+                // v0.14.0：兼容旧前端仍提交单一 autoCapture 的情况，两路一起改
                 if (d != null && d.ContainsKey("autoCapture"))
-                    autoCapture = Convert.ToBoolean(d["autoCapture"]);
+                {
+                    autoChest = autoChat = Convert.ToBoolean(d["autoCapture"]);
+                }
+                if (d != null && d.ContainsKey("autoCaptureChest"))
+                    autoChest = Convert.ToBoolean(d["autoCaptureChest"]);
+                if (d != null && d.ContainsKey("autoCaptureChat"))
+                    autoChat = Convert.ToBoolean(d["autoCaptureChat"]);
                 if (d != null && d.ContainsKey("serverName"))
                     serverName = (Convert.ToString(d["serverName"]) ?? "").Trim();
                 if (d != null && d.ContainsKey("updateBase"))
@@ -3284,20 +3747,25 @@ namespace NkHub
 
                 MinimizeToTray = minimize;
                 AutoImportChest = autoImport;
-                AutoCapture = autoCapture;
-                if (d != null && d.ContainsKey("loginX")) LoginX = Convert.ToInt32(d["loginX"]);
-                if (d != null && d.ContainsKey("loginY")) LoginY = Convert.ToInt32(d["loginY"]);
-                if (d != null && d.ContainsKey("accRX")) AccRX = Convert.ToInt32(d["accRX"]);
-                if (d != null && d.ContainsKey("accRY")) AccRY = Convert.ToInt32(d["accRY"]);
-                if (d != null && d.ContainsKey("closeRX")) CloseRX = Convert.ToInt32(d["closeRX"]);
-                if (d != null && d.ContainsKey("closeRY")) CloseRY = Convert.ToInt32(d["closeRY"]);
-                if (d != null && d.ContainsKey("accSet")) AccSet = Convert.ToBoolean(d["accSet"]);
-                if (d != null && d.ContainsKey("closeSet")) CloseSet = Convert.ToBoolean(d["closeSet"]);
+                AutoCaptureChest = autoChest;
+                AutoCaptureChat = autoChat;
                 ServerName = serverName;
                 AutoCheckUpdate = autoCheck;
                 UpdateBase = updateBase;
                 UpdateBaseAlt = updateBaseAlt;
                 FeedbackUrl = feedbackUrl;
+
+                // v0.14.0：切开关立刻改变抓包范围（共用一个抓包，两个插件分开收数据），不用重启
+                string captureMsg = "";
+                try
+                {
+                    bool touched = d != null && (d.ContainsKey("autoCaptureChest") ||
+                                                 d.ContainsKey("autoCaptureChat") ||
+                                                 d.ContainsKey("autoCapture") ||
+                                                 d.ContainsKey("autoImportChest"));
+                    if (touched) captureMsg = Capture.ApplyModuleSwitches(AutoCaptureChest, AutoCaptureChat);
+                }
+                catch (Exception ex2) { captureMsg = "抓包切换失败：" + ex2.Message; }
 
                 if (_settingsPath.Length == 0)
                     _settingsPath = Path.Combine(Store.DataDir, "settings.json");
@@ -3306,15 +3774,8 @@ namespace NkHub
                 {
                     { "minimizeToTray", MinimizeToTray },
                     { "autoImportChest", AutoImportChest },
-                    { "autoCapture", AutoCapture },
-                    { "loginX", LoginX },
-                    { "loginY", LoginY },
-                    { "accRX", AccRX },
-                    { "accRY", AccRY },
-                    { "closeRX", CloseRX },
-                    { "closeRY", CloseRY },
-                    { "accSet", AccSet },
-                    { "closeSet", CloseSet },
+                    { "autoCaptureChest", AutoCaptureChest },
+                    { "autoCaptureChat", AutoCaptureChat },
                     { "serverName", ServerName ?? "" },
                     { "updateBase", UpdateBase ?? "" },
                     { "updateBaseAlt", UpdateBaseAlt ?? "" },
@@ -3331,9 +3792,9 @@ namespace NkHub
                     message = msg,
                     minimizeToTray = MinimizeToTray,
                     autoImportChest = AutoImportChest,
-                autoCapture = AutoCapture,
-                loginX = LoginX,
-                loginY = LoginY,
+                    autoCaptureChest = AutoCaptureChest,
+                    autoCaptureChat = AutoCaptureChat,
+                    capture = captureMsg,
                     serverName = ServerName ?? "",
                     updateBase = UpdateBase ?? "",
                 updateBaseAlt = UpdateBaseAlt ?? "",
@@ -3350,7 +3811,8 @@ namespace NkHub
             {
                 minimizeToTray = MinimizeToTray,
                 autoImportChest = AutoImportChest,
-                autoCapture = AutoCapture,
+                autoCaptureChest = AutoCaptureChest,
+                autoCaptureChat = AutoCaptureChat,
                 serverName = ServerName ?? "",
                 updateBase = UpdateBase ?? "",
                 updateBaseAlt = UpdateBaseAlt ?? "",
@@ -3375,11 +3837,35 @@ namespace NkHub
                     content = content ?? "",
                     head = headHex ?? ""
                 });
+                // v0.14.0 诊断：本次运行解析到的频道理（4=公屏 3=附近 …）
+                RawChCounts[ch] = (RawChCounts.ContainsKey(ch) ? RawChCounts[ch] : 0) + 1;
             }
         }
 
+        /// <summary>v0.14.0：本次运行各频道解析次数，聊天页「运行诊断」里显示</summary>
+        public static readonly Dictionary<int, int> RawChCounts = new Dictionary<int, int>();
+
         public static readonly List<ChatEntry> LiveChats = new List<ChatEntry>();
-        static readonly HashSet<string> _chatSeen = new HashSet<string>();
+        // v0.14.0：去重键加上频道 + 时间窗。原来是 uid|正文 永久去重，
+        // 同一个人在公会/队伍发过一句，再发到附近就被当成重复丢掉（附近=0 的根因）。
+        static readonly Dictionary<string, DateTime> _chatSeen = new Dictionary<string, DateTime>();
+        static bool ChatDup(string uid, string channel, string content)
+        {
+            string key = (channel ?? "") + "|" + (uid ?? "") + "|" + (content ?? "").Trim();
+            DateTime last;
+            DateTime now = DateTime.Now;
+            bool dup = _chatSeen.TryGetValue(key, out last) && (now - last).TotalSeconds < 3;
+            _chatSeen[key] = now;
+            if (_chatSeen.Count > 4000)
+            {
+                var stale = new List<string>();
+                foreach (var kv in _chatSeen)
+                    if ((now - kv.Value).TotalSeconds > 60) stale.Add(kv.Key);
+                foreach (var k in stale) _chatSeen.Remove(k);
+                if (_chatSeen.Count > 6000) _chatSeen.Clear();
+            }
+            return dup;
+        }
         public static readonly object ChatLock = new object();
         public static string Status = "未启动";
         public static string LearnDir = "";
@@ -3710,13 +4196,36 @@ namespace NkHub
         {
             try
             {
-                if (!AutoCapture) return "已关闭开机抓包";
+                if (!AutoCaptureChest && !AutoCaptureChat) return "已关闭开机抓包";
                 if (Running) return "已在抓包";
-                CaptureChest = true;
-                CaptureChat = true;
+                CaptureChest = AutoCaptureChest;
+                CaptureChat = AutoCaptureChat;
                 return Start("", 0, true);
             }
             catch (Exception ex) { return "自动抓包失败：" + ex.Message; }
+        }
+
+        /// <summary>
+        /// v0.14.0：两个插件共用一个抓包，各自决定要不要收数据。
+        /// 前端切开关时立刻生效——不再需要重启程序才是新范围。
+        /// </summary>
+        public static string ApplyModuleSwitches(bool chest, bool chat)
+        {
+            CaptureChest = chest;
+            CaptureChat = chat;
+            if (!chest && !chat)
+            {
+                if (Running) Stop();
+                Status = "已停止（两个插件都关了）";
+                return "两个插件都关闭，抓包已停止";
+            }
+            if (Running)
+            {
+                Status = "抓包中（" + (CaptureChest ? "箱子" : "") +
+                         (CaptureChat ? (CaptureChest ? "＋聊天" : "聊天") : "") + "）";
+                return "抓包范围已切换：" + Status;
+            }
+            return Start("", 0, true);
         }
 
         public static string Start(string serverIp, int port, bool all)
@@ -5032,15 +5541,27 @@ namespace NkHub
                         c.Gems.TryGetValue(kv.Key, out gemVal);
                         string enchVal;
                         c.Ench.TryGetValue(kv.Key, out enchVal);
+                        // v0.15.6：宝石明细按槽位缓存，槽位里的物品换掉后旧明细必须作废，
+                        // 否则会把上一件装备的宝石套到现在的材料上（历史脏数据就是这么来的）。
+                        // 另外不能镶宝石的物品（材料/矿石/破損装备）一律不套宝石明细。
+                        bool gemOk = Store.ItemCanCarryGems(kv.Value[0]);
                         if (existing.TryGetValue(kv.Key, out it))
                         {
+                            if (!string.Equals(it.itemId, kv.Value[0], StringComparison.Ordinal))
+                            {
+                                c.Gems.Remove(kv.Key);   // 丢弃上一件物品残留的宝石明细
+                                it.gems = null;
+                                it.gemCount = 0;
+                                gemVal = null;
+                            }
                             it.itemId = kv.Value[0];
                             it.count = (int)cnt;
                             it.name = meta != null ? (meta.name ?? "") : "";
                             // v0.10.08：新数据没有附魔/宝石时，保留已有的（否则每次重启都会被清空）
                             if (!string.IsNullOrEmpty(elfVal)) ApplyElf(it, elfVal);
                             if (durVal > 0) it.durable = durVal;                       // v0.10.12
-                            ApplyGems(it, gemVal);
+                            if (gemOk) ApplyGems(it, gemVal);
+                            else { it.gems = null; it.gemCount = 0; }                  // v0.15.6
                             ApplyEnchants(it, enchVal);                                // v0.10.13
                             existing.Remove(kv.Key);
                         }
@@ -5056,7 +5577,7 @@ namespace NkHub
                             };
                             ApplyElf(ni, elfVal);
                             if (durVal > 0) ni.durable = durVal;
-                            ApplyGems(ni, gemVal);
+                            if (gemOk) ApplyGems(ni, gemVal);                          // v0.15.6
                             ApplyEnchants(ni, enchVal);
                             Store.Items.Add(ni);
                         }
@@ -5281,6 +5802,75 @@ namespace NkHub
         /// <summary>当前连接的目标服务器名（用于聊天消息的服务器归属）</summary>
         public static string CurrentServerName = "";
 
+        // v4.59：区服自动识别。聊天报文内层 f10 就是官方 zone_id（捕获器同款做法：
+        // 它的诊断串是「[区服诊断] f10=%d → %s」，并自带 MapServerName / MapPlayerServer 两张表）。
+        // 以前的注释「f1~f10 无 server」看错：f10=8 就是无尽之海，只是一直没拿来用。
+        static readonly Dictionary<int, string> ZoneNames = new Dictionary<int, string>
+        {
+            { 1, "应许之地" }, { 2, "魔女小樱" }, { 3, "拉普达" },   { 4, "怨灵武士" },
+            { 5, "阿努比斯" }, { 6, "生命之树" }, { 7, "遗忘之境" }, { 8, "无尽之海" },
+            { 9, "缥缈之峰" }, { 10, "绽放之花" }, { 11, "铭心之界" }, { 12, "旷野之原" },
+            { 13, "参天之林" }, { 14, "暗涌之泉" }, { 17, "轻云之月" }, { 18, "流风之雪" }
+        };
+        static readonly object _zoneLock = new object();
+
+        /// <summary>v4.59：zone_id → 区服名；0 或未知返回空串</summary>
+        public static string ZoneNameById(long id)
+        {
+            if (id <= 0 || id > 9999) return "";
+            string nm;
+            lock (_zoneLock) { return ZoneNames.TryGetValue((int)id, out nm) ? nm : ""; }
+        }
+
+        /// <summary>v4.59：serverlist_all 拉到内置表里没有的区服时补进来</summary>
+        static void LearnZoneName(int id, string name)
+        {
+            if (id <= 0 || string.IsNullOrEmpty(name)) return;
+            lock (_zoneLock) { if (!ZoneNames.ContainsKey(id)) ZoneNames[id] = name; }
+        }
+
+        /// <summary>v4.59：玩家 UID → 最近一次识别到的区服（f10 缺失时兜底）</summary>
+        static readonly Dictionary<string, string> PlayerServer = new Dictionary<string, string>();
+
+        static void RememberPlayerServer(string uid, string server)
+        {
+            if (string.IsNullOrEmpty(uid) || string.IsNullOrEmpty(server)) return;
+            lock (PlayerServer)
+            {
+                PlayerServer[uid] = server;
+                if (PlayerServer.Count > 5000) PlayerServer.Clear();   // 有界，防止无限涨
+            }
+        }
+
+        static string CachedPlayerServer(string uid)
+        {
+            if (string.IsNullOrEmpty(uid)) return "";
+            lock (PlayerServer)
+            {
+                string s;
+                return PlayerServer.TryGetValue(uid, out s) ? s : "";
+            }
+        }
+
+        /// <summary>v4.59：区服归属 = 报文 f10 → 该玩家上次识别 → 正文区服名 → 设置值 → 连接目标</summary>
+        static string ResolveServer(string uid, long zoneId, string content)
+        {
+            string server = ZoneNameById(zoneId);
+            if (server.Length > 0) { RememberPlayerServer(uid, server); return server; }
+            server = CachedPlayerServer(uid);
+            if (server.Length > 0) return server;
+            if (!string.IsNullOrEmpty(content))
+            {
+                foreach (var s in ServerNames())
+                    if (content.Contains(s)) return s;
+            }
+            server = (Capture.ServerName ?? "").Trim();
+            if (server.Length > 0) return server;
+            // v4.59：不再用连接 IP 兜底——IP 映射表把「无尽之海」判成「应许之地」过，
+            // 宁可显示「未知」也不要给错区服。
+            return "";
+        }
+
         /// <summary>
         /// 频道编号 → 名称。
         /// 已逆向确认：f1=4 → 公屏。
@@ -5366,8 +5956,7 @@ namespace NkHub
                 string channel = type == "chat" ? "私聊" : type == "groupchat" ? "队伍" : "附近";
                 lock (ChatLock)
                 {
-                    string dedupKey = uid + "|" + body;
-                    if (!_chatSeen.Add(dedupKey)) return;
+                    if (ChatDup(uid, channel, body)) return;
                     if (LiveChats.Count > 20000) LiveChats.RemoveAt(0);
                     LiveChats.Add(new ChatEntry
                     {
@@ -5375,7 +5964,8 @@ namespace NkHub
                         channel = channel,
                         uid = uid,
                         nick = nick,
-                        server = Capture.ServerName ?? "",
+                        // v4.59：XMPP 附近没有 f10，用该玩家上次识别到的区服兜底
+                        server = ResolveServer(uid, 0, body),
                         content = body.Trim()
                     });
                 }
@@ -5474,24 +6064,18 @@ namespace NkHub
 
             string uid = uidB != null ? Utf8(uidB) : "";
             string nick = nickB != null ? Utf8(nickB) : "";
-            // 服务器：聊天报文中没有此字段（已逆向确认 f1~f10 无 server），
-            // 只能从正文里的服务器名或当前连接的目标服务器推断
-            // v3.40：优先用户自己设的区服（IP 映射表不准，曾把「无尽之海」判成「应许之地」）
-            string server = (Capture.ServerName ?? "").Trim();
-            if (server.Length == 0)
-            {
-                foreach (var s in ServerNames()) { if (content.Contains(s)) { server = s; break; } }
-            }
-            if (server.Length == 0) server = Capture.CurrentServerName ?? "";
+            // v4.59：区服就在报文里——内层 f10 = 官方 zone_id（见 ZoneNames）。
+            // 公屏 f10 等于所在区服；附近是跨服频道，f10 是每个发言玩家各自的区服。
+            long zoneId = GetInt(ip, 10, 0);
+            string server = ResolveServer(uid, zoneId, content);
 
             // 频道：报文 f1 字段。已确认 ch=4 为公屏；
             // 其他值不再一律当成「附近」，保留真实编号便于后续识别私聊/队伍。
             string channel = ChannelName(ch);
 
-            string dedupKey = uid + "|" + content;
             lock (ChatLock)
             {
-                if (!_chatSeen.Add(dedupKey)) return;
+                if (ChatDup(uid, channel, content)) return;
                 if (LiveChats.Count > 20000) LiveChats.RemoveAt(0);
                 LiveChats.Add(new ChatEntry
                 {
@@ -5541,6 +6125,7 @@ namespace NkHub
                             if (d.TryGetValue("status", out v)) st.status = Convert.ToInt32(v);
                             if (d.TryGetValue("zone_id", out v)) st.zoneId = Convert.ToInt32(v);
                             if (!string.IsNullOrEmpty(st.name) && st.name != "区服0") rows.Add(st);
+                            LearnZoneName(st.zoneId, st.name);   // v4.59：官方表兜底补全区服名
                         }
                     }
                     rows.Sort((a, b) => b.online.CompareTo(a.online));
@@ -5599,9 +6184,10 @@ namespace NkHub
         static HashSet<string> ServerNames()
         {
             if (_srvNames != null) return _srvNames;
+            // v4.59：补全官方 16 个正式区服（与 ZoneNames 的 zone_id 表一致）
             var set = new HashSet<string> {
-                "无尽之海","缥缈之峰","遗忘之境","铭心之界","轻云之月","暗涌之泉",
-                "生命之树","拉普达","旷野之原","参天之林","绽放之花","应许之地"
+                "应许之地","魔女小樱","拉普达","怨灵武士","阿努比斯","生命之树","遗忘之境","无尽之海",
+                "缥缈之峰","绽放之花","铭心之界","旷野之原","参天之林","暗涌之泉","轻云之月","流风之雪"
             };
             // v4.11：不再把占位名「区服0」当成真实区服
             try
@@ -5617,7 +6203,9 @@ namespace NkHub
         {
             var res = new Dictionary<int, List<object>>();
             int i = start;
-            while (i < end - 2)
+            // v4.59：原来写 i < end-2，末尾只剩 2 字节的字段（比如区服 f10）永远读不到。
+            // protobuf 最小字段是 tag+1 字节，所以允许 i = end-2。
+            while (i < end - 1)
             {
                 byte tag = b[i];
                 int f = tag >> 3, wt = tag & 7;
@@ -5725,13 +6313,18 @@ namespace NkHub
             return false;
         }
 
-        public static object LiveChatsJson(string q, int limit)
+        public static object LiveChatsJson(string q, int limit, string channel, string server)
         {
             List<ChatEntry> snap;
             lock (ChatLock) snap = LiveChats.ToList();
             var qy = snap.AsEnumerable();
             if (!string.IsNullOrEmpty(q))
                 qy = qy.Where(c => c.content.Contains(q) || c.nick.Contains(q) || c.uid.Contains(q));
+            // v0.14.0：应用内采集原来不支持频道/区服筛选，选了「附近」还是全量
+            if (!string.IsNullOrEmpty(channel) && channel != "all")
+                qy = qy.Where(c => c.channel == channel);
+            if (!string.IsNullOrEmpty(server) && server != "all")
+                qy = qy.Where(c => c.server == server);
             var list = qy.Reverse().Take(limit).ToList();
             return new
             {
@@ -6041,8 +6634,6 @@ namespace NkHub
     // ==================== HTTP 服务 ====================
     public class Server
     {
-        const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
-        const uint MOUSEEVENTF_LEFTUP = 0x0004;
         // ===== v3.58：SSE 实时推送（借鉴仓库管理中枢的 /api/events）=====
         // v3.62：诊断计数（开箱 → 导入 → 推送 各环节是否走到）
         public static long BoxSyncCount, ImportCount;
@@ -6076,53 +6667,15 @@ namespace NkHub
         static extern bool SetForegroundWindow(IntPtr hWnd);
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
-        static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
-
-        const uint KEYEVENTF_KEYUP = 0x0002;
-
-        static void TapKey(byte vk)
-        {
-            keybd_event(vk, 0, 0, UIntPtr.Zero);
-            Thread.Sleep(28);
-            keybd_event(vk, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
-        }
-
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        static extern bool SetCursorPos(int x, int y);
-
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        static extern void mouse_event(uint dwFlags, int dx, int dy, uint dwData, UIntPtr dwExtraInfo);
-
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        static extern bool GetCursorPos(out System.Drawing.Point p);
-
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
         public struct RECT { public int Left, Top, Right, Bottom; }
 
-        /// <summary>找奶块窗口并返回其屏幕矩形</summary>
-        static bool GameRect(out RECT r)
-        {
-            r = new RECT();
-            try
-            {
-                foreach (var pr in System.Diagnostics.Process.GetProcessesByName("netcraft"))
-                {
-                    IntPtr h = pr.MainWindowHandle;
-                    if (h == IntPtr.Zero) continue;
-                    if (GetWindowRect(h, out r)) return true;
-                }
-            }
-            catch { }
-            return false;
-        }
-
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool PrintWindow(IntPtr hWnd, IntPtr hdcBlt, uint nFlags);
 
-        /// <summary>截取游戏窗口画面（CEF 需要 PW_RENDERFULLCONTENT）</summary>
+        /// <summary>截取窗口画面（游戏是 DirectX/CEF，PrintWindow 需要 PW_RENDERFULLCONTENT）</summary>
         static System.Drawing.Bitmap GrabWindow(IntPtr hWnd, out RECT rect)
         {
             rect = new RECT();
@@ -6133,11 +6686,40 @@ namespace NkHub
             using (var g = System.Drawing.Graphics.FromImage(bmp))
             {
                 IntPtr hdc = g.GetHdc();
-                bool ok = PrintWindow(hWnd, hdc, 2);      // PW_RENDERFULLCONTENT
+                // D3D 窗口的 PrintWindow 常常返回 false 但画面有效，所以不看返回值
+                try { PrintWindow(hWnd, hdc, 2); } catch { }
                 g.ReleaseHdc(hdc);
-                if (!ok) return null;
+            }
+            // 抓出空白帧（全黑/全白）时，回退成直接从屏幕拷贝（窗口被遮挡或最小化时会失效）
+            if (IsNearlyUniform(bmp))
+            {
+                try
+                {
+                    using (var g = System.Drawing.Graphics.FromImage(bmp))
+                        g.CopyFromScreen(rect.Left, rect.Top, 0, 0, new System.Drawing.Size(w, h));
+                }
+                catch { }
             }
             return bmp;
+        }
+
+        /// <summary>画面是否几乎纯色（说明 PrintWindow 抓空了）</summary>
+        static bool IsNearlyUniform(System.Drawing.Bitmap bmp)
+        {
+            if (bmp == null) return true;
+            int minL = 255, maxL = 0;
+            int stepX = Math.Max(1, bmp.Width / 40), stepY = Math.Max(1, bmp.Height / 24);
+            for (int y = 0; y < bmp.Height; y += stepY)
+            {
+                for (int x = 0; x < bmp.Width; x += stepX)
+                {
+                    var c = bmp.GetPixel(x, y);
+                    int l = (c.R * 30 + c.G * 59 + c.B * 11) / 100;
+                    if (l < minL) minL = l;
+                    if (l > maxL) maxL = l;
+                }
+            }
+            return (maxL - minL) < 12;
         }
 
         class Blob { public int X1, Y1, X2, Y2; public long Area; public int Cx { get { return (X1 + X2) / 2; } } public int Cy { get { return (Y1 + Y2) / 2; } } }
@@ -6198,160 +6780,989 @@ namespace NkHub
             finally { bmp.UnlockBits(data); }
         }
 
-        static void SetClipboardText(string text)
+        // ===== v4.55：4399 上号三步（实测 2026-11-13）=====
+        // ① 打开奶块后第一页是「游戏公告」，画在游戏窗口 CIrrDeviceWin32 里（不是独立窗口），右上角红色 ×；
+        // ② 关掉公告后是引导页（底部「点击开始游戏」），点一下页面才弹出登录框；
+        // ③ 登录框是 netcraft 拥有的独立 #32770（650×494），内部 wkeWebWindow 是 MiniBlink 渲染的网页表单。
+        // 三者都用 PostMessage 投递消息：不动真实光标、不抢键盘焦点、不需要前台。
+        // 坐标全部按窗口比例，换分辨率/窗口位置都不影响。
+        delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc cb, IntPtr lParam);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern int GetClassNameW(IntPtr hWnd, StringBuilder sb, int nMax);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool IsWindow(IntPtr hWnd);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool ScreenToClient(IntPtr hWnd, ref POINT pt);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        public struct POINT { public int X, Y; }
+
+        const uint WM_MOUSEMOVE = 0x0200, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202;
+        const uint WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101, WM_CHAR = 0x0102;
+        const int VK_BACK_SPACE = 0x08;
+
+        // 公告页「×」中心（1872×1080 下实测 1581,229）
+        const double ANNOUNCE_CX = 0.8446, ANNOUNCE_CY = 0.2120;
+        // 引导页「点击开始游戏」区域中心（1872×1080 下实测 936,901）
+        const double START_CX = 0.5000, START_CY = 0.8350;
+        // 650×494 登录框实测比例（与 nb_login.py 的 DEFAULT_POINTS 一致）
+        const double LOGIN_ACC_RX = 307.0 / 650.0, LOGIN_ACC_RY = 126.0 / 494.0;
+        const double LOGIN_PWD_RX = 307.0 / 650.0, LOGIN_PWD_RY = 173.0 / 494.0;
+        const double LOGIN_BTN_RX = 274.0 / 650.0, LOGIN_BTN_RY = 226.0 / 494.0;
+
+        static string ClassNameOf(IntPtr h)
         {
-            var th = new Thread(() =>
-            {
-                try { System.Windows.Forms.Clipboard.SetText(text); } catch { }
-            });
-            th.SetApartmentState(ApartmentState.STA);
-            th.Start(); th.Join(1500);
+            var sb = new StringBuilder(256);
+            try { GetClassNameW(h, sb, 256); } catch { }
+            return sb.ToString();
         }
 
-        static void CtrlV()
+        static HashSet<int> NetcraftPids()
         {
-            keybd_event(0x11, 0, 0, UIntPtr.Zero);
-            Thread.Sleep(35);
-            TapKey(0x56);
-            Thread.Sleep(35);
-            keybd_event(0x11, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
-            Thread.Sleep(120);
+            var set = new HashSet<int>();
+            try { foreach (var pr in System.Diagnostics.Process.GetProcessesByName("netcraft")) set.Add(pr.Id); }
+            catch { }
+            return set;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern IntPtr GetForegroundWindow();
+
+        /// <summary>自己启动的奶块进程 id（多开时用它精确定位，0 = 没有）</summary>
+        static int LastLaunchedPid = 0;
+
+        /// <summary>前台窗口如果属于奶块，返回它的进程 id；否则 0</summary>
+        static int ForegroundNetcraftPid()
+        {
+            try
+            {
+                IntPtr fg = GetForegroundWindow();
+                if (fg == IntPtr.Zero) return 0;
+                uint pid;
+                GetWindowThreadProcessId(fg, out pid);
+                return NetcraftPids().Contains((int)pid) ? (int)pid : 0;
+            }
+            catch { return 0; }
+        }
+
+        static bool NetcraftPidAlive(int pid)
+        {
+            if (pid <= 0) return false;
+            try { return NetcraftPids().Contains(pid); } catch { return false; }
+        }
+
+        /// <summary>找奶块游戏窗口（可见的 CIrrDeviceWin32）；preferPid&gt;0 时优先该进程</summary>
+        static IntPtr FindGameWindow(int preferPid)
+        {
+            var pids = NetcraftPids();
+            if (pids.Count == 0) return IntPtr.Zero;
+            IntPtr best = IntPtr.Zero, preferred = IntPtr.Zero;
+            long bestArea = 0;
+            try
+            {
+                EnumWindows((h, l) =>
+                {
+                    if (!IsWindowVisible(h)) return true;
+                    if (ClassNameOf(h) != "CIrrDeviceWin32") return true;
+                    uint pid;
+                    GetWindowThreadProcessId(h, out pid);
+                    if (!pids.Contains((int)pid)) return true;
+                    RECT wr;
+                    if (!GetWindowRect(h, out wr)) return true;
+                    long area = (long)(wr.Right - wr.Left) * (wr.Bottom - wr.Top);
+                    if (preferPid > 0 && (int)pid == preferPid) preferred = h;
+                    if (area > bestArea) { bestArea = area; best = h; }
+                    return true;
+                }, IntPtr.Zero);
+            }
+            catch { }
+            return preferred != IntPtr.Zero ? preferred : best;
+        }
+
+        /// <summary>找 4399 登录框：netcraft 拥有的可见 #32770，500-900 × 350-700 内取最大</summary>
+        static int LoginDialogCount = 0;
+        static IntPtr FindLoginDialog(int preferPid, out RECT found)
+        {
+            found = new RECT();
+            LoginDialogCount = 0;
+            var pids = NetcraftPids();
+            if (pids.Count == 0) return IntPtr.Zero;
+            IntPtr best = IntPtr.Zero, preferred = IntPtr.Zero;
+            RECT bestRect = new RECT(), prefRect = new RECT();
+            long bestArea = 0;
+            try
+            {
+                EnumWindows((h, l) =>
+                {
+                    if (!IsWindowVisible(h)) return true;
+                    if (ClassNameOf(h) != "#32770") return true;
+                    uint pid;
+                    GetWindowThreadProcessId(h, out pid);
+                    if (!pids.Contains((int)pid)) return true;
+                    RECT wr;
+                    if (!GetWindowRect(h, out wr)) return true;
+                    int w = wr.Right - wr.Left, hh = wr.Bottom - wr.Top;
+                    if (w < 500 || w > 900 || hh < 350 || hh > 700) return true;
+                    LoginDialogCount++;
+                    long area = (long)w * hh;
+                    if (preferPid > 0 && (int)pid == preferPid) { preferred = h; prefRect = wr; }
+                    if (area > bestArea) { bestArea = area; best = h; bestRect = wr; }
+                    return true;
+                }, IntPtr.Zero);
+            }
+            catch { }
+            if (preferred != IntPtr.Zero) { found = prefRect; return preferred; }
+            if (best != IntPtr.Zero) found = bestRect;
+            return best;
         }
 
         /// <summary>
-        /// v3.98：4399 登录框是两个输入框，必须点账号框→粘账号→Tab→粘密码→回车。
-        /// 账号框位置靠用户「标定」（LoginX/LoginY），否则退回只粘贴。
+        /// 找登录框：优先目标实例；找不到且全局只有一个登录框时也接受
+        /// （4399 启动器会把登录框交给别的 netcraft 子进程，PID 未必等于游戏窗口的 PID）
         /// </summary>
-        static void ClickAt(int x, int y)
+        static IntPtr FindLoginDialogSmart(int targetPid, out RECT found)
         {
-            SetCursorPos(x, y);
-            Thread.Sleep(110);
-            mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
-            Thread.Sleep(55);
-            mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero);
+            IntPtr dlg = FindLoginDialog(targetPid, out found);
+            if (dlg == IntPtr.Zero && targetPid > 0)
+            {
+                RECT r2;
+                IntPtr any = FindLoginDialog(0, out r2);
+                if (any != IntPtr.Zero && LoginDialogCount == 1) { found = r2; return any; }
+            }
+            return dlg;
         }
 
-        /// <summary>
-        /// v4.00：傻瓜式识别——不标定也能用。
-        ///   · 登录按钮：亮绿色块（约 178px 宽）
-        ///   · 公告 ×：暗红色方块（约 64px）
-        /// 坐标按窗口比例换算，换分辨率/窗口位置都不影响。
-        /// </summary>
-        static bool TryDetectLogin(out int accX, out int accY, out int pwdX, out int pwdY)
+        /// <summary>登录框内部的 MiniBlink 渲染窗口</summary>
+        static IntPtr FindWkeChild(IntPtr dlg)
         {
-            accX = accY = pwdX = pwdY = 0;
-            RECT r;
-            IntPtr hwnd = IntPtr.Zero;
-            foreach (var pr in System.Diagnostics.Process.GetProcessesByName("netcraft"))
+            IntPtr found = IntPtr.Zero;
+            try
             {
-                if (pr.MainWindowHandle != IntPtr.Zero) { hwnd = pr.MainWindowHandle; break; }
-            }
-            if (hwnd == IntPtr.Zero) return false;
-            using (var bmp = GrabWindow(hwnd, out r))
-            {
-                if (bmp == null) return false;
-                // 找亮绿色块（登录按钮）
-                var greens = FindBlobs(bmp, (rr, gg, bb) => gg > 130 && rr < 110 && bb < 110);
-                Blob best = null;
-                foreach (var b in greens)
+                EnumChildWindows(dlg, (c, l) =>
                 {
-                    int w = b.X2 - b.X1, h = b.Y2 - b.Y1;
-                    if (w < 90 || h < 25 || h > 90) continue;
-                    if (w < h * 2) continue;
-                    if (best == null || b.Area > best.Area) best = b;
-                }
-                if (best == null) return false;
-                int bw = best.X2 - best.X1;
-                double k = bw / 178.0;           // 登录按钮在 1858 宽时约 178px
-                // 相对登录按钮中心的偏移（按按钮宽度缩放）
-                accX = best.Cx + (int)(35 * k);
-                accY = best.Cy - (int)(98 * k);
-                pwdX = accX;
-                pwdY = best.Cy - (int)(48 * k);
-                return true;
+                    if (found == IntPtr.Zero && ClassNameOf(c) == "wkeWebWindow") found = c;
+                    return true;
+                }, IntPtr.Zero);
             }
+            catch { }
+            return found;
         }
 
-        /// <summary>找公告右上角的 × 并点击</summary>
-        static bool TryCloseAnnouncement(IntPtr hwnd, RECT wr)
+        static IntPtr PtLParam(int x, int y) { return (IntPtr)((y << 16) | (x & 0xFFFF)); }
+
+        /// <summary>取窗口内某比例位置的颜色（5×5 平均），用于判断当前是哪一页</summary>
+        static bool SampleColor(System.Drawing.Bitmap bmp, double fx, double fy, out int r, out int g, out int b)
         {
-            using (var bmp = GrabWindow(hwnd, out wr))
+            r = g = b = 0;
+            if (bmp == null) return false;
+            int cx = (int)(bmp.Width * fx), cy = (int)(bmp.Height * fy);
+            int rs = 0, gs = 0, bs = 0, n = 0;
+            for (int y = cy - 2; y <= cy + 2; y++)
             {
-                if (bmp == null) return false;
-                var reds = FindBlobs(bmp, (rr, gg, bb) => rr > 150 && gg < 95 && bb < 95);
-                Blob best = null;
-                foreach (var b in reds)
+                if (y < 0 || y >= bmp.Height) continue;
+                for (int x = cx - 2; x <= cx + 2; x++)
                 {
-                    int w = b.X2 - b.X1, h = b.Y2 - b.Y1;
-                    if (w < 40 || w > 110 || h < 40 || h > 110) continue;
-                    if (Math.Abs(w - h) > 18) continue;            // 近似正方形
-                    if (b.Cy > bmp.Height * 0.55) continue;         // 只在上半部分
-                    if (b.Cx < bmp.Width * 0.45) continue;          // 靠右
-                    if (best == null || b.Area > best.Area) best = b;
+                    if (x < 0 || x >= bmp.Width) continue;
+                    var c = bmp.GetPixel(x, y);
+                    rs += c.R; gs += c.G; bs += c.B; n++;
                 }
-                if (best == null) return false;
-                ClickAt(wr.Left + best.Cx, wr.Top + best.Cy);
-                return true;
             }
-        }
-
-        static bool AutoLoginSequence(string acc, string pwd, out string how)
-        {
-            how = "";
-            RECT r;
-            IntPtr hwnd = IntPtr.Zero;
-            foreach (var pr in System.Diagnostics.Process.GetProcessesByName("netcraft"))
-            {
-                if (pr.MainWindowHandle != IntPtr.Zero) { hwnd = pr.MainWindowHandle; break; }
-            }
-            if (hwnd == IntPtr.Zero || !GameRect(out r)) return false;
-            Thread.Sleep(250);
-
-            int accX, accY, pwdX, pwdY;
-            // 1) 先试着关公告（识别红块；识别不到就用标定坐标）
-            if (TryCloseAnnouncement(hwnd, r))
-            {
-                how += "关闭公告(识别);";
-                Thread.Sleep(1100);
-            }
-            else if (Capture.CloseSet)
-            {
-                ClickAt(r.Left + Capture.CloseRX, r.Top + Capture.CloseRY);
-                how += "关闭公告(标定);";
-                Thread.Sleep(1000);
-            }
-
-            // 2) 点账号框：优先识别绿色登录按钮换算，其次用标定坐标
-            if (TryDetectLogin(out accX, out accY, out pwdX, out pwdY))
-            {
-                how += "账号框(识别);";
-            }
-            else if (Capture.AccSet)
-            {
-                accX = r.Left + Capture.AccRX;
-                accY = r.Top + Capture.AccRY;
-                how += "账号框(标定);";
-            }
-            else return false;
-
-            ClickAt(accX, accY);
-            Thread.Sleep(220);
-
-            SetClipboardText(acc);
-            CtrlV();
-            Thread.Sleep(120);
-
-            TapKey(0x09);              // Tab → 密码框
-            Thread.Sleep(150);
-            if (!string.IsNullOrEmpty(pwd))
-            {
-                SetClipboardText(pwd);
-                CtrlV();
-                Thread.Sleep(120);
-            }
-            TapKey(0x0D);              // Enter
+            if (n == 0) return false;
+            r = rs / n; g = gs / n; b = bs / n;
             return true;
         }
+
+        /// <summary>公告页：右上角那颗红色 ×（红块 30-120px、近似正方形）。找不到返回 false。</summary>
+        static bool FindAnnouncementClose(System.Drawing.Bitmap bmp, out int cx, out int cy)
+        {
+            cx = cy = 0;
+            if (bmp == null) return false;
+            var reds = FindBlobs(bmp, (rr, gg, bb) => rr > 150 && gg < 95 && bb < 95);
+            Blob best = null;
+            foreach (var b in reds)
+            {
+                int w = b.X2 - b.X1, h = b.Y2 - b.Y1;
+                if (w < 30 || w > 120 || h < 30 || h > 120) continue;
+                if (Math.Abs(w - h) > 22) continue;                 // 近似正方形
+                if (b.Cx < bmp.Width * 0.60 || b.Cx > bmp.Width * 0.98) continue;   // 靠右
+                if (b.Cy < bmp.Height * 0.05 || b.Cy > bmp.Height * 0.40) continue;  // 靠上
+                if (best == null || b.Area > best.Area) best = b;
+            }
+            if (best == null) return false;
+            cx = best.Cx; cy = best.Cy;
+            return true;
+        }
+
+        /// <summary>米黄像素占比：公告面板约 0.37，资源更新框约 0.14，小提示条约 0.02，引导页约 0.04</summary>
+        static double CreamRatio(System.Drawing.Bitmap bmp)
+        {
+            if (bmp == null) return 0;
+            int step = Math.Max(4, Math.Min(bmp.Width, bmp.Height) / 90);
+            int cream = 0, total = 0;
+            for (int y = 0; y < bmp.Height; y += step)
+            {
+                for (int x = 0; x < bmp.Width; x += step)
+                {
+                    var c = bmp.GetPixel(x, y);
+                    if (c.R >= 235 && c.G >= 205 && c.B >= 155 && c.B <= 230 && (c.R - c.B) >= 20 && (c.R - c.B) <= 110) cream++;
+                    total++;
+                }
+            }
+            return total == 0 ? 0 : (double)cream / total;
+        }
+
+        /// <summary>居中是米黄提示框（“正在连接服务器”“游戏资源更新”“正在获取更新公告”“正在登录游戏”都算加载中）</summary>
+        static bool IsLoadingOverlay(System.Drawing.Bitmap bmp)
+        {
+            // 提示框高度不固定，纵向取三个点，命中一个就判定为加载中
+            double[] ys = new double[] { 0.47, 0.50, 0.54 };
+            foreach (double fy in ys)
+            {
+                int r, g, b;
+                if (!SampleColor(bmp, 0.5, fy, out r, out g, out b)) continue;
+                if (r >= 235 && g >= 205 && b >= 155 && b <= 230 && (r - b) >= 20 && (r - b) <= 110)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>启动页（公告页或引导页）才有右下角 CADPA 蓝标（实测 22,151,217）；游戏内没有</summary>
+        static bool IsStartupPage(System.Drawing.Bitmap bmp)
+        {
+            int r, g, b;
+            if (!SampleColor(bmp, 0.951, 0.786, out r, out g, out b)) return false;
+            return b >= 130 && (b - r) >= 55 && g >= 90 && g <= 210;
+        }
+
+        /// <summary>取窗口某块区域的像素指纹（用来判断内容有没有被改）</summary>
+        static byte[] BitmapSignature(System.Drawing.Bitmap bmp, double x0f, double x1f, double y0f, double y1f)
+        {
+            if (bmp == null) return null;
+            int x0 = (int)(bmp.Width * x0f), x1 = (int)(bmp.Width * x1f);
+            int y0 = (int)(bmp.Height * y0f), y1 = (int)(bmp.Height * y1f);
+            var list = new List<byte>();
+            for (int y = y0; y < y1 && y < bmp.Height; y += 2)
+            {
+                for (int x = x0; x < x1 && x < bmp.Width; x += 2)
+                {
+                    var c = bmp.GetPixel(x, y);
+                    list.Add(c.R); list.Add(c.G); list.Add(c.B);
+                }
+            }
+            return list.ToArray();
+        }
+
+        static byte[] FieldSignature(IntPtr hwnd, double x0f, double x1f, double y0f, double y1f)
+        {
+            RECT r;
+            using (var bmp = GrabWindow(hwnd, out r))
+            {
+                return BitmapSignature(bmp, x0f, x1f, y0f, y1f);
+            }
+        }
+
+        static bool SameSignature(byte[] a, byte[] b)
+        {
+            if (a == null || b == null || a.Length != b.Length) return false;
+            int diff = 0;
+            for (int i = 0; i < a.Length; i++) if (Math.Abs(a[i] - b[i]) > 24) diff++;
+            return (diff * 100) <= (a.Length * 2);      // 变化像素 ≤2% 视为没变
+        }
+
+        /// <summary>登录成功后 4399 启动器会切到“开始游戏”面板：找它那颗绿色按钮</summary>
+        static bool FindStartButton(System.Drawing.Bitmap bmp, out int cx, out int cy)
+        {
+            cx = cy = 0;
+            if (bmp == null) return false;
+            var greens = FindBlobs(bmp, (rr, gg, bb) => gg > 130 && rr < 110 && bb < 110);
+            Blob best = null;
+            foreach (var bl in greens)
+            {
+                int w = bl.X2 - bl.X1, h = bl.Y2 - bl.Y1;
+                if (w < 110 || w > 300 || h < 26 || h > 70) continue;
+                if (w < h * 2) continue;
+                if (bl.Cy < bmp.Height * 0.70 || bl.Cy > bmp.Height * 0.96) continue;   // 在下半部分
+                if (bl.Cx < bmp.Width * 0.25 || bl.Cx > bmp.Width * 0.75) continue;     // 居中
+                if (best == null || bl.Area > best.Area) best = bl;
+            }
+            if (best == null) return false;
+            cx = best.Cx; cy = best.Cy;
+            return true;
+        }
+
+        /// <summary>手机号页（蓝色“获取验证码”按钮）</summary>
+        static bool IsPhonePage(System.Drawing.Bitmap bmp)
+        {
+            if (bmp == null) return false;
+            int x0 = (int)(bmp.Width * 0.42), x1 = (int)(bmp.Width * 0.63);
+            int y0 = (int)(bmp.Height * 0.36), y1 = (int)(bmp.Height * 0.45);
+            int blue = 0;
+            for (int y = y0; y < y1 && y < bmp.Height; y++)
+            {
+                for (int x = x0; x < x1 && x < bmp.Width; x++)
+                {
+                    var c = bmp.GetPixel(x, y);
+                    if (c.B > 170 && c.R < 130 && c.G > 60 && c.G < 200) blue++;
+                }
+            }
+            return blue > 400;
+        }
+
+        /// <summary>登录页那颗绿色「登录」按钮（在页面中上部，约 0.45~0.50；启动器面板的绿按钮在 0.84）</summary>
+        static bool HasLoginButton(System.Drawing.Bitmap bmp)
+        {
+            if (bmp == null) return false;
+            var greens = FindBlobs(bmp, (rr, gg, bb) => gg > 130 && rr < 110 && bb < 110);
+            foreach (var bl in greens)
+            {
+                int w = bl.X2 - bl.X1, h = bl.Y2 - bl.Y1;
+                if (w < 100 || w > 320 || h < 26 || h > 70) continue;
+                if (w < h * 2) continue;
+                if (bl.Cy < bmp.Height * 0.35 || bl.Cy > bmp.Height * 0.62) continue;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>当前是不是「登录/注册」手机号页：右侧有蓝色“获取验证码”按钮（实测 bbox 293..398 × 182..218）</summary>
+        static bool OnPhoneTab(IntPtr dlg)
+        {
+            RECT r;
+            using (var bmp = GrabWindow(dlg, out r))
+            {
+                return IsPhonePage(bmp);
+            }
+        }
+
+        /// <summary>给排错用：描述游戏窗口当前是哪一页</summary>
+        static string DescribeGamePage(IntPtr game)
+        {
+            RECT r;
+            using (var bmp = GrabWindow(game, out r))
+            {
+                if (bmp == null) return "截不到画面";
+                double cream = CreamRatio(bmp);
+                int cx, cy;
+                if (FindAnnouncementClose(bmp, out cx, out cy)) return "公告页（认出红×）";
+                if (cream >= 0.25) return "公告页（米黄面板 " + cream.ToString("0.00") + "）";
+                if (cream >= 0.10) return "加载/提示框（米黄 " + cream.ToString("0.00") + "）";
+                if (IsStartupPage(bmp) && !IsLoadingOverlay(bmp)) return "引导页（点击开始游戏）";
+                return "其他页面（米黄 " + cream.ToString("0.00") + "，可能已进游戏）";
+            }
+        }
+
+        /// <summary>按对话框类窗口的比例位置，向 web 子窗口投递一次点击</summary>
+        static void PostClickDialogRatio(IntPtr web, RECT dlgRect, double fx, double fy)
+        {
+            int sx = dlgRect.Left + (int)((dlgRect.Right - dlgRect.Left) * fx);
+            int sy = dlgRect.Top + (int)((dlgRect.Bottom - dlgRect.Top) * fy);
+            var p = new POINT { X = sx, Y = sy };
+            ScreenToClient(web, ref p);
+            PostClick(web, p.X, p.Y);
+        }
+
+        /// <summary>页面里有没有绿色大按钮（登录页渲染完成的标志）</summary>
+        static bool HasGreenButton(System.Drawing.Bitmap bmp)
+        {
+            if (bmp == null) return false;
+            var greens = FindBlobs(bmp, (rr, gg, bb) => gg > 130 && rr < 110 && bb < 110);
+            foreach (var bl in greens)
+            {
+                int w = bl.X2 - bl.X1, h = bl.Y2 - bl.Y1;
+                if (w >= 100 && w <= 320 && h >= 26 && h <= 70 && w >= h * 2) return true;
+            }
+            return false;
+        }
+
+        /// <summary>等登录页真正加载完：表单已渲染（账号密码页或手机号页）+ 连续两帧画面稳定</summary>
+        static bool WaitLoginPageReady(IntPtr dlg, int timeoutSec)
+        {
+            DateTime end = DateTime.Now.AddSeconds(timeoutSec);
+            byte[] prev = null;
+            while (DateTime.Now < end)
+            {
+                Thread.Sleep(400);
+                RECT r;
+                byte[] sig = null;
+                bool formReady = false;
+                using (var bmp = GrabWindow(dlg, out r))
+                {
+                    if (bmp == null) continue;
+                    formReady = HasLoginButton(bmp) || IsPhonePage(bmp);
+                    sig = BitmapSignature(bmp, 0.05, 0.95, 0.05, 0.95);
+                }
+                if (formReady && prev != null && SameSignature(prev, sig)) return true;
+                prev = sig;
+            }
+            return false;
+        }
+
+        /// <summary>看密码框里有没有内容（页面记住的密码显示为 ●●●）</summary>
+        static bool PasswordBoxHasText(IntPtr dlg)
+        {
+            RECT r;
+            using (var bmp = GrabWindow(dlg, out r))
+            {
+                if (bmp == null) return false;
+                int x0 = (int)(bmp.Width * 0.29), x1 = (int)(bmp.Width * 0.66);
+                int y0 = (int)(bmp.Height * 0.328), y1 = (int)(bmp.Height * 0.372);
+                int dark = 0;
+                for (int y = y0; y < y1 && y < bmp.Height; y++)
+                {
+                    for (int x = x0; x < x1 && x < bmp.Width; x++)
+                    {
+                        var c = bmp.GetPixel(x, y);
+                        if (c.R < 110 && c.G < 110 && c.B < 110) dark++;
+                    }
+                }
+                return dark > 8;
+            }
+        }
+
+        /// <summary>向游戏窗口投递一次左键点击（比例为窗口内的相对位置）</summary>
+        static bool PostClickWindow(IntPtr hwnd, double fx, double fy)
+        {
+            RECT wr;
+            if (!GetWindowRect(hwnd, out wr)) return false;
+            int sx = wr.Left + (int)((wr.Right - wr.Left) * fx);
+            int sy = wr.Top + (int)((wr.Bottom - wr.Top) * fy);
+            var p = new POINT { X = sx, Y = sy };
+            if (!ScreenToClient(hwnd, ref p)) return false;
+            PostMessageW(hwnd, WM_MOUSEMOVE, IntPtr.Zero, PtLParam(p.X, p.Y));
+            Thread.Sleep(70);
+            PostMessageW(hwnd, WM_LBUTTONDOWN, (IntPtr)1, PtLParam(p.X, p.Y));
+            Thread.Sleep(55);
+            PostMessageW(hwnd, WM_LBUTTONUP, IntPtr.Zero, PtLParam(p.X, p.Y));
+            Thread.Sleep(160);
+            return true;
+        }
+
+        /// <summary>按窗口内像素坐标投递一次左键点击（用在红块中心）</summary>
+        static bool PostClickWindowPx(IntPtr hwnd, int px, int py)
+        {
+            RECT wr;
+            if (!GetWindowRect(hwnd, out wr)) return false;
+            var p = new POINT { X = wr.Left + px, Y = wr.Top + py };
+            if (!ScreenToClient(hwnd, ref p)) return false;
+            PostMessageW(hwnd, WM_MOUSEMOVE, IntPtr.Zero, PtLParam(p.X, p.Y));
+            Thread.Sleep(70);
+            PostMessageW(hwnd, WM_LBUTTONDOWN, (IntPtr)1, PtLParam(p.X, p.Y));
+            Thread.Sleep(55);
+            PostMessageW(hwnd, WM_LBUTTONUP, IntPtr.Zero, PtLParam(p.X, p.Y));
+            Thread.Sleep(160);
+            return true;
+        }
+
+        /// <summary>MiniBlink 必须先收到 WM_MOUSEMOVE 建立点击坐标，否则点击被忽略</summary>
+        static void PostClick(IntPtr web, int cx, int cy)
+        {
+            PostMessageW(web, WM_MOUSEMOVE, IntPtr.Zero, PtLParam(cx, cy));
+            Thread.Sleep(60);
+            PostMessageW(web, WM_LBUTTONDOWN, (IntPtr)1, PtLParam(cx, cy));
+            Thread.Sleep(55);
+            PostMessageW(web, WM_LBUTTONUP, IntPtr.Zero, PtLParam(cx, cy));
+            Thread.Sleep(150);
+        }
+
+        static void PostClear(IntPtr web, int cx, int cy, int count)
+        {
+            PostClick(web, cx, cy);
+            for (int i = 0; i < count; i++)
+            {
+                PostMessageW(web, WM_KEYDOWN, (IntPtr)VK_BACK_SPACE, IntPtr.Zero);
+                PostMessageW(web, WM_KEYUP, (IntPtr)VK_BACK_SPACE, IntPtr.Zero);
+                Thread.Sleep(6);
+            }
+            Thread.Sleep(80);
+        }
+
+        static void PostText(IntPtr web, string text)
+        {
+            if (text == null) return;
+            foreach (char ch in text)
+            {
+                if (ch == '\r' || ch == '\n') continue;
+                PostMessageW(web, WM_CHAR, (IntPtr)ch, IntPtr.Zero);
+                Thread.Sleep(12);
+            }
+            Thread.Sleep(80);
+        }
+
+        static bool LoginDialogAlive(IntPtr dlg)
+        {
+            try { return IsWindow(dlg) && IsWindowVisible(dlg); } catch { return false; }
+        }
+
+        /// <summary>上号调试日志（%TEMP%\nkhub-login.log），排错用</summary>
+        static readonly object LoginLogLock = new object();
+        static void LoginLog(string msg)
+        {
+            try
+            {
+                lock (LoginLogLock)
+                    File.AppendAllText(Path.Combine(Path.GetTempPath(), "nkhub-login.log"),
+                        DateTime.Now.ToString("MM-dd HH:mm:ss.fff") + "  " + msg + "\r\n");
+            }
+            catch { }
+        }
+
+        /// <summary>找 netcraft.exe：优先用正在运行的进程路径，其次设置里的游戏目录</summary>
+        static string GameExePath()
+        {
+            try
+            {
+                foreach (var pr in System.Diagnostics.Process.GetProcessesByName("netcraft"))
+                {
+                    try
+                    {
+                        string fn = pr.MainModule.FileName;
+                        if (!string.IsNullOrEmpty(fn) && File.Exists(fn) && fn.EndsWith("netcraft.exe", StringComparison.OrdinalIgnoreCase))
+                            return fn;
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            var cands = new List<string>();
+            try { cands.Add(Path.Combine(ItemRefresh.GameDir, Path.Combine("bin", "netcraft.exe"))); } catch { }
+            cands.Add(@"D:\4399奶块\bin\netcraft.exe");
+            cands.Add(@"C:\4399奶块\bin\netcraft.exe");
+            cands.Add(@"D:\4399奶块\bin\updater.exe");
+            foreach (var c in cands) { try { if (File.Exists(c)) return c; } catch { } }
+            return "";
+        }
+
+        /// <summary>自动启动奶块，返回新实例的进程 id（启动后第一页是公告）</summary>
+        static bool LaunchGame(out int pid, out string how)
+        {
+            pid = 0;
+            how = "";
+            string exe = GameExePath();
+            if (string.IsNullOrEmpty(exe)) { how = "奶块没开，也找不到 netcraft.exe（去设置里填「游戏目录」）"; return false; }
+            var before = NetcraftPids();
+            try
+            {
+                var psi = new ProcessStartInfo(exe, "updater=1");
+                psi.WorkingDirectory = Path.GetDirectoryName(exe);
+                Process.Start(psi);
+            }
+            catch (Exception ex) { how = "启动奶块失败：" + ex.Message; return false; }
+
+            DateTime end = DateTime.Now.AddSeconds(90);
+            while (DateTime.Now < end)
+            {
+                Thread.Sleep(700);
+                try
+                {
+                    foreach (var pr in System.Diagnostics.Process.GetProcessesByName("netcraft"))
+                    {
+                        if (before.Contains(pr.Id)) continue;
+                        RECT tmp;
+                        bool hasDlg = FindLoginDialog(pr.Id, out tmp) != IntPtr.Zero;
+                        bool hasWin = FindGameWindow(pr.Id) != IntPtr.Zero;
+                        if (hasDlg || hasWin)
+                        {
+                            pid = pr.Id;
+                            LastLaunchedPid = pid;
+                            how = "已自动启动奶块;";
+                            return true;
+                        }
+                    }
+                }
+                catch { }
+            }
+            how = "已启动奶块，但 90 秒内没出现游戏窗口（可能卡在更新）";
+            return false;
+        }
+
+        /// <summary>
+        /// v4.55 自动上号：公告页 → 关公告 → 点开始游戏 → 等登录框 → 填账号密码 → 登录。
+        /// 全部用 PostMessage 投递，不动真实光标、不抢焦点；截不到游戏画面或判断不出页面时宁可不点。
+        /// v4.56：支持多账号并行——每个账号绑定一个实例；需要时自动启动新实例。
+        /// dryRun=true 时只走到“填好账号密码”，不点登录。
+        /// </summary>
+        static readonly Dictionary<string, int> AccountInstance = new Dictionary<string, int>();
+        static readonly object AccountInstanceLock = new object();
+        static readonly object LaunchLock = new object();
+
+        static void BindAccountInstance(string acc, int pid)
+        {
+            if (string.IsNullOrEmpty(acc) || pid <= 0) return;
+            lock (AccountInstanceLock) { AccountInstance[acc] = pid; }
+        }
+
+        static bool AutoLoginSequence(string acc, string pwd, bool dryRun, bool forceNew, out string how)
+        {
+            how = "";
+            LoginLog("=== start acc=" + acc + " forceNew=" + forceNew + " pids=" + NetcraftPids().Count);
+
+            // 1) 这个账号之前绑定过实例且进程还活着 → 复用它
+            int targetPid = 0;
+            if (!forceNew)
+            {
+                lock (AccountInstanceLock)
+                {
+                    int bound;
+                    if (AccountInstance.TryGetValue(acc == null ? "" : acc, out bound)) targetPid = bound;
+                }
+                if (!NetcraftPidAlive(targetPid)) targetPid = 0;
+            }
+            // 2) 没绑定、且只有一个实例、且这个实例还没被别的账号占用 → 就用它（可能是公告页/登录框）
+            if (targetPid == 0)
+            {
+                var pids = NetcraftPids();
+                if (pids.Count == 1)
+                {
+                    int only = 0;
+                    foreach (var id in pids) only = id;
+                    bool taken = false;
+                    lock (AccountInstanceLock)
+                    {
+                        foreach (var kv in AccountInstance)
+                            if (kv.Value == only && kv.Key != (acc == null ? "" : acc)) taken = true;
+                    }
+                    if (!taken) targetPid = only;
+                }
+            }
+            // 3) 没有可用实例，或唯一的实例已经在游戏里（不能拿它登录）→ 启动一个新实例
+            if (targetPid != 0)
+            {
+                RECT tmpRect;
+                bool hasDlg = FindLoginDialogSmart(targetPid, out tmpRect) != IntPtr.Zero;
+                bool usable = hasDlg;
+                if (!usable)
+                {
+                    IntPtr g = FindGameWindow(targetPid);
+                    if (g != IntPtr.Zero)
+                    {
+                        RECT gr;
+                        int cx, cy;
+                        using (var bmp = GrabWindow(g, out gr))
+                        {
+                            if (bmp != null)
+                                usable = FindAnnouncementClose(bmp, out cx, out cy)
+                                      || (IsStartupPage(bmp) && !IsLoadingOverlay(bmp));
+                        }
+                    }
+                }
+                if (!usable) targetPid = 0;
+            }
+            if (targetPid == 0)
+            {
+                // 同时点上号时串行启动，避免两个请求抢同一个新实例
+                lock (LaunchLock)
+                {
+                    if (!LaunchGame(out targetPid, out how)) return false;
+                }
+            }
+
+            RECT dlgRect;
+            IntPtr dlg = FindLoginDialogSmart(targetPid, out dlgRect);
+            LoginLog("targetPid=" + targetPid + " dlg=" + dlg + " dialogs=" + LoginDialogCount);
+            if (dlg == IntPtr.Zero)
+            {
+                IntPtr game = FindGameWindow(targetPid);
+                if (game == IntPtr.Zero) { how += "找不到奶块游戏窗口"; return false; }
+
+                RECT gr;
+                bool announcementOpen = false, startupPage = false;
+                int closeX = 0, closeY = 0;
+                // 刚启动的奶块要过好几个加载页（空白 → 连接服务器 → 资源更新），最后才是公告页；
+                // 这些加载页也有 CADPA 蓝标，所以必须排除“居中米黄提示框”才算真的到了公告/引导页
+                DateTime loadEnd = DateTime.Now.AddSeconds(180);
+                DateTime lastPoke = DateTime.MinValue;
+                string lastTag = "";
+                while (true)
+                {
+                    double creamNow = 0;
+                    using (var bmp = GrabWindow(game, out gr))
+                    {
+                        if (bmp != null)
+                        {
+                            announcementOpen = FindAnnouncementClose(bmp, out closeX, out closeY);
+                            creamNow = CreamRatio(bmp);
+                            if (!announcementOpen && creamNow >= 0.25) announcementOpen = true;   // 公告面板（红块没认出时兜底）
+                            startupPage = IsStartupPage(bmp) && !IsLoadingOverlay(bmp) && !announcementOpen;
+                        }
+                    }
+                    string tag = announcementOpen ? "公告" : (startupPage ? "引导页" : "加载/未知");
+                    if (tag != lastTag)
+                    {
+                        LoginLog("load page=" + tag + " cream=" + creamNow.ToString("0.000") + " game=" + game);
+                        lastTag = tag;
+                    }
+                    if (announcementOpen || startupPage) break;
+                    if (DateTime.Now >= loadEnd)
+                    {
+                        how = "奶块还在加载/更新（180 秒内没看到公告页/引导页），已停止（当前画面：" + DescribeGamePage(game) + "）";
+                        return false;
+                    }
+                    // 页面长时间认不出来时，兜底点一下公告 × 的位置（加载页/引导页那里都是空天，点到也无害）
+                    if ((DateTime.Now - lastPoke).TotalSeconds >= 8)
+                    {
+                        PostClickWindow(game, ANNOUNCE_CX, ANNOUNCE_CY);
+                        lastPoke = DateTime.Now;
+                    }
+                    Thread.Sleep(800);
+                }
+
+                if (announcementOpen)
+                {
+                    // 红块认出来就点它的中心；没认出来（兜底判定）就点默认的 × 位置
+                    if (closeX > 0 || closeY > 0) PostClickWindowPx(game, closeX, closeY);
+                    else PostClickWindow(game, ANNOUNCE_CX, ANNOUNCE_CY);
+
+                    // 必须确认公告面板真的消失，否则后面点“开始游戏”会点在面板上（等于白点）
+                    bool closed = false;
+                    DateTime closeEnd = DateTime.Now.AddSeconds(4);
+                    while (DateTime.Now < closeEnd)
+                    {
+                        Thread.Sleep(250);
+                        RECT gr2;
+                        using (var bmp = GrabWindow(game, out gr2))
+                        {
+                            if (bmp == null) break;
+                            if (CreamRatio(bmp) < 0.10) { closed = true; break; }
+                        }
+                    }
+                    if (!closed)
+                    {
+                        PostClickWindow(game, ANNOUNCE_CX, ANNOUNCE_CY);
+                        DateTime retryEnd = DateTime.Now.AddSeconds(3);
+                        while (DateTime.Now < retryEnd)
+                        {
+                            Thread.Sleep(250);
+                            RECT gr2;
+                            using (var bmp = GrabWindow(game, out gr2))
+                            {
+                                if (bmp == null) break;
+                                if (CreamRatio(bmp) < 0.10) { closed = true; break; }
+                            }
+                        }
+                    }
+                    if (!closed)
+                    {
+                        how += "公告没能关掉（米黄面板还在），已停止，未继续点击";
+                        return false;
+                    }
+                    how += "关闭公告;";
+                }
+
+                // 点“开始游戏”后每 300ms 盯一次：一看到公告立刻关掉并再点一次（不再等整拍的 3 秒）；
+                // 总体最多等 15 秒登录框。
+                PostClickWindow(game, START_CX, START_CY);
+                LoginLog("start click #1");
+                DateTime dlgDeadline = DateTime.Now.AddSeconds(15);
+                DateTime nextLog = DateTime.Now.AddSeconds(3);
+                while (dlg == IntPtr.Zero && DateTime.Now < dlgDeadline)
+                {
+                    Thread.Sleep(300);
+                    dlg = FindLoginDialogSmart(targetPid, out dlgRect);
+                    if (dlg != IntPtr.Zero) break;
+
+                    RECT gchk;
+                    double creamNow = -1;
+                    using (var bmp = GrabWindow(game, out gchk))
+                    {
+                        if (bmp != null) creamNow = CreamRatio(bmp);
+                    }
+                    if (creamNow >= 0.25)
+                    {
+                        // 公告弹出来了：立刻关掉，再点一次开始游戏
+                        int px2, py2;
+                        using (var bmp = GrabWindow(game, out gchk))
+                        {
+                            if (bmp != null && FindAnnouncementClose(bmp, out px2, out py2)) PostClickWindowPx(game, px2, py2);
+                            else PostClickWindow(game, ANNOUNCE_CX, ANNOUNCE_CY);
+                        }
+                        DateTime closeEnd2 = DateTime.Now.AddSeconds(2.5);
+                        while (DateTime.Now < closeEnd2)
+                        {
+                            Thread.Sleep(250);
+                            RECT g2;
+                            using (var bmp = GrabWindow(game, out g2))
+                            {
+                                if (bmp == null) break;
+                                if (CreamRatio(bmp) < 0.10) break;
+                            }
+                        }
+                        how += "重关公告;";
+                        PostClickWindow(game, START_CX, START_CY);
+                        LoginLog("公告弹出 → 已关，重新点开始游戏（cream=" + creamNow.ToString("0.000") + "）");
+                    }
+                    else if (DateTime.Now >= nextLog)
+                    {
+                        LoginLog("waiting dialog cream=" + creamNow.ToString("0.000"));
+                        nextLog = DateTime.Now.AddSeconds(3);
+                    }
+                }
+                if (dlg == IntPtr.Zero)
+                {
+                    how = "已关公告并点击开始游戏，但 15 秒内没出现 4399 登录框（当前画面：" + DescribeGamePage(game) + "）";
+                    LoginLog("FAIL no dialog, page=" + DescribeGamePage(game));
+                    return false;
+                }
+                LoginLog("dlg found hwnd=" + dlg + " rect=" + dlgRect.Left + "," + dlgRect.Top + "," + (dlgRect.Right - dlgRect.Left) + "x" + (dlgRect.Bottom - dlgRect.Top));
+            }
+
+            IntPtr web = FindWkeChild(dlg);
+            if (web == IntPtr.Zero)
+            {
+                how = "登录框里没找到 wkeWebWindow（4399 可能改版），已停止，未输入任何内容";
+                return false;
+            }
+            if (targetPid == 0 && LoginDialogCount > 1)
+            {
+                how = "检测到 " + LoginDialogCount + " 个奶块登录框（多开），无法确定该填哪一个，已停止"
+                    + "（先点一下要登的那个奶块窗口，或让「上号」自己启动一个）";
+                return false;
+            }
+
+            int w = dlgRect.Right - dlgRect.Left, h = dlgRect.Bottom - dlgRect.Top;
+            int ax = dlgRect.Left + (int)(LOGIN_ACC_RX * w), ay = dlgRect.Top + (int)(LOGIN_ACC_RY * h);
+            int px = dlgRect.Left + (int)(LOGIN_PWD_RX * w), py = dlgRect.Top + (int)(LOGIN_PWD_RY * h);
+            int bx = dlgRect.Left + (int)(LOGIN_BTN_RX * w), by = dlgRect.Top + (int)(LOGIN_BTN_RY * h);
+            var p = new POINT { X = ax, Y = ay }; ScreenToClient(web, ref p); ax = p.X; ay = p.Y;
+            p = new POINT { X = px, Y = py }; ScreenToClient(web, ref p); px = p.X; py = p.Y;
+            p = new POINT { X = bx, Y = by }; ScreenToClient(web, ref p); bx = p.X; by = p.Y;
+
+            // 登录页还在加载时输入会被吞掉，先等它渲染完（绿色按钮出现 + 连续两帧稳定）
+            if (!WaitLoginPageReady(dlg, 30))
+            {
+                // 这个实例可能早就登录过（现在停在启动器「开始游戏」面板），顺手点掉并说明
+                RECT sr;
+                int sx, sy;
+                bool alreadyLoggedIn = false;
+                using (var bmp = GrabWindow(dlg, out sr)) alreadyLoggedIn = FindStartButton(bmp, out sx, out sy);
+                if (alreadyLoggedIn)
+                {
+                    var sp = new POINT { X = dlgRect.Left + sx, Y = dlgRect.Top + sy };
+                    ScreenToClient(web, ref sp);
+                    PostClick(web, sp.X, sp.Y);
+                    how += "这个实例已经登录过（停在启动器面板），已点开始游戏";
+                    return false;
+                }
+                how += "登录页一直没加载完（表单没渲染出来或画面还在变），已停止，未输入任何内容";
+                return false;
+            }
+            how += "登录页已就绪;";
+
+            // 4399 登录框默认停在「登录/注册」（手机号+验证码）页，必须先切到「账号密码登录」，
+            // 否则按账号密码页的坐标去填会点到手机号/验证码框里。
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                if (!OnPhoneTab(dlg)) break;
+                PostClickDialogRatio(web, dlgRect, 0.348, 0.051);   // 「账号密码登录」标签
+                Thread.Sleep(450);
+            }
+            if (OnPhoneTab(dlg))
+            {
+                how += "没能切到「账号密码登录」标签页（还停在手机号页），已停止，未输入任何内容";
+                return false;
+            }
+            how += "切到账号密码登录;";
+
+            // 登录框刚弹出时，页面会用“上次账号”回填一次；先等它写完，再把【账号放到最后写】，
+            // 否则会被回填盖掉，只剩密码是我们的（现象：账号还是上一个，密码却填上了）。
+            // 等待从 1.2s 缩到 0.2s：后面还有“写入后 0.5s 比对账号框、被回填就重写”的兜底，够用。
+            Thread.Sleep(200);
+            if (!string.IsNullOrEmpty(pwd))
+            {
+                PostClear(web, px, py, 48);
+                PostText(web, pwd);
+                Thread.Sleep(200);
+            }
+            PostClear(web, ax, ay, 48);
+            PostText(web, acc);
+            Thread.Sleep(250);
+
+            // 写完再比对一次账号框：如果这 500ms 内被页面改回旧账号，就再写一遍
+            byte[] accSig1 = FieldSignature(dlg, 0.29, 0.66, 0.225, 0.287);
+            Thread.Sleep(500);
+            byte[] accSig2 = FieldSignature(dlg, 0.29, 0.66, 0.225, 0.287);
+            if (accSig1 != null && accSig2 != null && !SameSignature(accSig1, accSig2))
+            {
+                PostClear(web, ax, ay, 48);
+                PostText(web, acc);
+                Thread.Sleep(400);
+                how += "账号被页面回填过，已重写;";
+            }
+
+            bool submit = true;
+            if (string.IsNullOrEmpty(pwd))
+            {
+                Thread.Sleep(300);
+                submit = PasswordBoxHasText(dlg);
+                how += submit
+                    ? "账号已填入（密码用页面记住的）;"
+                    : "账号已填入，光标已放进密码框：直接输密码然后回车;";
+                if (!submit)
+                {
+                    // 把焦点放到密码框，用户直接敲密码回车即可（NkHub 不存密码）
+                    PostClick(web, px, py);
+                    if (dryRun) return true;
+                    return false;
+                }
+            }
+
+            if (dryRun)
+            {
+                how += "已填入账号密码，未点击登录（诊断模式）";
+                return true;
+            }
+
+            PostClick(web, bx, by);
+            // 登录成功后同一个对话框会切成 4399 启动器的「开始游戏」面板（绿色按钮在下半部分），顺手点掉
+            bool clickedStart = false;
+            DateTime end = DateTime.Now.AddSeconds(60);
+            while (DateTime.Now < end)
+            {
+                Thread.Sleep(700);
+                if (!LoginDialogAlive(dlg)) { how += "已提交，登录框已关闭（登录成功）"; BindAccountInstance(acc, targetPid); return true; }
+
+                if (!clickedStart)
+                {
+                    RECT dr2;
+                    int scx, scy;
+                    bool hasStart = false;
+                    using (var bmp = GrabWindow(dlg, out dr2))
+                    {
+                        hasStart = FindStartButton(bmp, out scx, out scy);
+                    }
+                    if (hasStart)
+                    {
+                        var sp = new POINT { X = dlgRect.Left + scx, Y = dlgRect.Top + scy };
+                        ScreenToClient(web, ref sp);
+                        PostClick(web, sp.X, sp.Y);
+                        clickedStart = true;
+                        how += "已点开始游戏;";
+                    }
+                }
+            }
+            how += clickedStart
+                ? "已点击登录和开始游戏，但 60 秒内启动器面板没关，请手动看一眼"
+                : "已点击登录，60 秒内登录框没关闭：可能密码错、需要验证码或被限流";
+            return false;
+        }
+
 
         /// <summary>v3.91：环境检测（对应 v2.5 的「环境检测」）</summary>
         static object EnvStatus()
@@ -6942,6 +8353,7 @@ namespace NkHub
                         servers,
                         currentServer = Capture.ServerName ?? "",
                         dataDir = Store.DataDir,
+                        chCounts = Capture.RawChCounts.Select(kv => new { ch = kv.Key, count = kv.Value }).ToList(),
                         status = Capture.Status ?? ""
                     };
                 }
@@ -7033,50 +8445,31 @@ namespace NkHub
                     try { Server.Broadcast("chest_import", new { added = 0, updated = 0, items = 0 }); } catch { }
                     result = new { ok = true, removed, message = "已删除 " + removed + " 个箱子" };
                 }
-                else if (path == "/api/login/cursor")
-                {
-                    System.Drawing.Point pt;
-                    GetCursorPos(out pt);
-                    RECT wr; bool hw = GameRect(out wr);
-                    result = new
-                    {
-                        ok = true, x = pt.X, y = pt.Y,
-                        hasWindow = hw,
-                        calibrated = Capture.AccSet,
-                        closeCalibrated = Capture.CloseSet,
-                        accRX = Capture.AccRX, accRY = Capture.AccRY,
-                        closeRX = Capture.CloseRX, closeRY = Capture.CloseRY
-                    };
-                }
-                else if (path == "/api/login/setpos" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    int x = d.ContainsKey("x") ? Convert.ToInt32(d["x"]) : -1;
-                    int y = d.ContainsKey("y") ? Convert.ToInt32(d["y"]) : -1;
-                    string which = d.ContainsKey("which") ? Convert.ToString(d["which"]) : "acc";
-                    RECT r;
-                    bool hasWin = GameRect(out r);
-                    int rx = hasWin ? x - r.Left : x;
-                    int ry = hasWin ? y - r.Top : y;
-                    bool clear = x < 0 || y < 0;
-                    if (which == "close") { Capture.CloseRX = clear ? -1 : rx; Capture.CloseRY = clear ? -1 : ry; Capture.CloseSet = !clear; }
-                    else { Capture.AccRX = clear ? -1 : rx; Capture.AccRY = clear ? -1 : ry; Capture.AccSet = !clear; }
-                    try { Capture.SaveSettings(null); } catch { }
-                    result = new
-                    {
-                        ok = true, which, x, y, relX = rx, relY = ry, hasWindow = hasWin,
-                        message = (which == "close" ? "已记录公告×位置" : "已记录账号框位置") +
-                                  (hasWin ? ("（相对窗口 " + rx + "," + ry + "）") : "（未找到游戏窗口，按屏幕坐标记录）")
-                    };
-                }
                 else if (path == "/api/login/prep" && ctx.Request.HttpMethod == "POST")
                 {
                     var d = ReadJson(ctx);
                     string acc = d.ContainsKey("account") ? Convert.ToString(d["account"]) : "";
                     string pwd = d.ContainsKey("password") ? Convert.ToString(d["password"]) : "";
                     bool auto = d.ContainsKey("auto") && Convert.ToBoolean(d["auto"]);
+                    bool dryRun = d.ContainsKey("dryRun") && Convert.ToBoolean(d["dryRun"]);
+                    // v4.56：instance=new 强制开新实例（多账号并行）；默认复用该账号已绑定的实例
+                    bool forceNew = d.ContainsKey("instance") && Convert.ToString(d["instance"]).ToLower() == "new";
                     if (string.IsNullOrEmpty(acc))
                         result = new { ok = false, message = "这个账号还没填登录账号" };
+                    else if (auto)
+                    {
+                        // v4.55：自动上号走窗口消息投递（公告 → 点开始游戏 → 登录框），不复制剪贴板、不抢焦点
+                        bool typed = false;
+                        string how = "";
+                        try { typed = AutoLoginSequence(acc, pwd, dryRun, forceNew, out how); }
+                        catch (Exception ex) { how = "自动上号异常：" + ex.Message; }
+                        result = new
+                        {
+                            ok = typed,
+                            typed, dryRun,
+                            message = string.IsNullOrEmpty(how) ? "自动上号没有结果" : how
+                        };
+                    }
                     else
                     {
                         string text = string.IsNullOrEmpty(pwd) ? acc : (acc + "\t" + pwd);
@@ -7102,24 +8495,13 @@ namespace NkHub
                             }
                         }
                         catch { }
-                        bool typed = false;
-                        string how = "";
-                        bool needPos = false;
-                        if (auto && focused && !needPos)
-                        {
-                            try { typed = AutoLoginSequence(acc, pwd, out how); } catch { }
-                        }
                         result = new
                         {
                             ok = true,
-                            copied, focused, typed,
+                            copied, focused,
                             message = copied
                                 ? ("已复制 " + (string.IsNullOrEmpty(pwd) ? "账号" : "账号+密码") +
-                                   (focused
-                                     ? (typed
-                                          ? ("，已自动填入并回车" + (string.IsNullOrEmpty(how) ? "" : "（" + how + "）"))
-                                          : (auto ? "；还没标定账号框位置（账号管理页点「标定登录框」）" : "，并切到游戏窗口，粘贴即可登录"))
-                                     : "（游戏没开，先启动奶块）"))
+                                   (focused ? "，并切到游戏窗口，粘贴即可登录" : "（游戏没开，先启动奶块）"))
                                 : "复制失败，请手动复制"
                         };
                     }
@@ -7248,9 +8630,12 @@ namespace NkHub
                                 slot = i.slot,
                                 name = string.IsNullOrEmpty(i.name) ? Store.NameOf(i.itemId) : i.name,
                                 count = i.count,
-                                gems = i.gemCount,
+                                // v0.15.6：不可镶宝石的物品（材料/矿石/破損装备）不输出宝石，
+                                // 防止历史残留明细在界面上显示成「材料带宝石」
+                                gems = Store.ItemCanCarryGems(i.itemId) ? i.gemCount : 0,
                                 // v0.10.16：存量数据的宝石名可能是空的，输出时按映射补上
-                                gemList = Store.EnrichGems(i.gems),
+                                gemList = Store.ItemCanCarryGems(i.itemId)
+                                    ? Store.EnrichGems(i.gems) : new List<GemInfo>(),
                                 enchants = (i.enchants ?? new List<EnchantInfo>()).Select(e => new
                                 {
                                     id = e.id,
@@ -7467,6 +8852,14 @@ namespace NkHub
                             result = new { ok = false, message = "查询失败：" + ex.Message };
                         }
                     }
+                }
+                else if (path == "/api/catalog")
+                {
+                    // v0.14.0：百宝箱「奶块数据总览」——全物品图鉴（分类 + 搜索 + 分页）
+                    int page = 1, size = 120;
+                    int.TryParse(Q(ctx, "page", "1"), out page);
+                    int.TryParse(Q(ctx, "size", "120"), out size);
+                    result = Catalog.Query(Q(ctx, "cat", "all"), Q(ctx, "q", ""), page, size);
                 }
                 else if (path == "/api/item/search")
                 {
@@ -7685,7 +9078,7 @@ namespace NkHub
                     int lim = 2000;
                     int.TryParse(Q(ctx, "limit", "0"), out lim);
                     if (lim <= 0) lim = 2000;
-                    result = Capture.LiveChatsJson(Q(ctx, "q"), lim);
+                    result = Capture.LiveChatsJson(Q(ctx, "q"), lim, Q(ctx, "channel", "all"), Q(ctx, "server", "all"));
                 }
                 else if (path == "/api/chat/live/clear" && ctx.Request.HttpMethod == "POST")
                 {
@@ -7767,7 +9160,9 @@ namespace NkHub
             try
             {
                 // 仅允许文件名（禁止路径穿越）
-                string safe = Path.GetFileName(file);
+                // Uri.AbsolutePath 会把 '^' 这类非法字符保留成 %5E，不还原的话
+                // 复合图标名（items_a.png^items_b.png）永远查不到，只能回退占位图。
+                string safe = Path.GetFileName(Uri.UnescapeDataString(file));
                 if (string.IsNullOrEmpty(safe) || safe.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
                 {
                     Write(ctx, "bad", "text/plain; charset=utf-8");
@@ -7796,6 +9191,7 @@ namespace NkHub
                     string online = Online.OnlineIconPath(safe);
                     if (online != null) bytes = File.ReadAllBytes(online);
                 }
+                bool placeholder = false;
                 if (bytes == null || bytes.Length == 0)
                 {
                     bytes = Program.PackGet("icons/no_icon.png");
@@ -7804,8 +9200,16 @@ namespace NkHub
                         Write(ctx, "missing", "text/plain; charset=utf-8");
                         return;
                     }
+                    placeholder = true;
                 }
-                try { ctx.Response.Headers["Cache-Control"] = "public, max-age=86400"; } catch { }
+                // 占位图不能缓存：否则图标补上后浏览器仍拿旧的空槽（max-age=86400）
+                try
+                {
+                    ctx.Response.Headers["Cache-Control"] = placeholder
+                        ? "no-store, no-cache, must-revalidate, max-age=0"
+                        : "public, max-age=86400";
+                }
+                catch { }
                 ctx.Response.ContentType = "image/png";
                 ctx.Response.ContentLength64 = bytes.Length;
                 ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
@@ -9464,7 +10868,8 @@ public static class ItemRefresh
                                 (key == "items_meta.json" || key == "items_manual.json" || key == "gem_effects.json" ||
                                  key == "enchant_map.json" || key == "gem_names.json" || key == "gem_effect_names.json" || key == "equip_meta.json" ||
                                  key == "items_extra.json" || key == "items_seen.json" || key == "elf_suits.json" || key == "enchant_desc.json" || key == "gem_inlay.json" ||
-                                 key == "enchant_num.json" || key == "legendary.json" || key == "summon.json" || key == "jobbase.json");
+                                 key == "enchant_num.json" || key == "legendary.json" || key == "summon.json" || key == "jobbase.json" ||
+                                 key == "catalog_rules.json" || key == "items_zh.json");
                             bool isUserData = (rel.IndexOf('/') < 0) && !isStaticMeta &&
                                               key.EndsWith(".json") && key != "accounts.json";
                             bool isUsersDir = rel.StartsWith("users/");

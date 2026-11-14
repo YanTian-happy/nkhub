@@ -1,4 +1,6 @@
 @echo off
+rem FILE MUST BE UTF-8 + CRLF. chcp 65001 keeps the Chinese PYEXE path readable under default CP 936.
+chcp 65001 >nul
 setlocal
 
 set CSC=C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe
@@ -13,16 +15,21 @@ if not exist "%ROOT%\src\NkHub.cs" "%ROOT%\src\MiniSqlite.cs" goto :nosrc
 if not exist "%ROOT%\ui\index.html" goto :noui
 if not exist "%LIBDIR%\Microsoft.Web.WebView2.Core.dll" goto :nolib
 
-echo [2/5] UI lint (blocks build on failure)...
+echo [2/6] credential gate (blocks on any real account/password)...
+set "PYEXE=F:\DSH工作区\Python\python\python.exe"
+if not exist "%PYEXE%" set "PYEXE=python"
+"%PYEXE%" "%ROOT%\tools\guard-credentials.py" --worktree
+if errorlevel 1 goto :credbad
+echo [3/6] UI lint (blocks build on failure)...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\ui-gate.ps1"
 if errorlevel 1 goto :uilint
 
-echo [3/5] pack data resources...
+echo [4/6] pack data resources...
 if exist "%PACK%" del /q "%PACK%"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\pack-data.ps1"
 if errorlevel 1 goto :nopack
 
-echo [4/5] compile single-file exe...
+echo [5/6] compile single-file exe...
 if exist "%OUT%" del /q "%OUT%"
 "%CSC%" /nologo /target:winexe /codepage:65001 /utf8output /optimize+ /out:"%OUT%" ^
  /resource:"%ROOT%\ui\index.html",NkHub.ui.index.html ^
@@ -41,10 +48,10 @@ if exist "%OUT%" del /q "%OUT%"
  "%ROOT%\src\NkHub.cs" "%ROOT%\src\MiniSqlite.cs"
 if errorlevel 1 goto :failed
 
-echo [5/5] cleanup intermediate files...
+echo [6/7] cleanup intermediate files...
 if exist "%PACK%" del /q "%PACK%"
 
-echo [6/6] build modules (optional)...
+echo [7/7] build modules (optional)...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\build-modules.ps1" -Root "%ROOT%"
 
 echo.
@@ -64,6 +71,11 @@ goto :eof
 :nolib
 echo [!] lib\ WebView2 SDK not found
 goto :eof
+:credbad
+echo.
+echo [!] CREDENTIAL GATE FAILED - real account/password found, exe NOT produced
+echo     Move account data to %%APPDATA%%\NkHub\data, then rebuild.
+exit /b 1
 :uilint
 echo.
 echo [!] UI LINT FAILED - build aborted, exe NOT produced
