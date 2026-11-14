@@ -9,9 +9,14 @@ set LIBDIR=%ROOT%\lib
 set OUT=%ROOT%\build\nkhub.exe
 set PACK=%ROOT%\build\_data.zip
 
+echo [0/6] unlock locked source (no-op when unlocked)...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\unlock-source.ps1" -Root "%ROOT%"
+if errorlevel 1 goto :unlockfail
+
 echo [1/5] check tools...
 if not exist "%CSC%" goto :nocsc
-if not exist "%ROOT%\src\NkHub.cs" "%ROOT%\src\MiniSqlite.cs" goto :nosrc
+if not exist "%ROOT%\src\NkHub.cs" goto :nosrc
+if not exist "%ROOT%\src\PackCrypto.cs" goto :nosrc
 if not exist "%ROOT%\ui\index.html" goto :noui
 if not exist "%LIBDIR%\Microsoft.Web.WebView2.Core.dll" goto :nolib
 
@@ -26,30 +31,36 @@ if errorlevel 1 goto :uilint
 
 echo [4/6] pack data resources...
 if exist "%PACK%" del /q "%PACK%"
+if exist "%ROOT%\build\_enc" del /q "%ROOT%\build\_enc\*.*" 2>nul
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\pack-data.ps1"
 if errorlevel 1 goto :nopack
+
+echo [4.5/6] encrypt embedded resources (AES-256)...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\encrypt-resources.ps1" -Root "%ROOT%"
+if errorlevel 1 goto :encbad
 
 echo [5/6] compile single-file exe...
 if exist "%OUT%" del /q "%OUT%"
 "%CSC%" /nologo /target:winexe /codepage:65001 /utf8output /optimize+ /out:"%OUT%" ^
- /resource:"%ROOT%\ui\index.html",NkHub.ui.index.html ^
+ /resource:"%ROOT%\build\_enc\index.html",NkHub.ui.index.html ^
  /resource:"%LIBDIR%\Microsoft.Web.WebView2.Core.dll",NkHub.lib.Microsoft.Web.WebView2.Core.dll ^
  /resource:"%LIBDIR%\Microsoft.Web.WebView2.WinForms.dll",NkHub.lib.Microsoft.Web.WebView2.WinForms.dll ^
  /resource:"%LIBDIR%\WebView2Loader.dll",NkHub.lib.WebView2Loader.dll ^
- /resource:"%PACK%",NkHub.data.zip ^
+ /resource:"%ROOT%\build\_enc\data.zip",NkHub.data.zip ^
  /win32manifest:"%ROOT%\src\app.manifest" ^
  /win32icon:"%ROOT%\src\app.ico" ^
- /resource:"%ROOT%\src\app_bg.jpg",NkHub.bg.jpg ^
+ /resource:"%ROOT%\build\_enc\bg.jpg",NkHub.bg.jpg ^
  /r:"%LIBDIR%\Microsoft.Web.WebView2.Core.dll" /r:"%LIBDIR%\Microsoft.Web.WebView2.WinForms.dll" ^
  /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
  /r:System.Web.dll /r:System.Web.Extensions.dll ^
  /r:System.Security.dll ^
  /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll ^
- "%ROOT%\src\NkHub.cs" "%ROOT%\src\MiniSqlite.cs"
+ "%ROOT%\src\NkHub.cs" "%ROOT%\src\PackCrypto.cs" "%ROOT%\src\_BuildKey.cs" "%ROOT%\src\MiniSqlite.cs"
 if errorlevel 1 goto :failed
 
 echo [6/7] cleanup intermediate files...
 if exist "%PACK%" del /q "%PACK%"
+if exist "%ROOT%\build\_enc" del /q "%ROOT%\build\_enc\*.*" 2>nul
 
 echo [7/7] build modules (optional)...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\build-modules.ps1" -Root "%ROOT%"
@@ -83,6 +94,12 @@ exit /b 1
 :nopack
 echo [!] data pack failed
 goto :eof
+:unlockfail
+echo [!] source unlock failed - locked with another Windows account?
+exit /b 1
+:encbad
+echo [!] resource encryption failed
+exit /b 1
 :failed
 echo [!] compile failed
 exit /b 1

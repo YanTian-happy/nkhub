@@ -5043,3 +5043,28 @@ GET /api/chat/poll?after=<上次刷新时间>&need=<阈值>&timeout=20
   - 旧存档兼容：`localStorage:nk_gem_sim` 里遗留的 `random` 宝石载入时并入存放区，不丢宝石。
 - **实测**：功能自测 44 项全过（新增「三角单条必定 3 点（500 颗）」「三角单条 2 点无效」，另把右侧面板的 2 项点击断言换成 1 项「＋ 随机」）；1346×873 两栏截图核对（`build-test\gs-tool.png`）；`tools\check-build.ps1` 通过（前端自检 307 函数 / 304 id，沙盒产物 1,851,904 字节）；`build\build.bat` 出正式 exe 66,775,040 字节。
 - **风险**：随机宝石不再单独展示「当前这一颗」，而是直接进存放区（可删）；旧存档的 random 迁移会让存放区多一颗；三角单条固定 3 点是按 591 颗样本 + 用户确认的规则，若后续发现低品质三角存在 1–2 点单条需再放宽。
+
+### v0.16.1 定版：内嵌资源加密 + 源码锁存（2026-11-14）
+
+- **需求**：给 NkHub 最主要的文件加密——主界面、图标和数据包不能「解包即得」，源码也不留在磁盘上明文。
+- **改动**：
+  - 新增 `src\PackCrypto.cs`：AES-256-CBC，密文头 `NKP1` + IV；密钥 = `SHA256(构建期随机种子 + "NkHub.pack.v1")`；读到没有 `NKP1` 头的旧明文包原样返回。
+  - 新增 `tools\encrypt-resources.ps1`：每次构建换新密钥（`src\_BuildKey.cs`，已 gitignore），把 `ui\index.html`、`build\_data.zip`、`src\app_bg.jpg` 加密进 `build\_enc\`。
+  - `src\NkHub.cs`：`LoadUi`、`ServeResource`、`LoadStaticPack` 三处改走解密；`LoadStaticPack` 由资源流直读改为解密到内存流再交给 `ZipArchive`。
+  - 新增 `tools\lock-source.ps1` / `tools\unlock-source.ps1`：DPAPI（CurrentUser）锁存 `src\*.cs`，解锁前校验 SHA256；`build\build.bat`、`tools\check-build.ps1` 开头自动解锁。
+  - `.gitignore`：排除 `src/_BuildKey.cs`、`src/*.cs.dpapi`、`src/*.cs.sha256`。
+  - 版本号 `0.16.0 → 0.16.1`（`Version` 常量、README 顶部、启动公告）。
+- **实测**：真机数据包 61.92 MB / 10284 个条目——加密 0.5 s；解密 91 ms、解压打开 204 ms、托管内存峰值约 71 MB；`tools\check-build.ps1` 通过；探针比对「密文→明文」SHA256 一致、exe 内嵌资源确认为密文、反射 `FindItemIds` 正常；锁定状态下直接构建可自动解锁并编译成功。
+- **风险**：密钥必须随 exe 发布，只防随手解包，会逆向的人仍能从内存取明文；DPAPI 锁存绑定当前 Windows 账户，换账户/换机器解不开，且 git 历史仍是明文；`data.zip` 改为整包解密进内存，启动峰值多约 70 MB；ConfuserEx 混淆试过但启动烟测未通过（且不能开改名，会打断 JSON 字段对接），未接入构建链。
+### v0.17.0 定版：后台连点（2026-11-15）
+
+- **需求**：玩奶块时很多人要额外开连点器解放右手，希望奶块中枢自带一个「可后台指定位置连点」的功能，不抢鼠标、不切游戏也能持续点。
+- **改动**：
+  - `src\NkHub.cs`：新增 `AutoClick` 静态类（约 380 行）——独立后台线程 + `PostMessageW` 投递 `WM_LBUTTONDOWN/UP`、`WM_RBUTTONDOWN/UP`、`WM_MBUTTONDOWN/UP` 或 `WM_KEYDOWN/UP`，不移动真实光标、不抢键盘焦点、无需游戏在前台。
+  - `src\NkHub.cs`：按键支持鼠标左/右/中键与任意键盘虚拟键码；动作为「点击（按下后按 HoldMs 松开）」「按住」「按住/松开切换」三种；间隔默认 100ms（10 次/秒），可调 10–5000ms；可选随机间隔（±1–100%），每次按 `base × (1±p%)` 随机。
+  - `src\NkHub.cs`：坐标按窗口比例保存（换分辨率/挪窗口不用重标），可由前端从游戏截图取点；多开时按 PID 绑定实例；窗口消失、最小化、进程退出自动停，避免对着桌面乱点。
+  - `src\NkHub.cs`：新增路由 `/api/clicker/status`、`/config`、`/start`、`/stop`、`/shot`、`/shot.jpg`；配置写 `settings.json` 的 `clicker*` 键，`InitSettings` 读回、`SaveSettings` 一并写回（防止别的设置保存时冲掉连点配置）；默认不自动开跑，需在页面勾「启动后自动开始」。
+  - `ui\index.html`：导航加「连点」页（运行状态 / 实际速度 / 点击数 / 绑定窗口四张卡 + 按键、动作、速度、随机间隔、按住时长、坐标、实例、开始停止等控件），新增取点弹窗（截图后点画面取比例）；`tools\ui-lint.py` 把连点相关函数加入必备清单。
+  - 版本号 `0.16.1 → 0.17.0`（`Version` 常量、README 顶部、启动公告）；启动公告本次更新整段换成连点 5 条。
+- **实测**：`tools\check-build.ps1` 通过（前端自检 329 函数 / 342 id）；`build\build.bat` 出正式 exe。另写了独立测试程序（`build-test\cktest\`：造一个类名 `CIrrDeviceWin32`、进程名 netcraft.exe 的窗口，直接调 `AutoClick`）实测——窗口全程不在前台，仍收到 28 组 WM_LBUTTONDOWN/UP；键盘 F 收到 12 组 WM_KEYDOWN/UP；固定间隔 100ms 跑 3 秒共 30 次（= 10 次/秒，点击间隔中位 102ms）；随机 ±40% 生效；窗口最小化后 `running=False`、`stopReason=游戏窗口最小化了`，自动停成立。
+- **风险**：连点属模拟输入，可能被官方判定为挂机工具，风险由使用者自负（界面已加警示）；`PostMessage` 投递的点击部分引擎会走不同分支，若奶块不认需改用 `SendInput`（但会抢光标，与后台不打扰冲突）；间隔低于 20ms 可能刷爆游戏主循环，已限制下限 10ms 并在按住/切换模式强制 ≥20ms。

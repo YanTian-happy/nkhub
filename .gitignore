@@ -50,3 +50,10 @@ build/data/users.json
 secrets/
 credentials.json
 credential.json
+
+# ---- 源码锁存 / 构建密钥（资源加密）----
+# _BuildKey.cs 由 tools\encrypt-resources.ps1 每次构建生成，不同密钥不能复用
+src/_BuildKey.cs
+# 锁存态：明文被 .dpapi 取代，只应存在于本机
+src/*.cs.dpapi
+src/*.cs.sha256

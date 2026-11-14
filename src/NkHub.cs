@@ -13,9 +13,11 @@ using System.Text;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
-using System.Web;
 using System.Runtime.InteropServices;
+#if !NET8_0_OR_GREATER
+// .NET 8 没有 System.Web.Script.Serialization；用 src\JsonCompat.cs 里的替身
 using System.Web.Script.Serialization;
+#endif
 using System.Windows.Forms;
 using System.Security.Cryptography;
 
@@ -624,7 +626,12 @@ namespace NkHub
         public static string ChatDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             "Downloads", "奶块消息捕获器v4.0", "历史记录");
+#if NET8_0_OR_GREATER
+        // .NET 8：System.Text.Json 替身，成员签名与 JavaScriptSerializer 一致
+        public static readonly JsonSerializerCompat Ser = new JsonSerializerCompat { MaxJsonLength = int.MaxValue };
+#else
         public static readonly JavaScriptSerializer Ser = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+#endif
         public static Dictionary<string, ItemMeta> Meta = new Dictionary<string, ItemMeta>();
 
         public static void Init(string baseDir)
@@ -658,6 +665,7 @@ namespace NkHub
             GemCalc.Init(DataDir);
             GemInlay.Init(DataDir);
             Capture.InitSettings(DataDir);
+            try { AutoClick.Init(DataDir); } catch { }   // v0.17.0：恢复连点配置（默认不自动开跑）
         }
 
         /// <summary>wiki 2.6.1 宝石效果定义（与物品无关，按词条名索引）</summary>
@@ -2766,7 +2774,7 @@ namespace NkHub
     /// </summary>
     public static class Online
     {
-        public const string Version = "0.16.0";
+        public const string Version = "0.17.0";
 
         public static string ExePath()
         {
@@ -3692,6 +3700,7 @@ namespace NkHub
                     FeedbackUrl = Convert.ToString(v) ?? "";
                 if (d != null && d.TryGetValue("autoCheckUpdate", out v))
                     AutoCheckUpdate = Convert.ToBoolean(v);
+                AutoClick.Load(d);   // v0.17.0：连点配置（启动后是否自动开跑由 clickerAutoRun 决定）
             }
             catch { }
         }
@@ -3782,6 +3791,17 @@ namespace NkHub
                     { "feedbackUrl", FeedbackUrl ?? "" },
                     { "autoCheckUpdate", AutoCheckUpdate }
                 };
+                // v0.17.0：把连点配置一起写进去，否则这个接口一保存会把连点设置冲掉
+                o["clickerKey"] = AutoClick.Key;
+                o["clickerMode"] = AutoClick.Mode;
+                o["clickerIntervalMs"] = AutoClick.Interval;
+                o["clickerRandom"] = AutoClick.RandomOn;
+                o["clickerRandomPercent"] = AutoClick.RandomPercent;
+                o["clickerHoldMs"] = AutoClick.HoldMs;
+                o["clickerFx"] = AutoClick.Fx;
+                o["clickerFy"] = AutoClick.Fy;
+                o["clickerPid"] = AutoClick.BindPid;
+                o["clickerAutoRun"] = AutoClick.AutoRun;
                 File.WriteAllText(_settingsPath, Store.Ser.Serialize(o), new UTF8Encoding(false));
                 string msg;
                 if (!MinimizeToTray) msg = "关窗将直接退出程序";
@@ -6667,7 +6687,7 @@ namespace NkHub
         static extern bool SetForegroundWindow(IntPtr hWnd);
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
-        static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+        internal static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
         public struct RECT { public int Left, Top, Right, Bottom; }
@@ -6676,7 +6696,7 @@ namespace NkHub
         static extern bool PrintWindow(IntPtr hWnd, IntPtr hdcBlt, uint nFlags);
 
         /// <summary>截取窗口画面（游戏是 DirectX/CEF，PrintWindow 需要 PW_RENDERFULLCONTENT）</summary>
-        static System.Drawing.Bitmap GrabWindow(IntPtr hWnd, out RECT rect)
+        internal static System.Drawing.Bitmap GrabWindow(IntPtr hWnd, out RECT rect)
         {
             rect = new RECT();
             if (!GetWindowRect(hWnd, out rect)) return null;
@@ -6798,7 +6818,7 @@ namespace NkHub
         static extern int GetClassNameW(IntPtr hWnd, StringBuilder sb, int nMax);
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
-        static extern bool IsWindowVisible(IntPtr hWnd);
+        internal static extern bool IsWindowVisible(IntPtr hWnd);
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool IsWindow(IntPtr hWnd);
@@ -6807,10 +6827,10 @@ namespace NkHub
         static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
-        static extern bool ScreenToClient(IntPtr hWnd, ref POINT pt);
+        internal static extern bool ScreenToClient(IntPtr hWnd, ref POINT pt);
 
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+        internal static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
         public struct POINT { public int X, Y; }
@@ -6835,7 +6855,7 @@ namespace NkHub
             return sb.ToString();
         }
 
-        static HashSet<int> NetcraftPids()
+        internal static HashSet<int> NetcraftPids()
         {
             var set = new HashSet<int>();
             try { foreach (var pr in System.Diagnostics.Process.GetProcessesByName("netcraft")) set.Add(pr.Id); }
@@ -6870,7 +6890,7 @@ namespace NkHub
         }
 
         /// <summary>找奶块游戏窗口（可见的 CIrrDeviceWin32）；preferPid&gt;0 时优先该进程</summary>
-        static IntPtr FindGameWindow(int preferPid)
+        internal static IntPtr FindGameWindow(int preferPid)
         {
             var pids = NetcraftPids();
             if (pids.Count == 0) return IntPtr.Zero;
@@ -6966,7 +6986,7 @@ namespace NkHub
             return found;
         }
 
-        static IntPtr PtLParam(int x, int y) { return (IntPtr)((y << 16) | (x & 0xFFFF)); }
+        internal static IntPtr PtLParam(int x, int y) { return (IntPtr)((y << 16) | (x & 0xFFFF)); }
 
         /// <summary>取窗口内某比例位置的颜色（5×5 平均），用于判断当前是哪一页</summary>
         static bool SampleColor(System.Drawing.Bitmap bmp, double fx, double fy, out int r, out int g, out int b)
@@ -7920,6 +7940,1082 @@ namespace NkHub
             }
         }
 
+        // ==================== 路由表（v0.18.0）====================
+        // 为什么改：原来 90 个接口全挤在 Handle() 的 else-if 长链里（1246 行），
+        // 每加一个接口都要动同一个方法，几个功能一起改就互相踩。
+        // 现在新接口只要在 BuildRoutes() 里 Map 一行。
+        // 迁移是渐进式的（strangler）：已登记的走表，未登记的仍旧由 Handle 里的旧链兜底，
+        // 所以可以分批搬、每批都能独立构建验证，不会一次性推翻全部路由。
+        public delegate object RouteFn(HttpListenerContext ctx);
+
+        /// <summary>handler 已自行写完响应（含错误页），调度器不要再写</summary>
+        internal static readonly object RouteHandled = new object();
+
+        static readonly Dictionary<string, RouteFn> _routes =
+            new Dictionary<string, RouteFn>(StringComparer.OrdinalIgnoreCase);
+
+        static bool _routesBuilt;
+
+        /// <summary>登记一个接口。method 用 "*" 表示不限制请求方法</summary>
+        static void Map(string method, string path, RouteFn fn)
+        {
+            _routes[method + " " + path] = fn;
+        }
+
+        static void BuildRoutes()
+        {
+            if (_routesBuilt) return;
+            _routesBuilt = true;
+
+            // ---- 设置 ----
+            Map("GET", "/api/settings", ctx => Capture.SettingsJson());
+            Map("POST", "/api/settings/save", ctx => Capture.SaveSettings(ReadJson(ctx)));
+
+            // ---- 反馈 ----
+            Map("POST", "/api/feedback/save", ctx => Store.SaveFeedback(ReadJson(ctx)));
+            Map("*", "/api/feedback/list", ctx => Store.ListFeedback());
+
+            // ---- 在线：更新 / 反馈回传 ----
+            Map("*", "/api/online/status", ctx => Online.Status());
+            Map("POST", "/api/online/check", ctx => Online.Check());
+            Map("POST", "/api/online/download", ctx => Online.Download());
+            Map("POST", "/api/update/apply", ctx => Online.ApplyDownloaded());
+            Map("POST", "/api/online/feedback", ctx => Online.PushFeedback());
+
+            // ---- 环境检查 ----
+            Map("*", "/api/env/status", ctx => EnvStatus());
+            Map("POST", "/api/env/repair", ctx => EnvRepair());
+
+            // ---- 全服状态 ----
+            Map("*", "/api/servers/status", ctx => Capture.ServerStatsView());
+
+            // ---- 静态数据：职业数值 / 魔灵 / 传说装备 ----
+            Map("*", "/api/jobbase", ctx => new
+            {
+                source = Store.JobBase.source,
+                jobs = Store.JobBase.jobs
+            });
+            Map("*", "/api/summon", ctx => new
+            {
+                source = Store.Summon.source,
+                infusion = Store.Summon.infusion,
+                speed = Store.Summon.speed,
+                families = Store.Summon.families,
+                legends = Store.Summon.legends
+            });
+            Map("*", "/api/legendary", ctx => new
+            {
+                source = Store.Legend.source,
+                fetchedAt = Store.Legend.fetchedAt,
+                ringSkills = Store.Legend.ringSkills,
+                stages = Store.Legend.stages,
+                skills = Store.Legend.skills
+            });
+
+            // ---- 宝石：效果词条 / 模拟 / 镶嵌 ----
+            Map("*", "/api/gem/effects", ctx =>
+            {
+                // 合并：wiki 全量定义（70 条）+ 箱子数据里出现的词条（兜底）
+                var list = new List<object>();
+                var seen = new HashSet<string>();
+                foreach (var g in Store.GemDefs)
+                {
+                    seen.Add(g.name);
+                    list.Add(new
+                    {
+                        name = g.name,
+                        label = g.label,
+                        tier = g.tier,
+                        kind = g.kind,             // job / common
+                        job = g.job,
+                        category = g.category,
+                        desc = g.desc
+                    });
+                }
+                foreach (var it in Store.Items)
+                {
+                    if (it.gems == null) continue;
+                    foreach (var gem in it.gems)
+                    {
+                        if (gem.effects == null) continue;
+                        foreach (var e in gem.effects)
+                        {
+                            if (string.IsNullOrEmpty(e.name) || !seen.Add(e.name)) continue;
+                            list.Add(new
+                            {
+                                name = e.name, label = e.name, tier = 0,
+                                kind = "common", job = "", category = "未收录", desc = ""
+                            });
+                        }
+                    }
+                }
+                return list;
+            });
+            Map("*", "/api/gem/inlay", ctx => GemInlay.Load());
+            Map("POST", "/api/gem/inlay/calc", ctx =>
+            {
+                var cfg = ReadJson(ctx);
+                object pv, mv;
+                var c = GemInlay.Load();
+                if (cfg.TryGetValue("product", out pv) && pv != null)
+                    c.product = Store.Ser.ConvertToType<List<GemInlay.Gem>>(pv) ?? c.product;
+                if (cfg.TryGetValue("mats", out mv) && mv != null)
+                    c.mats = Store.Ser.ConvertToType<List<GemInlay.Gem>>(mv) ?? c.mats;
+                return new { verdicts = GemInlay.Calc(c), stats = GemInlay.Stats(c) };
+            });
+            Map("POST", "/api/gem/inlay/save", ctx =>
+                new { ok = true, message = GemInlay.Save(ReadJson(ctx)) });
+            Map("*", "/api/gem/inlay/meta", ctx =>
+            {
+                string metaTxt2 = Store.ReadStaticText("gem_inlay.json");
+                if (!string.IsNullOrEmpty(metaTxt2))
+                {
+                    try { return Store.Ser.Deserialize<Dictionary<string, object>>(metaTxt2); }
+                    catch { return new { error = "读取失败" }; }
+                }
+                return new { error = "gem_inlay.json 不存在" };
+            });
+            Map("*", "/api/gem/calc", ctx => GemCalc.Load());
+            Map("POST", "/api/gem/calc/save", ctx =>
+                new { ok = true, message = GemCalc.Save(ReadJson(ctx)) });
+            Map("*", "/api/gem/calc/csv", ctx =>
+            {
+                Write(ctx, GemCalc.ToCsv(), "text/csv; charset=utf-8");
+                return RouteHandled;
+            });
+            Map("*", "/api/gem/meta", ctx =>
+                new { source = Store.GemDefSource, count = Store.GemDefs.Count });
+
+            // ---- 界面背景图 ----
+            Map("POST", "/api/bg/save", ctx =>
+            {
+                var d = ReadJson(ctx);
+                string dataUrl = d != null && d.ContainsKey("dataUrl") ? Convert.ToString(d["dataUrl"]) : "";
+                try
+                {
+                    int comma = dataUrl.IndexOf(',');
+                    if (comma < 0) throw new Exception("图片数据无效");
+                    var imgBytes = Convert.FromBase64String(dataUrl.Substring(comma + 1));
+                    string dst = Path.Combine(Store.DataDir, "bg.jpg");
+                    using (var ms = new MemoryStream(imgBytes))
+                    using (var img = System.Drawing.Image.FromStream(ms))
+                    using (var bmp = new System.Drawing.Bitmap(img.Width, img.Height))
+                    {
+                        using (var g = System.Drawing.Graphics.FromImage(bmp))
+                            g.DrawImage(img, 0, 0, img.Width, img.Height);
+                        bmp.Save(dst, System.Drawing.Imaging.ImageFormat.Jpeg);
+                    }
+                    return new { ok = true, message = "背景已保存" };
+                }
+                catch (Exception ex) { return new { ok = false, message = "保存失败：" + ex.Message }; }
+            });
+            Map("POST", "/api/bg/reset", ctx =>
+            {
+                try
+                {
+                    string p = Path.Combine(Store.DataDir, "bg.jpg");
+                    if (File.Exists(p)) File.Delete(p);
+                    return new { ok = true, message = "已恢复默认背景" };
+                }
+                catch (Exception ex) { return new { ok = false, message = ex.Message }; }
+            });
+
+            // ---- 屏蔽词 / 快捷短语（都是 DataDir 下的小 JSON）----
+            Map("GET", "/api/chat/blockwords", ctx =>
+            {
+                string bf = Path.Combine(Store.DataDir, "blockwords.json");
+                return File.Exists(bf)
+                    ? (object)Store.Ser.Deserialize<List<string>>(File.ReadAllText(bf, Encoding.UTF8))
+                    : new List<string>();
+            });
+            Map("POST", "/api/chat/blockwords/save", ctx =>
+            {
+                var d = ReadJson(ctx);
+                var list = new List<string>();
+                object arr;
+                if (d != null && d.TryGetValue("list", out arr))
+                {
+                    var l = Store.Ser.ConvertToType<List<object>>(arr);
+                    if (l != null) foreach (var o in l) if (o != null) list.Add(Convert.ToString(o));
+                }
+                File.WriteAllText(Path.Combine(Store.DataDir, "blockwords.json"),
+                    Store.Ser.Serialize(list), new UTF8Encoding(false));
+                return new { ok = true, count = list.Count };
+            });
+            Map("GET", "/api/phrases", ctx =>
+            {
+                string pf = Path.Combine(Store.DataDir, "phrases.json");
+                return File.Exists(pf)
+                    ? (object)Store.Ser.Deserialize<List<string>>(File.ReadAllText(pf, Encoding.UTF8))
+                    : new List<string>();
+            });
+            Map("POST", "/api/phrases/save", ctx =>
+            {
+                var d = ReadJson(ctx);
+                var list = new List<string>();
+                object arr;
+                if (d != null && d.TryGetValue("list", out arr))
+                {
+                    var l = Store.Ser.ConvertToType<List<object>>(arr);
+                    if (l != null) foreach (var o in l) if (o != null) list.Add(Convert.ToString(o));
+                }
+                File.WriteAllText(Path.Combine(Store.DataDir, "phrases.json"),
+                    Store.Ser.Serialize(list), new UTF8Encoding(false));
+                return new { ok = true, count = list.Count };
+            });
+
+            // ---- 账号 ----
+            Map("POST", "/api/accounts/save", ctx =>
+                new { ok = true, message = Store.UpsertAccount(ReadJson(ctx)) });
+            Map("POST", "/api/accounts/delete", ctx =>
+            {
+                var d = ReadJson(ctx);
+                return new
+                {
+                    ok = true,
+                    message = Store.DeleteAccount(
+                        d.ContainsKey("name") ? Convert.ToString(d["name"]) : "",
+                        d.ContainsKey("group") ? Convert.ToString(d["group"]) : "")
+                };
+            });
+            Map("*", "/api/accounts/groups", ctx => Store.Groups());
+            Map("POST", "/api/accounts/group/rename", ctx =>
+            {
+                var d = ReadJson(ctx);
+                return new
+                {
+                    ok = true,
+                    message = Store.RenameGroup(
+                        d.ContainsKey("from") ? Convert.ToString(d["from"]) : "",
+                        d.ContainsKey("to") ? Convert.ToString(d["to"]) : "")
+                };
+            });
+            Map("POST", "/api/accounts/group/delete", ctx =>
+            {
+                var d = ReadJson(ctx);
+                bool withAcc = d.ContainsKey("withAccounts") && Convert.ToBoolean(d["withAccounts"]);
+                return new
+                {
+                    ok = true,
+                    message = Store.DeleteGroup(
+                        d.ContainsKey("group") ? Convert.ToString(d["group"]) : "", withAcc)
+                };
+            });
+            Map("*", "/api/accounts/export.xlsx", ctx =>
+            {
+                var bytes = XlsxWriter.Accounts(Store.Accounts);
+                string fn = "奶块账号数据_" + DateTime.Now.ToString("yyyyMMdd_HHmm") + ".xlsx";
+                ctx.Response.Headers["Content-Disposition"] =
+                    "attachment; filename=\"" + fn + "\"; filename*=UTF-8''" + Uri.EscapeDataString(fn);
+                ctx.Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+                ctx.Response.ContentLength64 = bytes.Length;
+                ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
+                ctx.Response.OutputStream.Close();
+                return RouteHandled;
+            });
+            Map("POST", "/api/accounts/import.preview", ctx =>
+            {
+                var d = ReadJson(ctx);
+                string b64 = d.ContainsKey("data") ? Convert.ToString(d["data"]) : "";
+                if (b64.Length < 100) return new { ok = false, message = "没有收到文件内容" };
+                try
+                {
+                    int comma = b64.IndexOf(",");
+                    if (comma > 0) b64 = b64.Substring(comma + 1);
+                    byte[] xraw = Convert.FromBase64String(b64);
+                    var rows = XlsxReader.Read(xraw, 3000);
+                    string diag;
+                    var parsed = XlsxReader.ParseAccounts(rows, out diag);
+                    return new
+                    {
+                        ok = true,
+                        message = diag,
+                        rows = rows.Count,
+                        count = parsed.Count,
+                        groups = parsed.GroupBy(a => a.group).Select(g => new
+                        {
+                            name = g.Key,
+                            count = g.Count()
+                        }).OrderByDescending(x => x.count).ToList(),
+                        samples = parsed.Take(8).Select(a => new
+                        {
+                            group = a.group,
+                            name = a.name,
+                            account = a.account
+                        }).ToList(),
+                        accounts = parsed
+                    };
+                }
+                catch (Exception ex) { return new { ok = false, message = "解析失败：" + ex.Message }; }
+            });
+            Map("POST", "/api/accounts/import.commit", ctx =>
+            {
+                var d = ReadJson(ctx);
+                string mode = d.ContainsKey("mode") ? Convert.ToString(d["mode"]) : "append";
+                var incoming = new List<Account>();
+                object arr;
+                if (d.TryGetValue("accounts", out arr))
+                    incoming = Store.Ser.ConvertToType<List<Account>>(arr) ?? new List<Account>();
+                if (incoming.Count == 0) return new { ok = false, message = "没有可导入的账号" };
+                return Store.ImportAccounts(incoming, mode);
+            });
+            Map("*", "/api/accounts", ctx =>
+            {
+                string g = Q(ctx, "group", "all");
+                string kw = Q(ctx, "q");
+                var q = Store.Accounts.AsEnumerable();
+                if (g != "all") q = q.Where(a => a.group == g);
+                if (kw.Length > 0)
+                    q = q.Where(a => S(a.name).Contains(kw) || S(a.account).Contains(kw)
+                                  || S(a.roleName).Contains(kw) || S(a.job).Contains(kw));
+                // v0.10.02：不再把明文密码放进列表返回（任何能访问本机端口的人都能读到）
+                // 需要真密码时用 /api/accounts/secret 按单条取，或直接走 /api/login/prep
+                return q.Select(a => new
+                {
+                    group = a.group, name = a.name, account = a.account,
+                    password = string.IsNullOrEmpty(a.password) ? "" : (a.password.Length <= 2 ? "••" : "••••••"),
+                    hasPwd = !string.IsNullOrEmpty(a.password),
+                    secondPwd = string.IsNullOrEmpty(a.secondPwd) ? "" : "••••",
+                    hasSecondPwd = !string.IsNullOrEmpty(a.secondPwd),
+                    roleName = a.roleName, job = a.job, level = a.level, mount = a.mount,
+                    progress = a.progress, farmSpot = a.farmSpot, focus = a.focus,
+                    daily = a.daily, t5 = a.t5, t6 = a.t6, t7 = a.t7, t8 = a.t8, note = a.note
+                }).ToList();
+            });
+            Map("*", "/api/accounts/secret", ctx =>
+            {
+                // v0.10.02：按登录账号单条取密码（供「复制密码」用，不批量暴露）
+                // v0.13：磁盘与内存中均为密文（dpapi:），这里就地解密后返回明文
+                string acc = Q(ctx, "account");
+                var sec = Store.Accounts.FirstOrDefault(a => a.account == acc)
+                       ?? Store.Accounts.FirstOrDefault(a => a.name == acc);
+                return sec == null
+                    ? (object)new { ok = false, message = "找不到这个账号" }
+                    : (object)new { ok = true, account = sec.account, password = Store.Dec(sec.password), secondPwd = Store.Dec(sec.secondPwd) };
+            });
+
+            // ---- 抓包控制 ----
+            Map("*", "/api/capture/parselog", ctx =>
+            {
+                // v0.10.09：?on=1 打开解析诊断，写 %APPDATA%\NkHub\data\parse.log
+                string on = Q(ctx, "on", "");
+                string rawOn = Q(ctx, "raw", "");
+                if (on == "1") { Capture.ParseLog = true; }
+                else if (on == "0") { Capture.ParseLog = false; }
+                if (rawOn == "1") { Capture.ParseItemRawLog = true; }
+                else if (rawOn == "0") { Capture.ParseItemRawLog = false; }
+                return new
+                {
+                    ok = true,
+                    on = Capture.ParseLog,
+                    raw = Capture.ParseItemRawLog,
+                    file = Path.Combine(Store.DataDir, "parse.log")
+                };
+            });
+            Map("POST", "/api/capture/start", ctx =>
+            {
+                var d = ReadJson(ctx);
+                string ip = d.ContainsKey("ip") ? Convert.ToString(d["ip"]) : "";
+                int port = d.ContainsKey("port") ? Convert.ToInt32(d["port"]) : 0;
+                bool all = d.ContainsKey("all") && Convert.ToBoolean(d["all"]);
+                Capture.CaptureChest = !d.ContainsKey("chest") || Convert.ToBoolean(d["chest"]);
+                Capture.CaptureChat = d.ContainsKey("chat") && Convert.ToBoolean(d["chat"]);
+                return new { ok = true, message = Capture.Start(ip, port, all) };
+            });
+            Map("POST", "/api/capture/stop", ctx =>
+                new { ok = true, message = Capture.Stop() });
+            Map("*", "/api/capture/status", ctx => Capture.StatusJson());
+            Map("*", "/api/capture/chests", ctx => Capture.ChestsJson());
+            Map("*", "/api/capture/chest/items", ctx => Capture.ChestItemsJson(Q(ctx, "coord")));
+            Map("POST", "/api/capture/rename", ctx =>
+            {
+                var d = ReadJson(ctx);
+                string k = d.ContainsKey("key") ? Convert.ToString(d["key"]) : "";
+                string nm = d.ContainsKey("name") ? Convert.ToString(d["name"]) : "";
+                return new { ok = true, message = Capture.Rename(k, nm) };
+            });
+            Map("POST", "/api/capture/delete", ctx =>
+            {
+                var d = ReadJson(ctx);
+                string k = d.ContainsKey("key") ? Convert.ToString(d["key"]) : "";
+                return new { ok = true, message = Capture.Delete(k) };
+            });
+            Map("POST", "/api/capture/save", ctx =>
+            {
+                Capture.Save(true);
+                return new { ok = true, message = "已保存到 data\\captured.json" };
+            });
+            Map("POST", "/api/capture/import", ctx => Capture.ImportToStore());
+            Map("POST", "/api/capture/clear", ctx =>
+            {
+                Capture.ClearChests();
+                return new { ok = true, message = "已清空重建缓存" };
+            });
+
+            // ---- 聊天：诊断 / 历史 / 原始候选 ----
+            Map("*", "/api/chat/diag", ctx =>
+            {
+                var servers = new List<object>();
+                try
+                {
+                    var names = Capture.ServerNamesList();
+                    var cur = (Capture.ServerName ?? "").Trim();
+                    foreach (var n in names)
+                        servers.Add(new { name = n, online = n == cur });
+                }
+                catch { }
+                return new
+                {
+                    ok = true,
+                    running = Capture.Running,
+                    remote = Capture.FilterIp ?? "",
+                    packets = Capture.Packets,
+                    frames = Capture.TcpFrames,
+                    chats = Capture.LiveChats.Count,
+                    servers,
+                    currentServer = Capture.ServerName ?? "",
+                    dataDir = Store.DataDir,
+                    chCounts = Capture.RawChCounts.Select(kv => new { ch = kv.Key, count = kv.Value }).ToList(),
+                    status = Capture.Status ?? ""
+                };
+            });
+            Map("*", "/api/chat/history", ctx =>
+            {
+                string q = Q(ctx, "q");
+                int limit = 500; int.TryParse(Q(ctx, "limit", "0"), out limit);
+                if (limit <= 0 || limit > 5000) limit = 500;
+                var all = Capture.ChatsSince();
+                var filtered = string.IsNullOrEmpty(q)
+                    ? all
+                    : all.Where(c => (c.nick ?? "").Contains(q) || (c.content ?? "").Contains(q) ||
+                                     (c.uid ?? "").Contains(q)).ToList();
+                return new { ok = true, total = all.Count, matched = filtered.Count, rows = filtered.Take(limit).ToList() };
+            });
+            Map("*", "/api/chat/raw", ctx =>
+            {
+                lock (Capture.RawChatCandidates)
+                    return Capture.RawChatCandidates.ToList();
+            });
+
+            // ---- 聊天：消息流 / 载入 / 轮询 / 日志跟踪 / 实时 ----
+            Map("*", "/api/chat", ctx =>
+            {
+                string ch = Q(ctx, "channel", "all");
+                string kw = Q(ctx, "q");
+                int limit = 2000;
+                int.TryParse(Q(ctx, "limit", "0"), out limit);
+                if (limit <= 0) limit = 2000;
+                var q = Store.Chats.AsEnumerable();
+                if (ch != "all") q = q.Where(c => c.channel == ch);
+                if (kw.Length > 0)
+                    q = q.Where(c => c.content.Contains(kw) || c.nick.Contains(kw) || c.uid.Contains(kw));
+                var list = q.ToList();
+                return new
+                {
+                    total = Store.Chats.Count,
+                    filtered = list.Count,
+                    uniq = list.Select(c => c.uid).Distinct().Count(),
+                    servers = list.Select(c => c.server).Distinct().Count(),
+                    rows = list.Take(limit).Select(c => new
+                    {
+                        t = c.time.ToString("MM-dd HH:mm:ss"),
+                        ch = c.channel, nick = c.nick, uid = c.uid,
+                        server = c.server, content = c.content
+                    }).ToList()
+                };
+            });
+            Map("POST", "/api/chat/load", ctx =>
+            {
+                var d = ReadJson(ctx);
+                string dir = d.ContainsKey("dir") ? Convert.ToString(d["dir"]) : Store.ChatDir;
+                if (string.IsNullOrWhiteSpace(dir)) dir = Store.ChatDir;
+                return new { ok = true, message = Store.LoadChat(dir), dir = dir };
+            });
+            Map("*", "/api/chat/poll", ctx =>
+            {
+                // v3.48：按「新消息条数」等待。after = 上次刷新时间，need = 阈值（20/10/5/1）
+                long after = 0; long.TryParse(Q(ctx, "after"), out after);
+                int need = 1; int.TryParse(Q(ctx, "need"), out need);
+                if (need < 1) need = 1; if (need > 200) need = 200;
+                int wait = 20; int.TryParse(Q(ctx, "timeout"), out wait);
+                if (wait < 1) wait = 1; if (wait > 55) wait = 55;
+                DateTime deadline = DateTime.Now.AddSeconds(wait);
+                long latest = Capture.ChatLatestMs();
+                int cnt = Capture.ChatCountAfter(after);
+                while (cnt < need && DateTime.Now < deadline)
+                {
+                    Thread.Sleep(300);
+                    latest = Capture.ChatLatestMs();
+                    cnt = Capture.ChatCountAfter(after);
+                }
+                return new { ok = true, changed = cnt > 0, latest = latest, newCount = cnt };
+            });
+            Map("*", "/api/chat/tail", ctx =>
+            {
+                int lim = 2000;
+                int.TryParse(Q(ctx, "limit", "0"), out lim);
+                if (lim <= 0) lim = 2000;
+                string dir = Q(ctx, "dir", "");
+                if (string.IsNullOrWhiteSpace(dir)) dir = Store.ChatDir;
+                int added;
+                string msg = ChatTail.Poll(dir, out added);
+                return new
+                {
+                    ok = true,
+                    message = msg,
+                    added = added,
+                    total = ChatTail.Json(Q(ctx, "q", ""), Q(ctx, "channel", "all"), Q(ctx, "server", "all"), lim)
+                };
+            });
+            Map("POST", "/api/chat/tail/reset", ctx =>
+            {
+                ChatTail.Reset();
+                return new { ok = true, message = "已重置跟踪位置" };
+            });
+            Map("*", "/api/chat/live", ctx =>
+            {
+                int lim = 2000;
+                int.TryParse(Q(ctx, "limit", "0"), out lim);
+                if (lim <= 0) lim = 2000;
+                return Capture.LiveChatsJson(Q(ctx, "q"), lim, Q(ctx, "channel", "all"), Q(ctx, "server", "all"));
+            });
+            Map("POST", "/api/chat/live/clear", ctx =>
+            {
+                Capture.ClearLiveChats();
+                return new { ok = true, message = "已清空实时抓包消息" };
+            });
+
+            // ---- 箱子：列表 / 批量删 / 仓库导入 ----
+            Map("*", "/api/chests", ctx =>
+            {
+                string kw = Q(ctx, "q");
+                var q = Store.Chests.AsEnumerable();
+                if (kw.Length > 0) q = q.Where(c => S(c.label).Contains(kw));
+                // v3.57：最近开过的箱子排最前面（原来按 cz/cx 固定排序）
+                // v0.12.5：字段定义统一到 Store.ChestSummary，事件增量与这个接口必须同形
+                return q.OrderByDescending(c => c.lastSeen)
+                         .Select(c => Store.ChestSummary(c)).ToList();
+            });
+            Map("POST", "/api/chest/delete-batch", ctx =>
+            {
+                var d = ReadJson(ctx);
+                var coords = new List<string>();
+                object arr;
+                if (d != null && d.TryGetValue("coords", out arr))
+                {
+                    var l = Store.Ser.ConvertToType<List<object>>(arr);
+                    if (l != null) foreach (var o in l) if (o != null) coords.Add(Convert.ToString(o));
+                }
+                int removed = 0;
+                lock (Store.ChestLock)
+                {
+                    foreach (var c in coords)
+                    {
+                        var p = c.Split(',');
+                        int cx, cy, cz;
+                        if (p.Length != 3 || !int.TryParse(p[0], out cx) ||
+                            !int.TryParse(p[1], out cy) || !int.TryParse(p[2], out cz)) continue;
+                        Store.Items.RemoveAll(i => i.cx == cx && i.cy == cy && i.cz == cz);
+                        removed += Store.Chests.RemoveAll(x => x.cx == cx && x.cy == cy && x.cz == cz);
+                        // v0.10.09：同步清掉抓包缓存，否则下次导入又「复活」
+                        try { Capture.ForgetCoord(cx, cy, cz); } catch { }
+                    }
+                }
+                string sv = Store.SaveChests();
+                try { Server.Broadcast("chest_import", new { added = 0, updated = 0, items = 0 }); } catch { }
+                return new { ok = true, removed, message = "已删除 " + removed + " 个箱子" };
+            });
+            Map("POST", "/api/chest/import-warehouse", ctx =>
+            {
+                var d = ReadJson(ctx);
+                // v3.56：参数改成数据库路径；不传则用默认路径
+                string dbp = d.ContainsKey("path") ? Convert.ToString(d["path"]) : "";
+                return Capture.ImportFromWarehouse(dbp);
+            });
+
+            // ---- 箱子：改名/颜色/容量、清抓包缓存、删除、明细 ----
+            Map("POST", "/api/chest/update", ctx =>
+            {
+                var d = ReadJson(ctx);
+                string coord = d.ContainsKey("coord") ? Convert.ToString(d["coord"]) : "";
+                var p = coord.Split(',');
+                int cx, cy, cz;
+                if (p.Length != 3 || !int.TryParse(p[0], out cx) || !int.TryParse(p[1], out cy) || !int.TryParse(p[2], out cz))
+                    return new { ok = false, message = "坐标格式不对" };
+                Chest chest;
+                lock (Store.ChestLock)
+                    chest = Store.Chests.FirstOrDefault(x => x.cx == cx && x.cy == cy && x.cz == cz);
+                if (chest == null) return new { ok = false, message = "找不到这个箱子" };
+                if (d.ContainsKey("label")) chest.label = (Convert.ToString(d["label"]) ?? "").Trim();
+                if (d.ContainsKey("color")) chest.color = (Convert.ToString(d["color"]) ?? "").Trim();
+                if (d.ContainsKey("capacity")) chest.capacity = Convert.ToInt32(d["capacity"]);   // v4.27
+                return new { ok = true, save = Store.SaveChests(), message = "已保存" };
+            });
+            Map("POST", "/api/chest/forget", ctx =>
+            {
+                // v0.10.09：调试用 —— 只清 captured.json（会再导入）
+                var body0 = ReadJson(ctx);
+                int fcx = 0, fcy = 0, fcz = 0;
+                string fcoord = body0.ContainsKey("coord") ? Convert.ToString(body0["coord"]) : "";
+                var fp = fcoord.Split(',');
+                if (fp.Length == 3) { int.TryParse(fp[0], out fcx); int.TryParse(fp[1], out fcy); int.TryParse(fp[2], out fcz); }
+                int fn = Capture.ForgetCoord(fcx, fcy, fcz);
+                return new { ok = true, removed = fn, message = "已清除抓包缓存 " + fn + " 条" };
+            });
+            Map("POST", "/api/chest/delete", ctx =>
+            {
+                var d = ReadJson(ctx);
+                string coord = d.ContainsKey("coord") ? Convert.ToString(d["coord"]) : "";
+                var p = coord.Split(',');
+                int cx, cy, cz;
+                if (p.Length != 3 || !int.TryParse(p[0], out cx) || !int.TryParse(p[1], out cy) || !int.TryParse(p[2], out cz))
+                    return new { ok = false, message = "坐标格式不对" };
+                int removed = 0, items = 0;
+                lock (Store.ChestLock)
+                {
+                    removed = Store.Chests.RemoveAll(x => x.cx == cx && x.cy == cy && x.cz == cz);
+                    items = Store.Items.RemoveAll(i => i.cx == cx && i.cy == cy && i.cz == cz);
+                }
+                string save = removed > 0 ? Store.SaveChests() : "";
+                return new
+                {
+                    ok = removed > 0,
+                    message = removed > 0
+                        ? ("已删除该箱子（含 " + items + " 条物品），" + save)
+                        : "找不到这个箱子"
+                };
+            });
+            Map("*", "/api/chest/items", ctx =>
+            {
+                string coord = Q(ctx, "coord");
+                var p = coord.Split(',');
+                int cx, cy, cz;
+                if (!(p.Length == 3 && int.TryParse(p[0], out cx)
+                      && int.TryParse(p[1], out cy) && int.TryParse(p[2], out cz)))
+                    return new List<object>();
+                return Store.Items.Where(i => i.cx == cx && i.cy == cy && i.cz == cz)
+                    .OrderBy(i => i.slot).Select(i => new
+                    {
+                        slot = i.slot,
+                        name = string.IsNullOrEmpty(i.name) ? Store.NameOf(i.itemId) : i.name,
+                        count = i.count,
+                        // v0.15.6：不可镶宝石的物品（材料/矿石/破損装备）不输出宝石，
+                        // 防止历史残留明细在界面上显示成「材料带宝石」
+                        gems = Store.ItemCanCarryGems(i.itemId) ? i.gemCount : 0,
+                        // v0.10.16：存量数据的宝石名可能是空的，输出时按映射补上
+                        gemList = Store.ItemCanCarryGems(i.itemId)
+                            ? Store.EnrichGems(i.gems) : new List<GemInfo>(),
+                        enchants = (i.enchants ?? new List<EnchantInfo>()).Select(e => new
+                        {
+                            id = e.id,
+                            name = e.name,
+                            text = Store.EnchantText(e.name, i.itemId)
+                        }).ToList(),
+                        // v0.10.13：field5 原值输出（与 仓库管理中枢 v2.2 一致：数字越大越破）
+                        durable = i.durable,
+                        durableWorn = i.durable,
+                        // v3.44：只有「磨损过」或「这个 id 学过上限」才算有耐久，
+                        // 否则材料也会显示 65,535/65,535 100%（旧行为）
+                        hasDurability = i.durable > 0 || Store.DurabilityMax.ContainsKey((i.itemId ?? "").ToLowerInvariant()),
+                        durableMax = Store.MaxDurability(i.itemId),
+                        isChest = i.isChest,
+                        elfCode = i.elfCode ?? "",
+                        elfSuit = i.elfSuit,
+                        elfLevel = i.elfLevel,
+                        elfName = i.elfSuit > 0 ? Store.ElfSuitName(i.elfSuit) : "",
+                        elfRaw = i.elfRaw ?? "",
+                        itemId = i.itemId,
+                        icon = Store.IconOf(i.itemId)
+                    }).ToList();
+            });
+
+            // ---- 退出程序 ----
+            Map("POST", "/api/app/exit", ctx =>
+            {
+                var r = new { ok = true, message = "正在退出" };
+                Write(ctx, Store.Ser.Serialize(r), "application/json; charset=utf-8");
+                Thread.Sleep(200);
+                Capture.ExitApp();
+                return RouteHandled;
+            });
+
+            // ---- 连点（v0.17.0）----
+            Map("*", "/api/clicker/status", ctx => AutoClick.Status());
+            Map("POST", "/api/clicker/config", ctx =>
+            {
+                string err = AutoClick.Configure(ReadJson(ctx));
+                return new { ok = err.Length == 0, message = err.Length == 0 ? "已保存" : err };
+            });
+            Map("POST", "/api/clicker/start", ctx =>
+            {
+                string err = AutoClick.Configure(ReadJson(ctx));
+                if (err.Length > 0) return new { ok = false, message = err };
+                string msg;
+                bool ok = AutoClick.Start(out msg);
+                return new { ok = ok, message = msg };
+            });
+            Map("POST", "/api/clicker/stop", ctx =>
+            {
+                AutoClick.Stop("手动停止");
+                return new { ok = true, message = "已停止" };
+            });
+            Map("POST", "/api/clicker/shot", ctx =>
+            {
+                string p = AutoClick.CaptureShot();
+                if (p.Length == 0) return new { ok = false, message = "截不到游戏窗口：先把奶块打开（或先绑定一个实例）" };
+                return new { ok = true, path = p };
+            });
+            Map("*", "/api/clicker/shot.jpg", ctx =>
+            {
+                string img = AutoClick.ShotPath();
+                if (!File.Exists(img)) { ctx.Response.StatusCode = 404; ctx.Response.Close(); return RouteHandled; }
+                var ib = File.ReadAllBytes(img);
+                ctx.Response.ContentType = "image/jpeg";
+                ctx.Response.Headers["Cache-Control"] = "no-store";
+                ctx.Response.ContentLength64 = ib.Length;
+                ctx.Response.OutputStream.Write(ib, 0, ib.Length);
+                ctx.Response.OutputStream.Close();
+                return RouteHandled;
+            });
+
+            // ---- v0.18.0 收尾：旧 else-if 链里最后 16 条接口搬进路由表 ----
+            // 到这里旧链已经清空，Handle() 里只剩静态页 / 图标 / 模块代理 / 模块管理，
+            // 其余一律走表；表里没有的就是真 404。
+            Map("*", "/api/overview", ctx => new
+            {
+                version = Online.Version,
+                accounts = Store.Accounts.Count,
+                groups = Store.Groups().Count,
+                chests = Store.Chests.Count,
+                items = Store.Items.Count,
+                itemTypes = Store.Items.Select(i => i.itemId).Distinct().Count(),
+                totalCount = Store.Items.Sum(i => (long)i.count),
+                chats = Store.Chats.Count,
+                lastSync = Store.Chests.Count > 0
+                    ? DateTimeOffset.FromUnixTimeMilliseconds(
+                        (long)(Store.Chests.Max(c => c.lastSeen) * 1000)).ToLocalTime()
+                      .ToString("yyyy-MM-dd HH:mm")
+                    : "-"
+            });
+
+            Map("*", "/api/items/name", ctx =>
+            {
+                // v0.10.04：诊断用——看某个 id 最终解析成什么名字（字典 or 运行时 .mo）
+                string iid = Q(ctx, "id");
+                string nm;
+                try { nm = Store.NameOf(iid); } catch { nm = iid; }
+                return new { ok = true, id = iid, name = nm, fromDict = Store.Lookup(iid) != null, moPath = ItemRefresh.MoPath() };
+            });
+
+            Map("POST", "/api/items/refresh", ctx =>
+            {
+                // v0.10.05：body.full=true 才扫内存；默认只刷新名字
+                var body = ReadJson(ctx);
+                bool full = false;
+                object fv;
+                if (body != null && body.TryGetValue("full", out fv) && fv != null)
+                    bool.TryParse(Convert.ToString(fv), out full);
+                string summary;
+                try { summary = ItemRefresh.Run(full, null); }
+                catch (Exception ex) { summary = "失败：" + ex.Message; }
+                return new { ok = !summary.StartsWith("失败") && !summary.Contains("找不到"), message = summary, full = full };
+            });
+
+            Map("POST", "/api/diagnose", ctx => Store.ExportDiagnose());
+
+            Map("*", "/api/diag/live", ctx => new
+            {
+                sseClients = Server.SseClients,
+                boxSyncCount = Server.BoxSyncCount,
+                importCount = Server.ImportCount,
+                lastBoxSync = Server.LastBoxSync,
+                framesScanned = Server.FramesScanned,
+                lastFlatPos = Server.LastFlatPos,
+                lastImport = Server.LastImport,
+                lastBroadcast = Server.LastBroadcast,
+                captureRunning = Capture.Running,
+                captured = Capture.Chests.Count,
+                storeChests = Store.Chests.Count,
+                storeItems = Store.Items.Count
+            });
+
+            Map("POST", "/api/bg/pick", ctx =>
+            {
+                string picked = null;
+                var th = new Thread(() =>
+                {
+                    try
+                    {
+                        using (var dlg = new System.Windows.Forms.OpenFileDialog())
+                        {
+                            dlg.Title = "选择背景图片";
+                            dlg.Filter = "图片|*.jpg;*.jpeg;*.png;*.bmp";
+                            if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                                picked = dlg.FileName;
+                        }
+                    }
+                    catch { }
+                });
+                th.SetApartmentState(ApartmentState.STA);
+                th.Start();
+                th.Join(120000);
+                if (string.IsNullOrEmpty(picked))
+                    return new { ok = false, message = "没有选择图片" };
+                try
+                {
+                    var bytes = File.ReadAllBytes(picked);
+                    string mime = picked.ToLowerInvariant().EndsWith(".png") ? "image/png" : "image/jpeg";
+                    return new
+                    {
+                        ok = true,
+                        name = Path.GetFileName(picked),
+                        dataUrl = "data:" + mime + ";base64," + Convert.ToBase64String(bytes)
+                    };
+                }
+                catch (Exception ex) { return new { ok = false, message = "读取失败：" + ex.Message }; }
+            });
+
+            Map("POST", "/api/login/prep", ctx =>
+            {
+                var d = ReadJson(ctx);
+                string acc = d.ContainsKey("account") ? Convert.ToString(d["account"]) : "";
+                string pwd = d.ContainsKey("password") ? Convert.ToString(d["password"]) : "";
+                bool auto = d.ContainsKey("auto") && Convert.ToBoolean(d["auto"]);
+                bool dryRun = d.ContainsKey("dryRun") && Convert.ToBoolean(d["dryRun"]);
+                // v4.56：instance=new 强制开新实例（多账号并行）；默认复用该账号已绑定的实例
+                bool forceNew = d.ContainsKey("instance") && Convert.ToString(d["instance"]).ToLower() == "new";
+                if (string.IsNullOrEmpty(acc))
+                    return new { ok = false, message = "这个账号还没填登录账号" };
+                if (auto)
+                {
+                    // v4.55：自动上号走窗口消息投递（公告 → 点开始游戏 → 登录框），不复制剪贴板、不抢焦点
+                    bool typed = false;
+                    string how = "";
+                    try { typed = AutoLoginSequence(acc, pwd, dryRun, forceNew, out how); }
+                    catch (Exception ex) { how = "自动上号异常：" + ex.Message; }
+                    return new
+                    {
+                        ok = typed,
+                        typed, dryRun,
+                        message = string.IsNullOrEmpty(how) ? "自动上号没有结果" : how
+                    };
+                }
+
+                string text = string.IsNullOrEmpty(pwd) ? acc : (acc + "\t" + pwd);
+                bool copied = false, focused = false;
+                try
+                {
+                    // 剪贴板必须在 STA 线程里操作，而且要在同一个线程里判断是否成功
+                    var th = new Thread(() =>
+                    {
+                        try { System.Windows.Forms.Clipboard.SetText(text); copied = true; }
+                        catch { copied = false; }
+                    });
+                    th.SetApartmentState(ApartmentState.STA);
+                    th.Start(); th.Join(2000);
+                }
+                catch { }
+                try
+                {
+                    foreach (var pr in System.Diagnostics.Process.GetProcessesByName("netcraft"))
+                    {
+                        IntPtr h = pr.MainWindowHandle;
+                        if (h != IntPtr.Zero) { SetForegroundWindow(h); focused = true; break; }
+                    }
+                }
+                catch { }
+                return new
+                {
+                    ok = true,
+                    copied, focused,
+                    message = copied
+                        ? ("已复制 " + (string.IsNullOrEmpty(pwd) ? "账号" : "账号+密码") +
+                           (focused ? "，并切到游戏窗口，粘贴即可登录" : "（游戏没开，先启动奶块）"))
+                        : "复制失败，请手动复制"
+                };
+            });
+
+            Map("*", "/api/events", ctx =>
+            {
+                // SSE 要自己写响应头并保持连接，不能再让调度器补 JSON
+                HandleSse(ctx);
+                return RouteHandled;
+            });
+
+            // v0.11.01：从 仓库管理中枢 内存抽取奶块原始数据表
+            Map("POST", "/api/tables/dump", ctx => TableDump.Run());
+
+            Map("POST", "/api/learn/warehouse", ctx =>
+            {
+                // v0.10.20：从 仓库管理中枢 的 warehouse.db 收割名字对照表
+                var bd = ReadJson(ctx);
+                string dbp = bd.ContainsKey("path") ? Convert.ToString(bd["path"]) : "";
+                return Learn.Harvest(dbp);
+            });
+
+            Map("*", "/api/learn/relearn", ctx =>
+            {
+                Learn.Load();
+                return new
+                {
+                    ok = true,
+                    gem = Store.GemNames.Count,
+                    eff = Store.GemEffectNames.Count,
+                    item = Learn.Data.items.Count
+                };
+            });
+
+            Map("*", "/api/village", ctx =>
+            {
+                // v4.25：玩家村庄查询（搬自 naikuai_chat_monitor 的 QueryVillage）
+                // POST https://nkg{zone}.huya.com/village_contribute  form: uid=<玩家UID>
+                string uid = (Q(ctx, "uid") ?? "").Trim();
+                int zone = 0;
+                int.TryParse(Q(ctx, "zone", "0"), out zone);
+                if (!System.Text.RegularExpressions.Regex.IsMatch(uid, @"^\d{1,15}$"))
+                    return new { ok = false, message = "UID 只接受纯数字" };
+                if (zone < 1 || zone > 40)
+                    return new { ok = false, message = "区服编号必须在 1~40 之间" };
+                try
+                {
+                    string url = "https://nkg" + zone + ".huya.com/village_contribute";
+                    using (var wc = new System.Net.WebClient())
+                    {
+                        wc.Encoding = Encoding.UTF8;
+                        wc.Headers[System.Net.HttpRequestHeader.ContentType] = "application/x-www-form-urlencoded";
+                        wc.Headers[System.Net.HttpRequestHeader.UserAgent] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
+                        string resp = wc.UploadString(url, "uid=" + uid);
+                        var d = Store.Ser.Deserialize<Dictionary<string, object>>(resp);
+                        object arr;
+                        if (d != null && d.TryGetValue("contributes", out arr))
+                            return new { ok = true, uid = uid, zone = zone, rows = arr };
+                        return new { ok = false, message = "接口没有返回村庄数据", raw = (resp ?? "").Length > 200 ? resp.Substring(0, 200) : resp };
+                    }
+                }
+                catch (Exception ex)
+                {
+                    return new { ok = false, message = "查询失败：" + ex.Message };
+                }
+            });
+
+            Map("*", "/api/catalog", ctx =>
+            {
+                // v0.14.0：百宝箱「奶块数据总览」——全物品图鉴（分类 + 搜索 + 分页）
+                int page = 1, size = 120;
+                int.TryParse(Q(ctx, "page", "1"), out page);
+                int.TryParse(Q(ctx, "size", "120"), out size);
+                return Catalog.Query(Q(ctx, "cat", "all"), Q(ctx, "q", ""), page, size);
+            });
+
+            Map("*", "/api/item/search", ctx =>
+            {
+                // v4.23：跨全部箱子搜索 —— 物品名 / 宝石名 / 宝石词条 / 附魔名
+                string kw = (Q(ctx, "q") ?? "").Trim();
+                int limit = 200;
+                int.TryParse(Q(ctx, "limit", "0"), out limit);
+                if (limit <= 0) limit = 200;
+                var rows = new List<object>();
+                if (kw.Length > 0)
+                {
+                    var chestLabel = new Dictionary<string, string>();
+                    foreach (var c in Store.Chests)
+                    {
+                        string cc = c.cx + "," + c.cy + "," + c.cz;
+                        if (!chestLabel.ContainsKey(cc)) chestLabel[cc] = c.label ?? "";
+                    }
+                    foreach (var it in Store.Items)
+                    {
+                        string nm = string.IsNullOrEmpty(it.name) ? Store.NameOf(it.itemId) : it.name;
+                        if (nm == null) nm = "";
+                        bool nameHit = nm.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0
+                                    || (it.itemId ?? "").IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0;
+                        var gemHits = new List<string>();
+                        if (it.gems != null)
+                        {
+                            foreach (var g in it.gems)
+                            {
+                                if (g == null) continue;
+                                bool gh = (g.name ?? "").IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0;
+                                var effs = new List<string>();
+                                if (g.effects != null)
+                                {
+                                    foreach (var e in g.effects)
+                                    {
+                                        if (e == null) continue;
+                                        string etext = (e.name ?? "") + e.level;
+                                        if ((e.name ?? "").IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0
+                                            || etext.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0) gh = true;
+                                        effs.Add(etext);
+                                    }
+                                }
+                                if (gh)
+                                    gemHits.Add((g.name ?? "宝石") +
+                                        (effs.Count > 0 ? "（" + string.Join("、", effs.ToArray()) + "）" : ""));
+                            }
+                        }
+                        var enchHits = new List<string>();
+                        if (it.enchants != null)
+                            foreach (var e in it.enchants)
+                                if (e != null && (e.name ?? "").IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0)
+                                    enchHits.Add(e.name);
+                        if (!nameHit && gemHits.Count == 0 && enchHits.Count == 0) continue;
+
+                        string coord = it.cx + "," + it.cy + "," + it.cz;
+                        string label;
+                        chestLabel.TryGetValue(coord, out label);
+                        rows.Add(new
+                        {
+                            itemId = it.itemId,
+                            name = nm,
+                            icon = Store.IconOf(it.itemId),
+                            coord = coord,
+                            chestLabel = label ?? "",
+                            slot = it.slot,
+                            count = it.count,
+                            match = nameHit ? "name" : (gemHits.Count > 0 ? "gem" : "enchant"),
+                            gemText = string.Join(" / ", gemHits.ToArray()),
+                            enchText = string.Join("、", enchHits.ToArray())
+                        });
+                    }
+                }
+                return rows.Take(limit).ToList();
+            });
+
+            Map("*", "/api/rank", ctx =>
+            {
+                // v3.53：装备/武器/工具/戒指/宝石一律不可堆叠，前端据此不显示组数
+                string kw = Q(ctx, "q");
+                int limit = 300;
+                int.TryParse(Q(ctx, "limit", "0"), out limit);
+                if (limit <= 0) limit = 300;
+                var q = Store.Items.GroupBy(i => i.itemId).Select(g => new
+                {
+                    itemId = g.Key,
+                    name = string.IsNullOrEmpty(g.First().name)
+                        ? (Store.Lookup(g.Key) != null ? Store.Lookup(g.Key).name : "")
+                        : g.First().name,
+                    icon = Store.IconOf(g.Key),
+                    total = g.Sum(x => (long)x.count),
+                    slots = g.Count(),
+                    chests = g.Select(x => x.cx + "," + x.cy + "," + x.cz).Distinct().Count(),
+                    gems = g.Count(x => x.gemCount > 0),
+                    // 供前端「箱子类物品」分类过滤用
+                    isChest = g.Any(x => x.isChest > 0),
+                    gemCount = g.Sum(x => (long)x.gemCount),
+                    enchantCount = g.Sum(x => x.enchants != null ? x.enchants.Count : 0),
+                    stackable = Store.IsStackable(g.Key, g.Max(x => x.count))
+                });
+                if (kw.Length > 0) q = q.Where(x => x.name.Contains(kw) || x.itemId.Contains(kw));
+                return q.OrderByDescending(x => x.total).Take(limit).ToList();
+            });
+        }
+
+        /// <summary>把 handler 的返回值序列化成 JSON 写回去</summary>
+        static void WriteJsonResult(HttpListenerContext ctx, object result)
+        {
+            Write(ctx, Store.Ser.Serialize(result), "application/json; charset=utf-8");
+        }
+
         void Handle(HttpListenerContext ctx)
         {
             try
@@ -7992,9 +9088,19 @@ namespace NkHub
                     ServeIcon(ctx, path.Substring(6));
                     return;
                 }
-                var qs = ctx.Request.QueryString;
                 object result = null;
                 string raw = null;
+
+                // v0.18.0：先查路由表。命中就直接处理完返回；没命中再走下面的旧链。
+                BuildRoutes();
+                RouteFn routeFn;
+                if (_routes.TryGetValue(ctx.Request.HttpMethod + " " + path, out routeFn) ||
+                    _routes.TryGetValue("* " + path, out routeFn))
+                {
+                    object hit = routeFn(ctx);
+                    if (!ReferenceEquals(hit, RouteHandled)) WriteJsonResult(ctx, hit);
+                    return;
+                }
 
                 if (path == "/" || path == "/index.html")
                 {
@@ -8048,1068 +9154,20 @@ namespace NkHub
                     Write(ctx, Store.Ser.Serialize(result), "application/json; charset=utf-8");
                     return;
                 }
-                if (path == "/api/overview")
+
+                // v3.60：补个空图标，避免控制台一直报 404
+                if (path == "/favicon.ico")
                 {
-                    result = new
-                    {
-                        version = Online.Version,
-                        accounts = Store.Accounts.Count,
-                        groups = Store.Groups().Count,
-                        chests = Store.Chests.Count,
-                        items = Store.Items.Count,
-                        itemTypes = Store.Items.Select(i => i.itemId).Distinct().Count(),
-                        totalCount = Store.Items.Sum(i => (long)i.count),
-                        chats = Store.Chats.Count,
-                        lastSync = Store.Chests.Count > 0
-                            ? DateTimeOffset.FromUnixTimeMilliseconds(
-                                (long)(Store.Chests.Max(c => c.lastSeen) * 1000)).ToLocalTime()
-                              .ToString("yyyy-MM-dd HH:mm")
-                            : "-"
-                    };
-                }
-                else if (path == "/api/accounts/save" && ctx.Request.HttpMethod == "POST")
-                {
-                    result = new { ok = true, message = Store.UpsertAccount(ReadJson(ctx)) };
-                }
-                else if (path == "/api/accounts/delete" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    result = new
-                    {
-                        ok = true,
-                        message = Store.DeleteAccount(
-                            d.ContainsKey("name") ? Convert.ToString(d["name"]) : "",
-                            d.ContainsKey("group") ? Convert.ToString(d["group"]) : "")
-                    };
-                }
-                else if (path == "/api/accounts/groups")
-                {
-                    result = Store.Groups();
-                }
-                else if (path == "/api/accounts/group/rename" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    result = new
-                    {
-                        ok = true,
-                        message = Store.RenameGroup(
-                            d.ContainsKey("from") ? Convert.ToString(d["from"]) : "",
-                            d.ContainsKey("to") ? Convert.ToString(d["to"]) : "")
-                    };
-                }
-                else if (path == "/api/accounts/group/delete" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    bool withAcc = d.ContainsKey("withAccounts") && Convert.ToBoolean(d["withAccounts"]);
-                    result = new
-                    {
-                        ok = true,
-                        message = Store.DeleteGroup(
-                            d.ContainsKey("group") ? Convert.ToString(d["group"]) : "", withAcc)
-                    };
-                }
-                else if (path == "/api/accounts/export.xlsx")
-                {
-                    var bytes = XlsxWriter.Accounts(Store.Accounts);
-                    string fn = "奶块账号数据_" + DateTime.Now.ToString("yyyyMMdd_HHmm") + ".xlsx";
-                    ctx.Response.Headers["Content-Disposition"] =
-                        "attachment; filename=\"" + fn + "\"; filename*=UTF-8''" + Uri.EscapeDataString(fn);
-                    ctx.Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-                    ctx.Response.ContentLength64 = bytes.Length;
-                    ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
-                    ctx.Response.OutputStream.Close();
-                    return;
-                }
-                else if (path == "/api/accounts/import.preview" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    string b64 = d.ContainsKey("data") ? Convert.ToString(d["data"]) : "";
-                    if (b64.Length < 100) result = new { ok = false, message = "没有收到文件内容" };
-                    else
-                    {
-                        try
-                        {
-                            int comma = b64.IndexOf(",");
-                            if (comma > 0) b64 = b64.Substring(comma + 1);
-                            byte[] xraw = Convert.FromBase64String(b64);
-                            var rows = XlsxReader.Read(xraw, 3000);
-                            string diag;
-                            var parsed = XlsxReader.ParseAccounts(rows, out diag);
-                            result = new
-                            {
-                                ok = true,
-                                message = diag,
-                                rows = rows.Count,
-                                count = parsed.Count,
-                                groups = parsed.GroupBy(a => a.group).Select(g => new {
-                                    name = g.Key, count = g.Count() }).OrderByDescending(x => x.count).ToList(),
-                                samples = parsed.Take(8).Select(a => new {
-                                    group = a.group, name = a.name, account = a.account
-                                }).ToList(),
-                                accounts = parsed
-                            };
-                        }
-                        catch (Exception ex) { result = new { ok = false, message = "解析失败：" + ex.Message }; }
-                    }
-                }
-                else if (path == "/api/accounts/import.commit" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    string mode = d.ContainsKey("mode") ? Convert.ToString(d["mode"]) : "append";
-                    var incoming = new List<Account>();
-                    object arr;
-                    if (d.TryGetValue("accounts", out arr))
-                        incoming = Store.Ser.ConvertToType<List<Account>>(arr) ?? new List<Account>();
-                    if (incoming.Count == 0) result = new { ok = false, message = "没有可导入的账号" };
-                    else result = Store.ImportAccounts(incoming, mode);
-                }
-                else if (path == "/api/accounts")
-                {
-                    string g = Q(ctx, "group", "all");
-                    string kw = Q(ctx, "q");
-                    var q = Store.Accounts.AsEnumerable();
-                    if (g != "all") q = q.Where(a => a.group == g);
-                    if (kw.Length > 0)
-                        q = q.Where(a => S(a.name).Contains(kw) || S(a.account).Contains(kw)
-                                      || S(a.roleName).Contains(kw) || S(a.job).Contains(kw));
-                    // v0.10.02：不再把明文密码放进列表返回（任何能访问本机端口的人都能读到）
-                    // 需要真密码时用 /api/accounts/secret 按单条取，或直接走 /api/login/prep
-                    result = q.Select(a => new
-                    {
-                        group = a.group, name = a.name, account = a.account,
-                        password = string.IsNullOrEmpty(a.password) ? "" : (a.password.Length <= 2 ? "••" : "••••••"),
-                        hasPwd = !string.IsNullOrEmpty(a.password),
-                        secondPwd = string.IsNullOrEmpty(a.secondPwd) ? "" : "••••",
-                        hasSecondPwd = !string.IsNullOrEmpty(a.secondPwd),
-                        roleName = a.roleName, job = a.job, level = a.level, mount = a.mount,
-                        progress = a.progress, farmSpot = a.farmSpot, focus = a.focus,
-                        daily = a.daily, t5 = a.t5, t6 = a.t6, t7 = a.t7, t8 = a.t8, note = a.note
-                    }).ToList();
-                }
-                else if (path == "/api/accounts/secret")
-                {
-                    // v0.10.02：按登录账号单条取密码（供「复制密码」用，不批量暴露）
-                    // v0.13：磁盘与内存中均为密文（dpapi:），这里就地解密后返回明文
-                    string acc = Q(ctx, "account");
-                    var sec = Store.Accounts.FirstOrDefault(a => a.account == acc)
-                           ?? Store.Accounts.FirstOrDefault(a => a.name == acc);
-                    result = sec == null
-                        ? (object)new { ok = false, message = "找不到这个账号" }
-                        : (object)new { ok = true, account = sec.account, password = Store.Dec(sec.password), secondPwd = Store.Dec(sec.secondPwd) };
-                }
-                else if (path == "/api/items/name")
-                {
-                    // v0.10.04：诊断用——看某个 id 最终解析成什么名字（字典 or 运行时 .mo）
-                    string iid = Q(ctx, "id");
-                    string nm;
-                    try { nm = Store.NameOf(iid); } catch { nm = iid; }
-                    result = new { ok = true, id = iid, name = nm, fromDict = Store.Lookup(iid) != null, moPath = ItemRefresh.MoPath() };
-                }
-                else if (path == "/api/items/refresh" && ctx.Request.HttpMethod == "POST")
-                {
-                    // v0.10.05：body.full=true 才扫内存；默认只刷新名字
-                    var body = ReadJson(ctx);
-                    bool full = false;
-                    object fv;
-                    if (body != null && body.TryGetValue("full", out fv) && fv != null)
-                        bool.TryParse(Convert.ToString(fv), out full);
-                    string summary;
-                    try { summary = ItemRefresh.Run(full, null); }
-                    catch (Exception ex) { summary = "失败：" + ex.Message; }
-                    result = new { ok = !summary.StartsWith("失败") && !summary.Contains("找不到"), message = summary, full = full };
-                }
-                else if (path == "/api/chests")
-                {
-                    string kw = Q(ctx, "q");
-                    var q = Store.Chests.AsEnumerable();
-                    if (kw.Length > 0) q = q.Where(c => S(c.label).Contains(kw));
-                    // v3.57：最近开过的箱子排最前面（原来按 cz/cx 固定排序）
-                    // v0.12.5：字段定义统一到 Store.ChestSummary，事件增量与这个接口必须同形
-                    result = q.OrderByDescending(c => c.lastSeen)
-                             .Select(c => Store.ChestSummary(c)).ToList();
-                }
-                else if (path == "/api/diagnose" && ctx.Request.HttpMethod == "POST")
-                {
-                    result = Store.ExportDiagnose();
-                }
-                else if (path == "/favicon.ico")
-                {
-                    // v3.60：补个空图标，避免控制台一直报 404
                     ctx.Response.StatusCode = 204;
                     ctx.Response.Close();
                     return;
                 }
-                else if (path == "/api/diag/live")
-                {
-                    result = new
-                    {
-                        sseClients = Server.SseClients,
-                        boxSyncCount = Server.BoxSyncCount,
-                        importCount = Server.ImportCount,
-                        lastBoxSync = Server.LastBoxSync,
-                        framesScanned = Server.FramesScanned,
-                        lastFlatPos = Server.LastFlatPos,
-                        lastImport = Server.LastImport,
-                        lastBroadcast = Server.LastBroadcast,
-                        captureRunning = Capture.Running,
-                        captured = Capture.Chests.Count,
-                        storeChests = Store.Chests.Count,
-                        storeItems = Store.Items.Count
-                    };
-                }
-                else if (path == "/api/bg/pick" && ctx.Request.HttpMethod == "POST")
-                {
-                    string picked = null;
-                    var th = new Thread(() =>
-                    {
-                        try
-                        {
-                            using (var dlg = new System.Windows.Forms.OpenFileDialog())
-                            {
-                                dlg.Title = "选择背景图片";
-                                dlg.Filter = "图片|*.jpg;*.jpeg;*.png;*.bmp";
-                                if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-                                    picked = dlg.FileName;
-                            }
-                        }
-                        catch { }
-                    });
-                    th.SetApartmentState(ApartmentState.STA);
-                    th.Start();
-                    th.Join(120000);
-                    if (string.IsNullOrEmpty(picked))
-                        result = new { ok = false, message = "没有选择图片" };
-                    else
-                    {
-                        try
-                        {
-                            var bytes = File.ReadAllBytes(picked);
-                            string mime = picked.ToLowerInvariant().EndsWith(".png") ? "image/png" : "image/jpeg";
-                            result = new
-                            {
-                                ok = true,
-                                name = Path.GetFileName(picked),
-                                dataUrl = "data:" + mime + ";base64," + Convert.ToBase64String(bytes)
-                            };
-                        }
-                        catch (Exception ex) { result = new { ok = false, message = "读取失败：" + ex.Message }; }
-                    }
-                }
-                else if (path == "/api/bg/save" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    string dataUrl = d != null && d.ContainsKey("dataUrl") ? Convert.ToString(d["dataUrl"]) : "";
-                    try
-                    {
-                        int comma = dataUrl.IndexOf(',');
-                        if (comma < 0) throw new Exception("图片数据无效");
-                        var imgBytes = Convert.FromBase64String(dataUrl.Substring(comma + 1));
-                        string dst = Path.Combine(Store.DataDir, "bg.jpg");
-                        using (var ms = new MemoryStream(imgBytes))
-                        using (var img = System.Drawing.Image.FromStream(ms))
-                        using (var bmp = new System.Drawing.Bitmap(img.Width, img.Height))
-                        {
-                            using (var g = System.Drawing.Graphics.FromImage(bmp))
-                                g.DrawImage(img, 0, 0, img.Width, img.Height);
-                            bmp.Save(dst, System.Drawing.Imaging.ImageFormat.Jpeg);
-                        }
-                        result = new { ok = true, message = "背景已保存" };
-                    }
-                    catch (Exception ex) { result = new { ok = false, message = "保存失败：" + ex.Message }; }
-                }
-                else if (path == "/api/bg/reset" && ctx.Request.HttpMethod == "POST")
-                {
-                    try
-                    {
-                        string p = Path.Combine(Store.DataDir, "bg.jpg");
-                        if (File.Exists(p)) File.Delete(p);
-                        result = new { ok = true, message = "已恢复默认背景" };
-                    }
-                    catch (Exception ex) { result = new { ok = false, message = ex.Message }; }
-                }
-                else if (path == "/api/servers/status")
-                {
-                    result = Capture.ServerStatsView();
-                }
-                else if (path == "/api/chat/diag")
-                {
-                    var servers = new List<object>();
-                    try
-                    {
-                        var names = Capture.ServerNamesList();
-                        var cur = (Capture.ServerName ?? "").Trim();
-                        foreach (var n in names)
-                            servers.Add(new { name = n, online = n == cur });
-                    }
-                    catch { }
-                    result = new
-                    {
-                        ok = true,
-                        running = Capture.Running,
-                        remote = Capture.FilterIp ?? "",
-                        packets = Capture.Packets,
-                        frames = Capture.TcpFrames,
-                        chats = Capture.LiveChats.Count,
-                        servers,
-                        currentServer = Capture.ServerName ?? "",
-                        dataDir = Store.DataDir,
-                        chCounts = Capture.RawChCounts.Select(kv => new { ch = kv.Key, count = kv.Value }).ToList(),
-                        status = Capture.Status ?? ""
-                    };
-                }
-                else if (path == "/api/chat/history")
-                {
-                    string q = Q(ctx, "q");
-                    int limit = 500; int.TryParse(Q(ctx, "limit", "0"), out limit);
-                    if (limit <= 0 || limit > 5000) limit = 500;
-                    var all = Capture.ChatsSince();
-                    var filtered = string.IsNullOrEmpty(q)
-                        ? all
-                        : all.Where(c => (c.nick ?? "").Contains(q) || (c.content ?? "").Contains(q) ||
-                                         (c.uid ?? "").Contains(q)).ToList();
-                    result = new { ok = true, total = all.Count, matched = filtered.Count, rows = filtered.Take(limit).ToList() };
-                }
-                else if (path == "/api/chat/raw")
-                {
-                    lock (Capture.RawChatCandidates)
-                        result = Capture.RawChatCandidates.ToList();
-                }
-                else if (path == "/api/chat/blockwords" && ctx.Request.HttpMethod == "GET")
-                {
-                    string bf = Path.Combine(Store.DataDir, "blockwords.json");
-                    result = File.Exists(bf)
-                        ? (object)Store.Ser.Deserialize<List<string>>(File.ReadAllText(bf, Encoding.UTF8))
-                        : new List<string>();
-                }
-                else if (path == "/api/chat/blockwords/save" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    object arr;
-                    var list = new List<string>();
-                    if (d != null && d.TryGetValue("list", out arr))
-                    {
-                        var l = Store.Ser.ConvertToType<List<object>>(arr);
-                        if (l != null) foreach (var o in l) if (o != null) list.Add(Convert.ToString(o));
-                    }
-                    string bf = Path.Combine(Store.DataDir, "blockwords.json");
-                    File.WriteAllText(bf, Store.Ser.Serialize(list), new UTF8Encoding(false));
-                    result = new { ok = true, count = list.Count };
-                }
-                else if (path == "/api/phrases" && ctx.Request.HttpMethod == "GET")
-                {
-                    string pf = Path.Combine(Store.DataDir, "phrases.json");
-                    result = File.Exists(pf)
-                        ? (object)Store.Ser.Deserialize<List<string>>(File.ReadAllText(pf, Encoding.UTF8))
-                        : new List<string>();
-                }
-                else if (path == "/api/phrases/save" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    object arr;
-                    var list = new List<string>();
-                    if (d != null && d.TryGetValue("list", out arr))
-                    {
-                        var l = Store.Ser.ConvertToType<List<object>>(arr);
-                        if (l != null) foreach (var o in l) if (o != null) list.Add(Convert.ToString(o));
-                    }
-                    string pf = Path.Combine(Store.DataDir, "phrases.json");
-                    File.WriteAllText(pf, Store.Ser.Serialize(list), new UTF8Encoding(false));
-                    result = new { ok = true, count = list.Count };
-                }
-                else if (path == "/api/chest/delete-batch" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    var coords = new List<string>();
-                    object arr;
-                    if (d != null && d.TryGetValue("coords", out arr))
-                    {
-                        var l = Store.Ser.ConvertToType<List<object>>(arr);
-                        if (l != null) foreach (var o in l) if (o != null) coords.Add(Convert.ToString(o));
-                    }
-                    int removed = 0;
-                    lock (Store.ChestLock)
-                    {
-                        foreach (var c in coords)
-                        {
-                            var p = c.Split(',');
-                            int cx, cy, cz;
-                            if (p.Length != 3 || !int.TryParse(p[0], out cx) ||
-                                !int.TryParse(p[1], out cy) || !int.TryParse(p[2], out cz)) continue;
-                            Store.Items.RemoveAll(i => i.cx == cx && i.cy == cy && i.cz == cz);
-                            removed += Store.Chests.RemoveAll(x => x.cx == cx && x.cy == cy && x.cz == cz);
-                            // v0.10.09：同步清掉抓包缓存，否则下次导入又「复活」
-                            try { Capture.ForgetCoord(cx, cy, cz); } catch { }
-                        }
-                    }
-                    string sv = Store.SaveChests();
-                    try { Server.Broadcast("chest_import", new { added = 0, updated = 0, items = 0 }); } catch { }
-                    result = new { ok = true, removed, message = "已删除 " + removed + " 个箱子" };
-                }
-                else if (path == "/api/login/prep" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    string acc = d.ContainsKey("account") ? Convert.ToString(d["account"]) : "";
-                    string pwd = d.ContainsKey("password") ? Convert.ToString(d["password"]) : "";
-                    bool auto = d.ContainsKey("auto") && Convert.ToBoolean(d["auto"]);
-                    bool dryRun = d.ContainsKey("dryRun") && Convert.ToBoolean(d["dryRun"]);
-                    // v4.56：instance=new 强制开新实例（多账号并行）；默认复用该账号已绑定的实例
-                    bool forceNew = d.ContainsKey("instance") && Convert.ToString(d["instance"]).ToLower() == "new";
-                    if (string.IsNullOrEmpty(acc))
-                        result = new { ok = false, message = "这个账号还没填登录账号" };
-                    else if (auto)
-                    {
-                        // v4.55：自动上号走窗口消息投递（公告 → 点开始游戏 → 登录框），不复制剪贴板、不抢焦点
-                        bool typed = false;
-                        string how = "";
-                        try { typed = AutoLoginSequence(acc, pwd, dryRun, forceNew, out how); }
-                        catch (Exception ex) { how = "自动上号异常：" + ex.Message; }
-                        result = new
-                        {
-                            ok = typed,
-                            typed, dryRun,
-                            message = string.IsNullOrEmpty(how) ? "自动上号没有结果" : how
-                        };
-                    }
-                    else
-                    {
-                        string text = string.IsNullOrEmpty(pwd) ? acc : (acc + "\t" + pwd);
-                        bool copied = false, focused = false;
-                        try
-                        {
-                            // 剪贴板必须在 STA 线程里操作，而且要在同一个线程里判断是否成功
-                            var th = new Thread(() =>
-                            {
-                                try { System.Windows.Forms.Clipboard.SetText(text); copied = true; }
-                                catch { copied = false; }
-                            });
-                            th.SetApartmentState(ApartmentState.STA);
-                            th.Start(); th.Join(2000);
-                        }
-                        catch { }
-                        try
-                        {
-                            foreach (var pr in System.Diagnostics.Process.GetProcessesByName("netcraft"))
-                            {
-                                IntPtr h = pr.MainWindowHandle;
-                                if (h != IntPtr.Zero) { SetForegroundWindow(h); focused = true; break; }
-                            }
-                        }
-                        catch { }
-                        result = new
-                        {
-                            ok = true,
-                            copied, focused,
-                            message = copied
-                                ? ("已复制 " + (string.IsNullOrEmpty(pwd) ? "账号" : "账号+密码") +
-                                   (focused ? "，并切到游戏窗口，粘贴即可登录" : "（游戏没开，先启动奶块）"))
-                                : "复制失败，请手动复制"
-                        };
-                    }
-                }
-                else if (path == "/api/env/status")
-                {
-                    result = EnvStatus();
-                }
-                else if (path == "/api/env/repair" && ctx.Request.HttpMethod == "POST")
-                {
-                    result = EnvRepair();
-                }
-                else if (path == "/api/events")
-                {
-                    HandleSse(ctx);
-                    return;
-                }
-                else if (path == "/api/chest/import-warehouse" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    // v3.56：参数改成数据库路径；不传则用默认路径
-                    string dbp = d.ContainsKey("path") ? Convert.ToString(d["path"]) : "";
-                    result = Capture.ImportFromWarehouse(dbp);
-                }
-                else if (path == "/api/chest/update" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    string coord = d.ContainsKey("coord") ? Convert.ToString(d["coord"]) : "";
-                    var p = coord.Split(',');
-                    int cx, cy, cz;
-                    if (p.Length != 3 || !int.TryParse(p[0], out cx) || !int.TryParse(p[1], out cy) || !int.TryParse(p[2], out cz))
-                        result = new { ok = false, message = "坐标格式不对" };
-                    else
-                    {
-                        Chest chest;
-                        lock (Store.ChestLock)
-                            chest = Store.Chests.FirstOrDefault(x => x.cx == cx && x.cy == cy && x.cz == cz);
-                        if (chest == null) result = new { ok = false, message = "找不到这个箱子" };
-                        else
-                        {
-                            if (d.ContainsKey("label")) chest.label = (Convert.ToString(d["label"]) ?? "").Trim();
-                            if (d.ContainsKey("color")) chest.color = (Convert.ToString(d["color"]) ?? "").Trim();
-                            if (d.ContainsKey("capacity")) chest.capacity = Convert.ToInt32(d["capacity"]);   // v4.27
-                            result = new { ok = true, save = Store.SaveChests(), message = "已保存" };
-                        }
-                    }
-                }
-                else if (path == "/api/tables/dump" && ctx.Request.HttpMethod == "POST")
-                {
-                    // v0.11.01：从 仓库管理中枢 内存抽取奶块原始数据表
-                    result = TableDump.Run();
-                }
-                else if (path == "/api/learn/warehouse" && ctx.Request.HttpMethod == "POST")
-                {
-                    // v0.10.20：从 仓库管理中枢 的 warehouse.db 收割名字对照表
-                    var bd = ReadJson(ctx);
-                    string dbp = bd.ContainsKey("path") ? Convert.ToString(bd["path"]) : "";
-                    result = Learn.Harvest(dbp);
-                }
-                else if (path == "/api/learn/relearn")
-                {
-                    Learn.Load();
-                    result = new { ok = true, gem = Store.GemNames.Count, eff = Store.GemEffectNames.Count,
-                                   item = Learn.Data.items.Count };
-                }
-                else if (path == "/api/capture/parselog")
-                {
-                    // v0.10.09：?on=1 打开解析诊断，写 %APPDATA%\NkHub\data\parse.log
-                    string on = Q(ctx, "on", "");
-                    string rawOn = Q(ctx, "raw", "");
-                    if (on == "1") { Capture.ParseLog = true; }
-                    else if (on == "0") { Capture.ParseLog = false; }
-                    if (rawOn == "1") { Capture.ParseItemRawLog = true; }
-                    else if (rawOn == "0") { Capture.ParseItemRawLog = false; }
-                    result = new { ok = true, on = Capture.ParseLog, raw = Capture.ParseItemRawLog,
-                                   file = Path.Combine(Store.DataDir, "parse.log") };
-                }
-                else if (path == "/api/chest/forget" && ctx.Request.HttpMethod == "POST")
-                {
-                    // v0.10.09：调试用 —— 只清 captured.json（会再导入）
-                    var body0 = ReadJson(ctx);
-                    int fcx = 0, fcy = 0, fcz = 0;
-                    string fcoord = body0.ContainsKey("coord") ? Convert.ToString(body0["coord"]) : "";
-                    var fp = fcoord.Split(',');
-                    if (fp.Length == 3) { int.TryParse(fp[0], out fcx); int.TryParse(fp[1], out fcy); int.TryParse(fp[2], out fcz); }
-                    int fn = Capture.ForgetCoord(fcx, fcy, fcz);
-                    result = new { ok = true, removed = fn, message = "已清除抓包缓存 " + fn + " 条" };
-                }
-                else if (path == "/api/chest/delete" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    string coord = d.ContainsKey("coord") ? Convert.ToString(d["coord"]) : "";
-                    var p = coord.Split(',');
-                    int cx, cy, cz;
-                    if (p.Length != 3 || !int.TryParse(p[0], out cx) || !int.TryParse(p[1], out cy) || !int.TryParse(p[2], out cz))
-                        result = new { ok = false, message = "坐标格式不对" };
-                    else
-                    {
-                        int removed = 0, items = 0;
-                        lock (Store.ChestLock)
-                        {
-                            removed = Store.Chests.RemoveAll(x => x.cx == cx && x.cy == cy && x.cz == cz);
-                            items = Store.Items.RemoveAll(i => i.cx == cx && i.cy == cy && i.cz == cz);
-                        }
-                        string save = removed > 0 ? Store.SaveChests() : "";
-                        result = new
-                        {
-                            ok = removed > 0,
-                            message = removed > 0
-                                ? ("已删除该箱子（含 " + items + " 条物品），" + save)
-                                : "找不到这个箱子"
-                        };
-                    }
-                }
-                else if (path == "/api/chest/items")
-                {
-                    string coord = Q(ctx, "coord");
-                    var p = coord.Split(',');
-                    int cx, cy, cz;
-                    if (p.Length == 3 && int.TryParse(p[0], out cx)
-                        && int.TryParse(p[1], out cy) && int.TryParse(p[2], out cz))
-                    {
-                        result = Store.Items.Where(i => i.cx == cx && i.cy == cy && i.cz == cz)
-                            .OrderBy(i => i.slot).Select(i => new
-                            {
-                                slot = i.slot,
-                                name = string.IsNullOrEmpty(i.name) ? Store.NameOf(i.itemId) : i.name,
-                                count = i.count,
-                                // v0.15.6：不可镶宝石的物品（材料/矿石/破損装备）不输出宝石，
-                                // 防止历史残留明细在界面上显示成「材料带宝石」
-                                gems = Store.ItemCanCarryGems(i.itemId) ? i.gemCount : 0,
-                                // v0.10.16：存量数据的宝石名可能是空的，输出时按映射补上
-                                gemList = Store.ItemCanCarryGems(i.itemId)
-                                    ? Store.EnrichGems(i.gems) : new List<GemInfo>(),
-                                enchants = (i.enchants ?? new List<EnchantInfo>()).Select(e => new
-                                {
-                                    id = e.id,
-                                    name = e.name,
-                                    text = Store.EnchantText(e.name, i.itemId)
-                                }).ToList(),
-                                // v0.10.13：field5 原值输出（与 仓库管理中枢 v2.2 一致：数字越大越破）
-                                durable = i.durable,
-                                durableWorn = i.durable,
-                                // v3.44：只有「磨损过」或「这个 id 学过上限」才算有耐久，
-                                // 否则材料也会显示 65,535/65,535 100%（旧行为）
-                                hasDurability = i.durable > 0 || Store.DurabilityMax.ContainsKey((i.itemId ?? "").ToLowerInvariant()),
-                                durableMax = Store.MaxDurability(i.itemId),
-                                isChest = i.isChest,
-                                elfCode = i.elfCode ?? "",
-                                elfSuit = i.elfSuit,
-                                elfLevel = i.elfLevel,
-                                elfName = i.elfSuit > 0 ? Store.ElfSuitName(i.elfSuit) : "",
-                                elfRaw = i.elfRaw ?? "",
-                                itemId = i.itemId,
-                                icon = Store.IconOf(i.itemId)
-                            }).ToList();
-                    }
-                    else result = new List<object>();
-                }
-                else if (path == "/api/settings" && ctx.Request.HttpMethod == "GET")
-                {
-                    result = Capture.SettingsJson();
-                }
-                else if (path == "/api/settings/save" && ctx.Request.HttpMethod == "POST")
-                {
-                    result = Capture.SaveSettings(ReadJson(ctx));
-                }
-                else if (path == "/api/feedback/save" && ctx.Request.HttpMethod == "POST")
-                {
-                    result = Store.SaveFeedback(ReadJson(ctx));
-                }
-                else if (path == "/api/feedback/list")
-                {
-                    result = Store.ListFeedback();
-                }
-                else if (path == "/api/online/status")
-                {
-                    result = Online.Status();
-                }
-                else if (path == "/api/online/check" && ctx.Request.HttpMethod == "POST")
-                {
-                    result = Online.Check();
-                }
-                else if (path == "/api/online/download" && ctx.Request.HttpMethod == "POST")
-                {
-                    result = Online.Download();
-                }
-                else if (path == "/api/update/apply" && ctx.Request.HttpMethod == "POST")
-                {
-                    result = Online.ApplyDownloaded();
-                }
-                else if (path == "/api/online/feedback" && ctx.Request.HttpMethod == "POST")
-                {
-                    result = Online.PushFeedback();
-                }
-                else if (path == "/api/app/exit" && ctx.Request.HttpMethod == "POST")
-                {
-                    result = new { ok = true, message = "正在退出" };
-                    Write(ctx, Store.Ser.Serialize(result), "application/json; charset=utf-8");
-                    System.Threading.Thread.Sleep(200);
-                    Capture.ExitApp();
-                    return;
-                }                else if (path == "/api/jobbase")
-                {
-                    result = new
-                    {
-                        source = Store.JobBase.source,
-                        jobs = Store.JobBase.jobs
-                    };
-                }
-                else if (path == "/api/summon")
-                {
-                    result = new
-                    {
-                        source = Store.Summon.source,
-                        infusion = Store.Summon.infusion,
-                        speed = Store.Summon.speed,
-                        families = Store.Summon.families,
-                        legends = Store.Summon.legends
-                    };
-                }
-                else if (path == "/api/legendary")
-                {
-                    result = new
-                    {
-                        source = Store.Legend.source,
-                        fetchedAt = Store.Legend.fetchedAt,
-                        ringSkills = Store.Legend.ringSkills,
-                        stages = Store.Legend.stages,
-                        skills = Store.Legend.skills
-                    };
-                }
-                else if (path == "/api/gem/effects")
-                {
-                    // 合并：wiki 全量定义（70 条）+ 箱子数据里出现的词条（兜底）
-                    var list = new List<object>();
-                    var seen = new HashSet<string>();
-                    foreach (var g in Store.GemDefs)
-                    {
-                        seen.Add(g.name);
-                        list.Add(new
-                        {
-                            name = g.name,
-                            label = g.label,
-                            tier = g.tier,
-                            kind = g.kind,             // job / common
-                            job = g.job,
-                            category = g.category,
-                            desc = g.desc
-                        });
-                    }
-                    foreach (var it in Store.Items)
-                    {
-                        if (it.gems == null) continue;
-                        foreach (var gem in it.gems)
-                        {
-                            if (gem.effects == null) continue;
-                            foreach (var e in gem.effects)
-                            {
-                                if (string.IsNullOrEmpty(e.name) || !seen.Add(e.name)) continue;
-                                list.Add(new
-                                {
-                                    name = e.name, label = e.name, tier = 0,
-                                    kind = "common", job = "", category = "未收录", desc = ""
-                                });
-                            }
-                        }
-                    }
-                    result = list;
-                }
-                else if (path == "/api/gem/inlay")
-                {
-                    result = GemInlay.Load();
-                }
-                else if (path == "/api/gem/inlay/calc" && ctx.Request.HttpMethod == "POST")
-                {
-                    var cfg = ReadJson(ctx);
-                    object pv, mv;
-                    var c = GemInlay.Load();
-                    if (cfg.TryGetValue("product", out pv) && pv != null)
-                        c.product = Store.Ser.ConvertToType<List<GemInlay.Gem>>(pv) ?? c.product;
-                    if (cfg.TryGetValue("mats", out mv) && mv != null)
-                        c.mats = Store.Ser.ConvertToType<List<GemInlay.Gem>>(mv) ?? c.mats;
-                    result = new { verdicts = GemInlay.Calc(c), stats = GemInlay.Stats(c) };
-                }
-                else if (path == "/api/gem/inlay/save" && ctx.Request.HttpMethod == "POST")
-                {
-                    result = new { ok = true, message = GemInlay.Save(ReadJson(ctx)) };
-                }
-                else if (path == "/api/gem/inlay/meta")
-                {
-                    string metaTxt2 = Store.ReadStaticText("gem_inlay.json");
-                    if (!string.IsNullOrEmpty(metaTxt2))
-                    {
-                        try { result = Store.Ser.Deserialize<Dictionary<string, object>>(metaTxt2); }
-                        catch { result = new { error = "读取失败" }; }
-                    }
-                    else result = new { error = "gem_inlay.json 不存在" };
-                }
-                else if (path == "/api/gem/calc")
-                {
-                    result = GemCalc.Load();
-                }
-                else if (path == "/api/gem/calc/save" && ctx.Request.HttpMethod == "POST")
-                {
-                    result = new { ok = true, message = GemCalc.Save(ReadJson(ctx)) };
-                }
-                else if (path == "/api/gem/calc/csv")
-                {
-                    Write(ctx, GemCalc.ToCsv(), "text/csv; charset=utf-8");
-                    return;
-                }                else if (path == "/api/gem/meta")
-                {
-                    result = new { source = Store.GemDefSource, count = Store.GemDefs.Count };
-                }
-                else if (path == "/api/village")
-                {
-                    // v4.25：玩家村庄查询（搬自 naikuai_chat_monitor 的 QueryVillage）
-                    // POST https://nkg{zone}.huya.com/village_contribute  form: uid=<玩家UID>
-                    string uid = (Q(ctx, "uid") ?? "").Trim();
-                    int zone = 0;
-                    int.TryParse(Q(ctx, "zone", "0"), out zone);
-                    if (!System.Text.RegularExpressions.Regex.IsMatch(uid, @"^\d{1,15}$"))
-                        result = new { ok = false, message = "UID 只接受纯数字" };
-                    else if (zone < 1 || zone > 40)
-                        result = new { ok = false, message = "区服编号必须在 1~40 之间" };
-                    else
-                    {
-                        try
-                        {
-                            string url = "https://nkg" + zone + ".huya.com/village_contribute";
-                            using (var wc = new System.Net.WebClient())
-                            {
-                                wc.Encoding = Encoding.UTF8;
-                                wc.Headers[System.Net.HttpRequestHeader.ContentType] = "application/x-www-form-urlencoded";
-                                wc.Headers[System.Net.HttpRequestHeader.UserAgent] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
-                                string resp = wc.UploadString(url, "uid=" + uid);
-                                var d = Store.Ser.Deserialize<Dictionary<string, object>>(resp);
-                                object arr;
-                                if (d != null && d.TryGetValue("contributes", out arr))
-                                    result = new { ok = true, uid = uid, zone = zone, rows = arr };
-                                else
-                                    result = new { ok = false, message = "接口没有返回村庄数据", raw = (resp ?? "").Length > 200 ? resp.Substring(0, 200) : resp };
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            result = new { ok = false, message = "查询失败：" + ex.Message };
-                        }
-                    }
-                }
-                else if (path == "/api/catalog")
-                {
-                    // v0.14.0：百宝箱「奶块数据总览」——全物品图鉴（分类 + 搜索 + 分页）
-                    int page = 1, size = 120;
-                    int.TryParse(Q(ctx, "page", "1"), out page);
-                    int.TryParse(Q(ctx, "size", "120"), out size);
-                    result = Catalog.Query(Q(ctx, "cat", "all"), Q(ctx, "q", ""), page, size);
-                }
-                else if (path == "/api/item/search")
-                {
-                    // v4.23：跨全部箱子搜索 —— 物品名 / 宝石名 / 宝石词条 / 附魔名
-                    string kw = (Q(ctx, "q") ?? "").Trim();
-                    int limit = 200;
-                    int.TryParse(Q(ctx, "limit", "0"), out limit);
-                    if (limit <= 0) limit = 200;
-                    var rows = new List<object>();
-                    if (kw.Length > 0)
-                    {
-                        var chestLabel = new Dictionary<string, string>();
-                        foreach (var c in Store.Chests)
-                        {
-                            string cc = c.cx + "," + c.cy + "," + c.cz;
-                            if (!chestLabel.ContainsKey(cc)) chestLabel[cc] = c.label ?? "";
-                        }
-                        foreach (var it in Store.Items)
-                        {
-                            string nm = string.IsNullOrEmpty(it.name) ? Store.NameOf(it.itemId) : it.name;
-                            if (nm == null) nm = "";
-                            bool nameHit = nm.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0
-                                        || (it.itemId ?? "").IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0;
-                            var gemHits = new List<string>();
-                            if (it.gems != null)
-                            {
-                                foreach (var g in it.gems)
-                                {
-                                    if (g == null) continue;
-                                    bool gh = (g.name ?? "").IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0;
-                                    var effs = new List<string>();
-                                    if (g.effects != null)
-                                    {
-                                        foreach (var e in g.effects)
-                                        {
-                                            if (e == null) continue;
-                                            string etext = (e.name ?? "") + e.level;
-                                            if ((e.name ?? "").IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0
-                                                || etext.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0) gh = true;
-                                            effs.Add(etext);
-                                        }
-                                    }
-                                    if (gh)
-                                        gemHits.Add((g.name ?? "宝石") +
-                                            (effs.Count > 0 ? "（" + string.Join("、", effs.ToArray()) + "）" : ""));
-                                }
-                            }
-                            var enchHits = new List<string>();
-                            if (it.enchants != null)
-                                foreach (var e in it.enchants)
-                                    if (e != null && (e.name ?? "").IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0)
-                                        enchHits.Add(e.name);
-                            if (!nameHit && gemHits.Count == 0 && enchHits.Count == 0) continue;
 
-                            string coord = it.cx + "," + it.cy + "," + it.cz;
-                            string label;
-                            chestLabel.TryGetValue(coord, out label);
-                            rows.Add(new
-                            {
-                                itemId = it.itemId,
-                                name = nm,
-                                icon = Store.IconOf(it.itemId),
-                                coord = coord,
-                                chestLabel = label ?? "",
-                                slot = it.slot,
-                                count = it.count,
-                                match = nameHit ? "name" : (gemHits.Count > 0 ? "gem" : "enchant"),
-                                gemText = string.Join(" / ", gemHits.ToArray()),
-                                enchText = string.Join("、", enchHits.ToArray())
-                            });
-                        }
-                    }
-                    result = rows.Take(limit).ToList();
-                }
-                else if (path == "/api/rank")
-                {
-                    // v3.53：装备/武器/工具/戒指/宝石一律不可堆叠，前端据此不显示组数
-                    string kw = Q(ctx, "q");
-                    int limit = 300;
-                    int.TryParse(Q(ctx, "limit", "0"), out limit);
-                    if (limit <= 0) limit = 300;
-                    var q = Store.Items.GroupBy(i => i.itemId).Select(g => new
-                    {
-                        itemId = g.Key,
-                        name = string.IsNullOrEmpty(g.First().name)
-                            ? (Store.Lookup(g.Key) != null ? Store.Lookup(g.Key).name : "")
-                            : g.First().name,
-                        icon = Store.IconOf(g.Key),
-                        total = g.Sum(x => (long)x.count),
-                        slots = g.Count(),
-                        chests = g.Select(x => x.cx + "," + x.cy + "," + x.cz).Distinct().Count(),
-                        gems = g.Count(x => x.gemCount > 0),
-                        // 供前端「箱子类物品」分类过滤用
-                        isChest = g.Any(x => x.isChest > 0),
-                        gemCount = g.Sum(x => (long)x.gemCount),
-                        enchantCount = g.Sum(x => x.enchants != null ? x.enchants.Count : 0),
-                        stackable = Store.IsStackable(g.Key, g.Max(x => x.count))
-                    });
-                    if (kw.Length > 0) q = q.Where(x => x.name.Contains(kw) || x.itemId.Contains(kw));
-                    result = q.OrderByDescending(x => x.total).Take(limit).ToList();
-                }
-                else if (path == "/api/chat")
-                {
-                    string ch = Q(ctx, "channel", "all");
-                    string kw = Q(ctx, "q");
-                    int limit = 2000;
-                    int.TryParse(Q(ctx, "limit", "0"), out limit);
-                    if (limit <= 0) limit = 2000;
-                    var q = Store.Chats.AsEnumerable();
-                    if (ch != "all") q = q.Where(c => c.channel == ch);
-                    if (kw.Length > 0)
-                        q = q.Where(c => c.content.Contains(kw) || c.nick.Contains(kw) || c.uid.Contains(kw));
-                    var list = q.ToList();
-                    result = new
-                    {
-                        total = Store.Chats.Count,
-                        filtered = list.Count,
-                        uniq = list.Select(c => c.uid).Distinct().Count(),
-                        servers = list.Select(c => c.server).Distinct().Count(),
-                        rows = list.Take(limit).Select(c => new
-                        {
-                            t = c.time.ToString("MM-dd HH:mm:ss"),
-                            ch = c.channel, nick = c.nick, uid = c.uid,
-                            server = c.server, content = c.content
-                        }).ToList()
-                    };
-                }
-                else if (path == "/api/chat/load" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    string dir = d.ContainsKey("dir") ? Convert.ToString(d["dir"]) : Store.ChatDir;
-                    if (string.IsNullOrWhiteSpace(dir)) dir = Store.ChatDir;
-                    result = new { ok = true, message = Store.LoadChat(dir), dir = dir };
-                }
-                else if (path == "/api/chat/poll")
-                {
-                    // v3.48：按「新消息条数」等待。after = 上次刷新时间，need = 阈值（20/10/5/1）
-                    long after = 0; long.TryParse(Q(ctx, "after"), out after);
-                    int need = 1; int.TryParse(Q(ctx, "need"), out need);
-                    if (need < 1) need = 1; if (need > 200) need = 200;
-                    int wait = 20; int.TryParse(Q(ctx, "timeout"), out wait);
-                    if (wait < 1) wait = 1; if (wait > 55) wait = 55;
-                    DateTime deadline = DateTime.Now.AddSeconds(wait);
-                    long latest = Capture.ChatLatestMs();
-                    int cnt = Capture.ChatCountAfter(after);
-                    while (cnt < need && DateTime.Now < deadline)
-                    {
-                        Thread.Sleep(300);
-                        latest = Capture.ChatLatestMs();
-                        cnt = Capture.ChatCountAfter(after);
-                    }
-                    result = new { ok = true, changed = cnt > 0, latest = latest, newCount = cnt };
-                }
-                else if (path == "/api/capture/start" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    string ip = d.ContainsKey("ip") ? Convert.ToString(d["ip"]) : "";
-                    int port = d.ContainsKey("port") ? Convert.ToInt32(d["port"]) : 0;
-                    bool all = d.ContainsKey("all") && Convert.ToBoolean(d["all"]);
-                    Capture.CaptureChest = !d.ContainsKey("chest") || Convert.ToBoolean(d["chest"]);
-                    Capture.CaptureChat = d.ContainsKey("chat") && Convert.ToBoolean(d["chat"]);
-                    result = new { ok = true, message = Capture.Start(ip, port, all) };
-                }
-                else if (path == "/api/capture/stop" && ctx.Request.HttpMethod == "POST")
-                {
-                    result = new { ok = true, message = Capture.Stop() };
-                }
-                else if (path == "/api/capture/status")
-                {
-                    result = Capture.StatusJson();
-                }
-                else if (path == "/api/capture/chests")
-                {
-                    result = Capture.ChestsJson();
-                }
-                else if (path == "/api/capture/chest/items")
-                {
-                    result = Capture.ChestItemsJson(Q(ctx, "coord"));
-                }
-                else if (path == "/api/capture/rename" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    string k = d.ContainsKey("key") ? Convert.ToString(d["key"]) : "";
-                    string nm = d.ContainsKey("name") ? Convert.ToString(d["name"]) : "";
-                    result = new { ok = true, message = Capture.Rename(k, nm) };
-                }
-                else if (path == "/api/capture/delete" && ctx.Request.HttpMethod == "POST")
-                {
-                    var d = ReadJson(ctx);
-                    string k = d.ContainsKey("key") ? Convert.ToString(d["key"]) : "";
-                    result = new { ok = true, message = Capture.Delete(k) };
-                }
-                else if (path == "/api/chat/tail")
-                {
-                    int lim = 2000;
-                    int.TryParse(Q(ctx, "limit", "0"), out lim);
-                    if (lim <= 0) lim = 2000;
-                    string dir = Q(ctx, "dir", "");
-                    if (string.IsNullOrWhiteSpace(dir)) dir = Store.ChatDir;
-                    int added;
-                    string msg = ChatTail.Poll(dir, out added);
-                    result = new
-                    {
-                        ok = true,
-                        message = msg,
-                        added = added,
-                        total = ChatTail.Json(Q(ctx, "q", ""), Q(ctx, "channel", "all"), Q(ctx, "server", "all"), lim)
-                    };
-                }
-                else if (path == "/api/chat/tail/reset" && ctx.Request.HttpMethod == "POST")
-                {
-                    ChatTail.Reset();
-                    result = new { ok = true, message = "已重置跟踪位置" };
-                }                else if (path == "/api/chat/live")
-                {
-                    int lim = 2000;
-                    int.TryParse(Q(ctx, "limit", "0"), out lim);
-                    if (lim <= 0) lim = 2000;
-                    result = Capture.LiveChatsJson(Q(ctx, "q"), lim, Q(ctx, "channel", "all"), Q(ctx, "server", "all"));
-                }
-                else if (path == "/api/chat/live/clear" && ctx.Request.HttpMethod == "POST")
-                {
-                    Capture.ClearLiveChats();
-                    result = new { ok = true, message = "已清空实时抓包消息" };
-                }
-                else if (path == "/api/capture/save" && ctx.Request.HttpMethod == "POST")
-                {
-                    Capture.Save(true);
-                    result = new { ok = true, message = "已保存到 data\\captured.json" };
-                }
-                else if (path == "/api/capture/import" && ctx.Request.HttpMethod == "POST")
-                {
-                    result = Capture.ImportToStore();
-                }
-                else if (path == "/api/capture/clear" && ctx.Request.HttpMethod == "POST")
-                {
-                    Capture.ClearChests();
-                    result = new { ok = true, message = "已清空重建缓存" };
-                }
-                else
-                {
-                    // 未匹配的路由：真 404（以前只写了个 "404" 字符串，状态码仍是 200，
-                    // 自检和任何客户端都无法据此判断接口不存在）
-                    ctx.Response.StatusCode = 404;
-                    Write(ctx, "404", "text/plain; charset=utf-8");
-                    return;
-                }
-
-                var json = Store.Ser.Serialize(result);
-                Write(ctx, json, "application/json; charset=utf-8");
+                // v0.18.0：接口全部登记进 BuildRoutes()，走到这里就是真 404。
+                // （以前只写了个 "404" 字符串、状态码仍是 200，客户端没法据此判断接口不存在）
+                ctx.Response.StatusCode = 404;
+                Write(ctx, "404", "text/plain; charset=utf-8");
+                return;
             }
             catch (Exception ex)
             {
@@ -9128,16 +9186,8 @@ namespace NkHub
         {
             try
             {
-                var asm = Assembly.GetExecutingAssembly();
-                byte[] bytes = null;
-                using (var st = asm.GetManifestResourceStream(resName))
-                {
-                    if (st != null)
-                    {
-                        bytes = new byte[st.Length];
-                        st.Read(bytes, 0, bytes.Length);
-                    }
-                }
+                // 内嵌资源加密：app_bg.jpg 为 AES 密文，读出后先解密
+                byte[] bytes = PackCrypto.ReadResource(resName);
                 if (bytes == null || bytes.Length == 0)
                 {
                     Write(ctx, "missing", "text/plain; charset=utf-8");
@@ -9252,10 +9302,20 @@ namespace NkHub
                 string k = i < 0 ? kv : kv.Substring(0, i);
                 if (!string.Equals(k, name, StringComparison.OrdinalIgnoreCase)) continue;
                 string v = i < 0 ? "" : kv.Substring(i + 1);
-                try { return HttpUtility.UrlDecode(v, Encoding.UTF8); }
+                try { return DecodeQuery(v); }
                 catch { return v; }
             }
             return def;
+        }
+
+        /// <summary>
+        /// 按 UTF-8 解一个 query 值。原来用 HttpUtility.UrlDecode(v, Encoding.UTF8)，
+        /// .NET 8 没有 System.Web；WebUtility.UrlDecode 不把 '+' 当空格，这里补齐，行为保持一致。
+        /// </summary>
+        static string DecodeQuery(string v)
+        {
+            if (string.IsNullOrEmpty(v)) return v;
+            return System.Net.WebUtility.UrlDecode(v.Replace("+", " "));
         }
 
         static void Write(HttpListenerContext ctx, string text, string contentType)
@@ -9295,9 +9355,11 @@ namespace NkHub
                           ?? asm.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith("index.html", StringComparison.OrdinalIgnoreCase));
             if (name == null)
                 return "<h1>UI 资源缺失</h1><p>编译时需带 /resource:ui\\index.html</p>";
-            using (var s = asm.GetManifestResourceStream(name))
-            using (var r = new StreamReader(s, Encoding.UTF8))
-                _uiCache = r.ReadToEnd();
+            // 内嵌资源加密：UI 为 AES 密文，先解密再当 UTF8 文本用（旧明文包原样返回）
+            byte[] raw = PackCrypto.ReadResource(name);
+            if (raw == null || raw.Length == 0)
+                return "<h1>UI 资源解密失败</h1><p>密钥与密文不匹配，请重新构建</p>";
+            _uiCache = Encoding.UTF8.GetString(raw);
             return _uiCache;
         }
     }
@@ -9762,6 +9824,538 @@ namespace NkHub
                 };
             }
         }
+
+
+    // ==================== v0.17.0：后台连点 ====================
+    /// <summary>
+    /// 往游戏窗口投递点击 / 按键的后台连点器。全程 PostMessageW：
+    /// 不移动真实光标、不抢键盘焦点、不需要游戏在前台，可以一边连点一边用别的软件。
+    /// 安全：游戏进程退出 / 窗口消失 / 窗口最小化 时自动停，绝不往桌面或别的窗口乱点。
+    /// 配置存 %APPDATA%\NkHub\data\settings.json 的 clicker 键；有配置但没有 autoRun 时不自动开跑。
+    /// </summary>
+    public static class AutoClick
+    {
+        public const string DefaultKey = "lbutton";
+        public const int MinInterval = 10, MaxInterval = 5000, DefaultInterval = 100;
+        public const int MinHold = 10, MaxHold = 1000;
+
+        // 鼠标消息（本类要用到右键/中键，和抓包引擎里的宏分开声明）
+        const uint WM_MOUSEMOVE_ = 0x0200;
+        const uint WM_LBUTTONDOWN_ = 0x0201, WM_LBUTTONUP_ = 0x0202;
+        const uint WM_RBUTTONDOWN_ = 0x0204, WM_RBUTTONUP_ = 0x0205;
+        const uint WM_MBUTTONDOWN_ = 0x0207, WM_MBUTTONUP_ = 0x0208;
+        const uint WM_KEYDOWN_ = 0x0100, WM_KEYUP_ = 0x0101;
+
+        // 允许的按键：鼠标三键 + 键盘虚拟键码 1..254（排除 7/8/9/10/13/255 这类特殊码）
+        static bool KeyAllowed(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return false;
+            if (key == "lbutton" || key == "rbutton" || key == "mbutton") return true;
+            int vk;
+            if (!int.TryParse(key, out vk)) return false;
+            if (vk < 1 || vk > 254) return false;
+            return vk != 7 && vk != 8 && vk != 9 && vk != 10 && vk != 13;
+        }
+
+        static bool KeyIsMouse(string key) { return key == "lbutton" || key == "rbutton" || key == "mbutton"; }
+
+        /// <summary>键盘按键 → 虚拟键码；鼠标键返回 0</summary>
+        static int VkOf(string key)
+        {
+            if (KeyIsMouse(key)) return 0;
+            int vk;
+            return int.TryParse(key, out vk) ? vk : 0;
+        }
+
+        /// <summary>按键在界面上的名字（后端也认，前端显示用的是自己那张表）</summary>
+        public static string KeyName(string key)
+        {
+            if (key == "lbutton") return "mouse-left";
+            if (key == "rbutton") return "mouse-right";
+            if (key == "mbutton") return "mouse-middle";
+            int vk = VkOf(key);
+            if (vk == 0) return "（未选）";
+            try { return ((Keys)vk).ToString(); } catch { return "VK " + vk; }
+        }
+
+        static int Clamp(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
+        static int Clamp(int v) { return Clamp(v, MinInterval, MaxInterval); }   // 单参版本给「间隔」用
+
+        // 给自检/测试用的只读状态（Status() 返回匿名对象，无法强类型读取）
+        public static long ClicksNow { get { return _clicks; } }
+        public static bool IsRunning { get { return _run; } }
+        public static string StopReason { get { return _stopReason; } }
+
+        // ---------------- 配置 ----------------
+        public static string Key = DefaultKey;
+        public static string Mode = "click";     // click = 每次点一下；hold = 一直按住；toggle = 点一次按住、再点一次松开
+        public static int Interval = DefaultInterval;
+        public static bool RandomOn = false;
+        public static int RandomPercent = 30;
+        public static int HoldMs = 50;
+        // 位置：按窗口比例存，换分辨率 / 挪窗口都不用重新标定；-1 表示没设坐标（取鼠标当前位置）
+        public static double Fx = -1, Fy = -1;
+        public static int BindPid = 0;
+        public static bool AutoRun = false;      // 只有它为 true 时才在启动后自动开跑（默认手动）
+
+        // ---------------- 运行状态 ----------------
+        static readonly object Lock = new object();
+        static Thread _th;
+        static volatile bool _run;
+        static volatile int _pid;
+        static volatile bool _pressed;           // toggle 模式当前是否处在按住状态
+        static long _clicks, _startedAt;
+        static string _stopReason = "";
+        // 记录按下时的坐标，保证按下/松开落在同一个点上（中途窗口被拖动也不会错位）
+        static int _pressX = -1, _pressY = -1;
+
+        internal static void Load(Dictionary<string, object> d)
+        {
+            if (d == null) return;
+            object v;
+            if (d.TryGetValue("clickerKey", out v)) { string k = Convert.ToString(v) ?? ""; if (KeyAllowed(k)) Key = k; }
+            if (d.TryGetValue("clickerMode", out v))
+            {
+                string m = Convert.ToString(v) ?? "";
+                if (m == "click" || m == "hold" || m == "toggle") Mode = m;
+            }
+            if (d.TryGetValue("clickerIntervalMs", out v)) Interval = Clamp(Convert.ToInt32(v), MinInterval, MaxInterval);
+            if (d.TryGetValue("clickerRandom", out v)) RandomOn = Convert.ToBoolean(v);
+            if (d.TryGetValue("clickerRandomPercent", out v)) RandomPercent = Clamp(Convert.ToInt32(v), 1, 100);
+            if (d.TryGetValue("clickerHoldMs", out v)) HoldMs = Clamp(Convert.ToInt32(v), MinHold, MaxHold);
+            if (d.TryGetValue("clickerFx", out v)) Fx = Convert.ToDouble(v);
+            if (d.TryGetValue("clickerFy", out v)) Fy = Convert.ToDouble(v);
+            if (d.TryGetValue("clickerPid", out v)) BindPid = Convert.ToInt32(v);
+            if (d.TryGetValue("clickerAutoRun", out v)) AutoRun = Convert.ToBoolean(v);
+            if (Fx < 0 || Fx > 1) Fx = -1;
+            if (Fy < 0 || Fy > 1) Fy = -1;
+        }
+
+        static void SaveToFile()
+        {
+            try
+            {
+                string p = Path.Combine(Store.DataDir, "settings.json");
+                var o = new Dictionary<string, object>();
+                if (File.Exists(p))
+                {
+                    var old = Store.Ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(p, Encoding.UTF8));
+                    if (old != null) o = old;
+                }
+                o["clickerKey"] = Key;
+                o["clickerMode"] = Mode;
+                o["clickerIntervalMs"] = Interval;
+                o["clickerRandom"] = RandomOn;
+                o["clickerRandomPercent"] = RandomPercent;
+                o["clickerHoldMs"] = HoldMs;
+                o["clickerFx"] = Fx;
+                o["clickerFy"] = Fy;
+                o["clickerPid"] = BindPid;
+                o["clickerAutoRun"] = AutoRun;
+                File.WriteAllText(p, Store.Ser.Serialize(o), new UTF8Encoding(false));
+            }
+            catch { }
+        }
+
+        /// <summary>启动时读配置并恢复状态（默认不自动开跑，除非开启了「启动后自动连点」）</summary>
+        public static void Init(string dataDir)
+        {
+            try
+            {
+                string p = Path.Combine(dataDir, "settings.json");
+                if (!File.Exists(p)) return;
+                Load(Store.Ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(p, Encoding.UTF8)));
+            }
+            catch { }
+            if (AutoRun) { string msg; Start(msg: out msg); }
+        }
+
+        /// <summary>改配置：可在运行中改，下一拍生效。返回错误信息，空串 = 成功</summary>
+        public static string Configure(Dictionary<string, object> d)
+        {
+            if (d == null) return "";
+            object v;
+            if (d.ContainsKey("key"))
+            {
+                string k = Convert.ToString(d["key"]) ?? "";
+                if (!KeyAllowed(k)) return "按键值不合法：" + k;
+                Key = k;
+            }
+            if (d.TryGetValue("mode", out v))
+            {
+                string m = Convert.ToString(v) ?? "";
+                if (m != "click" && m != "hold" && m != "toggle") return "模式不合法：" + m;
+                Mode = m;
+            }
+            if (d.TryGetValue("intervalMs", out v)) Interval = Clamp(Convert.ToInt32(v), MinInterval, MaxInterval);
+            if (d.TryGetValue("random", out v)) RandomOn = Convert.ToBoolean(v);
+            if (d.TryGetValue("randomPercent", out v)) RandomPercent = Clamp(Convert.ToInt32(v), 1, 100);
+            if (d.TryGetValue("holdMs", out v)) HoldMs = Clamp(Convert.ToInt32(v), MinHold, MaxHold);
+            if (d.TryGetValue("fx", out v)) Fx = Convert.ToDouble(v);
+            if (d.TryGetValue("fy", out v)) Fy = Convert.ToDouble(v);
+            if (d.TryGetValue("pid", out v)) BindPid = Convert.ToInt32(v);
+            if (d.TryGetValue("autoRun", out v)) AutoRun = Convert.ToBoolean(v);
+            if (Fx < 0 || Fx > 1) Fx = -1;
+            if (Fy < 0 || Fy > 1) Fy = -1;
+            // key 用 "clickerKey" 区分：SaveSettings 里同名短键 "key" 不当连点配置
+            // 改窗口或改回「跟随鼠标」时，别把上一轮遗留的按住状态带到新目标上
+            if (_run && (d.ContainsKey("pid") || d.ContainsKey("fx") || d.ContainsKey("fy")))
+                lock (Lock) { ReleaseQuiet(); }
+            SaveToFile();
+            return "";
+        }
+
+        /// <summary>开跑。失败返回 false 并把原因写进 msg</summary>
+        public static bool Start(out string msg)
+        {
+            msg = "";
+            lock (Lock)
+            {
+                if (_run) { msg = "连点已经在跑了"; return true; }
+                if (!KeyAllowed(Key)) { msg = "请先选一个要连点的按键"; return false; }
+                // 没指定实例就把唯一开着的奶块定下来；一个都没有就直接报错，不要「启动了又立刻停」
+                if (BindPid <= 0)
+                {
+                    bool any = false;
+                    foreach (var p in Server.NetcraftPids())
+                    {
+                        if (Server.FindGameWindow(p) == IntPtr.Zero) continue;
+                        BindPid = p; any = true; break;
+                    }
+                    if (!any) { msg = "没找到开着的奶块窗口，先把游戏打开再点开始"; return false; }
+                }
+                if (Fx >= 0 && BindPid > 0 && Server.FindGameWindow(BindPid) == IntPtr.Zero)
+                {
+                    msg = "绑定的游戏窗口不在了（游戏关掉或换实例了），请重新绑定";
+                    return false;
+                }
+                _run = true;
+                _pid = BindPid;
+                _pressed = false;
+                _clicks = 0;
+                _startedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                _stopReason = "";
+                _th = new Thread(Loop) { IsBackground = true, Name = "nk-autoclick" };
+                _th.Start();
+                msg = "已开始：" + DescribeTarget();
+                return true;
+            }
+        }
+
+        public static void Stop(string reason = "手动停止")
+        {
+            lock (Lock)
+            {
+                if (!_run) return;
+                _run = false;
+                _stopReason = reason;
+                ReleaseQuiet();
+            }
+        }
+
+        /// <summary>松开当前按住的键（不检查窗口）。只在持锁时调用。</summary>
+        static void ReleaseQuiet()
+        {
+            try
+            {
+                if (!_pressed) return;
+                _pressed = false;
+                IntPtr h = TargetWindow();
+                if (h == IntPtr.Zero) return;
+                string key = Key;
+                if (KeyIsMouse(key)) Server.PostMessageW(h, UpMsgFor(key), IntPtr.Zero, Server.PtLParam(0, 0));
+                else
+                {
+                    int vk = VkOf(key);
+                    Server.PostMessageW(h, WM_KEYUP_, (IntPtr)vk, (IntPtr)((1 << 16) | (1 << 30)));
+                }
+            }
+            catch { }
+        }
+
+        static uint DownMsgFor(string key)
+        {
+            if (key == "rbutton") return WM_RBUTTONDOWN_;
+            if (key == "mbutton") return WM_MBUTTONDOWN_;
+            return WM_LBUTTONDOWN_;
+        }
+
+        static uint UpMsgFor(string key)
+        {
+            if (key == "rbutton") return WM_RBUTTONUP_;
+            if (key == "mbutton") return WM_MBUTTONUP_;
+            return WM_LBUTTONUP_;
+        }
+
+        static IntPtr TargetWindow()
+        {
+            int pid = _pid;
+            if (pid <= 0) pid = BindPid;
+            if (pid <= 0) return IntPtr.Zero;
+            return Server.FindGameWindow(pid);
+        }
+
+        /// <summary>客户端坐标：优先用窗口比例换算；没设比例就用真实光标位置</summary>
+        static bool ClientPoint(IntPtr h, out int cx, out int cy)
+        {
+            cx = cy = 0;
+            Server.RECT wr;
+            if (!Server.GetWindowRect(h, out wr)) return false;
+            int sx, sy;
+            if (Fx >= 0 && Fy >= 0)
+            {
+                sx = wr.Left + (int)((wr.Right - wr.Left) * Fx);
+                sy = wr.Top + (int)((wr.Bottom - wr.Top) * Fy);
+            }
+            else
+            {
+                Server.POINT cur;
+                if (!GetCursorPos(out cur)) return false;
+                sx = cur.X; sy = cur.Y;
+                if (sx < wr.Left || sx >= wr.Right || sy < wr.Top || sy >= wr.Bottom) return false;
+            }
+            // 不给前台游戏喂负坐标/越界坐标：直接回退到窗口中心
+            if (sx < wr.Left || sx >= wr.Right || sy < wr.Top || sy >= wr.Bottom)
+            {
+                sx = (wr.Left + wr.Right) / 2;
+                sy = (wr.Top + wr.Bottom) / 2;
+            }
+            var p = new Server.POINT { X = sx, Y = sy };
+            if (!Server.ScreenToClient(h, ref p)) return false;
+            cx = p.X; cy = p.Y;
+            return true;
+        }
+
+        static void SendMouse(IntPtr h, uint msg, int cx, int cy, int wparam)
+        {
+            Server.PostMessageW(h, msg, (IntPtr)wparam, Server.PtLParam(cx, cy));
+        }
+
+        static void SendKey(IntPtr h, bool down)
+        {
+            int vk = VkOf(Key);
+            if (vk == 0) return;
+            // KEYUP 的 lParam 要带「之前按下」和「状态改变」两个标记，很多窗口会校验
+            IntPtr lp = down ? (IntPtr)1 : (IntPtr)((1 << 16) | (1 << 30));
+            Server.PostMessageW(h, down ? WM_KEYDOWN_ : WM_KEYUP_, (IntPtr)vk, lp);
+        }
+
+        /// <summary>一次完整的「按下 → 松开」，up 由调用方按 HoldMs 延迟</summary>
+        static void PressDown(IntPtr h)
+        {
+            if (KeyIsMouse(Key))
+            {
+                int cx, cy;
+                if (!ClientPoint(h, out cx, out cy)) return;
+                // 先来一次移动：不少窗口（含 Irrlicht 这类自渲染的）只认「光标就在这儿」上的点击
+                SendMouse(h, WM_MOUSEMOVE_, cx, cy, 0);
+                Thread.Sleep(2);
+                SendMouse(h, DownMsgFor(Key), cx, cy, 1);
+                _pressX = cx; _pressY = cy;
+            }
+            else SendKey(h, true);
+            _pressed = true;
+        }
+
+        static void PressUp(IntPtr h)
+        {
+            if (!_pressed) return;
+            _pressed = false;
+            if (KeyIsMouse(Key))
+            {
+                int cx = _pressX, cy = _pressY;
+                if (cx < 0 || cy < 0) ClientPoint(h, out cx, out cy);
+                SendMouse(h, UpMsgFor(Key), cx, cy, 0);
+            }
+            else SendKey(h, false);
+        }
+
+        static int NextDelay()
+        {
+            int baseMs = Interval;
+            if (!RandomOn) return baseMs;
+            // 在 base × (1 ± p%) 之间随机，最少 1ms
+            double p = RandomPercent / 100.0;
+            double lo = baseMs * (1 - p), hi = baseMs * (1 + p);
+            if (lo < 1) lo = 1;
+            if (hi < lo) hi = lo;
+            return (int)Math.Round(lo + (_rnd.NextDouble() * (hi - lo)));
+        }
+
+        static readonly Random _rnd = new Random(unchecked(Environment.TickCount * 31));
+
+        static void Loop()
+        {
+            IntPtr last = IntPtr.Zero;
+            try
+            {
+                while (_run)
+                {
+                    IntPtr h = TargetWindow();
+                    if (h == IntPtr.Zero)
+                    {
+                        Stop(_pid > 0 ? "游戏窗口不在了" : "没有绑定游戏窗口");
+                        break;
+                    }
+                    if (!Server.IsWindowVisible(h) || IsIconic(h))
+                    {
+                        Stop("游戏窗口最小化了");
+                        break;
+                    }
+                    if (h != last)
+                    {
+                        ReleaseQuiet();
+                        last = h;
+                    }
+
+                    string mode = Mode;
+                    DateTime cycleStart = DateTime.Now;
+                    if (mode == "hold")
+                    {
+                        if (!_pressed)
+                        {
+                            PressDown(h);
+                            _clicks++;
+                        }
+                    }
+                    else if (mode == "toggle")
+                    {
+                        if (!_pressed)
+                        {
+                            PressDown(h);
+                            _clicks++;
+                        }
+                    }
+                    else
+                    {
+                        PressDown(h);
+                        if (HoldMs > 0) Thread.Sleep(HoldMs);
+                        PressUp(h);
+                        _clicks++;
+                    }
+
+                    int delay = NextDelay();
+                    if (mode == "hold" || mode == "toggle") delay = Math.Max(delay, 20);
+                    else
+                    {
+                        // 「间隔」是完整周期：按下+按住+松开都算在里面。
+                        // 否则设 100ms 实际会变成 100+HoldMs，速度永远比设定慢。
+                        int spent = (int)(DateTime.Now - cycleStart).TotalMilliseconds;
+                        delay = Math.Max(1, delay - spent);
+                    }
+                    // 分片睡，停下时不用等一整拍
+                    DateTime until = DateTime.Now.AddMilliseconds(delay);
+                    while (_run && DateTime.Now < until) Thread.Sleep(Math.Min(10, Math.Max(1, (int)(until - DateTime.Now).TotalMilliseconds)));
+                }
+            }
+            catch (Exception ex) { Stop("异常：" + ex.Message); }
+            finally { try { if (_pressed) { IntPtr h2 = TargetWindow(); if (h2 != IntPtr.Zero) PressUp(h2); } } catch { } }
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool GetCursorPos(out Server.POINT pt);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool IsIconic(IntPtr hWnd);
+
+        /// <summary>当前配置 + 运行状态（前端每次 poll 这个接口）</summary>
+        public static object Status()
+        {
+            long started = _startedAt;
+            double cps = 0;
+            if (_run && started > 0)
+            {
+                double secs = (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - started) / 1000.0;
+                if (secs > 0.05) cps = Math.Round(_clicks / secs, 1);
+            }
+            int hwndExists = 0;
+            try { hwndExists = TargetWindow() != IntPtr.Zero ? 1 : 0; } catch { }
+            return new
+            {
+                ok = true,
+                running = _run,
+                key = Key,
+                keyName = KeyName(Key),
+                mode = Mode,
+                intervalMs = Interval,
+                random = RandomOn,
+                randomPercent = RandomPercent,
+                holdMs = HoldMs,
+                fx = Fx,
+                fy = Fy,
+                pid = BindPid,
+                autoRun = AutoRun,
+                clicks = _clicks,
+                valid = KeyAllowed(Key) && Fx >= 0 && Fy >= 0,
+                windowAlive = hwndExists,
+                pressed = _pressed,
+                cps = cps,
+                stopReason = _stopReason,
+                // 可用的奶块实例，前端拿来绑定/切换
+                instances = GameInstances()
+            };
+        }
+
+        /// <summary>正在运行的奶块实例（多开时给用户选）</summary>
+        public static List<object> GameInstances()
+        {
+            var list = new List<object>();
+            var pids = Server.NetcraftPids();
+            foreach (var pr in System.Diagnostics.Process.GetProcesses())
+            {
+                if (!pids.Contains(pr.Id)) continue;
+                IntPtr w = Server.FindGameWindow(pr.Id);
+                if (w == IntPtr.Zero) continue;
+                Server.RECT wr;
+                int ww = 0, wh = 0;
+                if (Server.GetWindowRect(w, out wr)) { ww = wr.Right - wr.Left; wh = wr.Bottom - wr.Top; }
+                string title = "";
+                try { title = pr.MainWindowTitle ?? ""; } catch { }
+                list.Add(new { pid = pr.Id, title = title, width = ww, height = wh, isTarget = pr.Id == (_pid > 0 ? _pid : BindPid) });
+            }
+            return list;
+        }
+
+        /// <summary>从游戏窗口取点：把窗口截图存成临时文件，前端在图上点一下取比例</summary>
+        public static string CaptureShot()
+        {
+            IntPtr h = TargetWindow();
+            if (h == IntPtr.Zero)
+            {
+                var pids = Server.NetcraftPids();
+                if (pids.Count == 0) return "";
+                foreach (var pid in pids)
+                {
+                    h = Server.FindGameWindow(pid);
+                    if (h != IntPtr.Zero) break;
+                }
+            }
+            if (h == IntPtr.Zero) return "";
+            Server.RECT wr;
+            using (var bmp = Server.GrabWindow(h, out wr))
+            {
+                if (bmp == null) return "";
+                string dir = Path.Combine(Store.DataDir, "clicker");
+                Directory.CreateDirectory(dir);
+                string p = Path.Combine(dir, "shot.jpg");
+                bmp.Save(p, System.Drawing.Imaging.ImageFormat.Jpeg);
+                return p;
+            }
+        }
+
+        public static string ShotPath()
+        {
+            return Path.Combine(Store.DataDir, "clicker", "shot.jpg");
+        }
+
+        static string DescribeTarget()
+        {
+            string keyName = KeyName(Key);
+            string where = (Fx >= 0 && Fy >= 0) ? ("窗口 " + (Fx * 100).ToString("0.0") + "% , " + (Fy * 100).ToString("0.0") + "%") : "跟随鼠标位置";
+            string speed = "每 " + Interval + "ms 一次" + (RandomOn ? "（±" + RandomPercent + "% 随机）" : "");
+            return keyName + " · " + where + " · " + speed;
+        }
+    }
 
 
     // ==================== 桌面窗口（WebView2 官方封装）====================
@@ -10851,11 +11445,13 @@ public static class ItemRefresh
                     if (rn.EndsWith(".data.zip", StringComparison.OrdinalIgnoreCase)) { resName = rn; break; }
                 if (resName == null) return;
 
-                using (var st = asm.GetManifestResourceStream(resName))
+                // 内嵌资源加密：NkHub.data.zip 为 AES 密文，先解密成内存流再交给 ZipArchive
+                byte[] zipBytes = PackCrypto.ReadResource(resName);
+                if (zipBytes == null || zipBytes.Length == 0) return;
+
+                using (var ms0 = new MemoryStream(zipBytes))
+                using (var zf = new System.IO.Compression.ZipArchive(ms0, System.IO.Compression.ZipArchiveMode.Read))
                 {
-                    if (st == null) return;
-                    using (var zf = new System.IO.Compression.ZipArchive(st, System.IO.Compression.ZipArchiveMode.Read))
-                    {
                         foreach (var ze in zf.Entries)
                         {
                             if (string.IsNullOrEmpty(ze.Name)) continue;
@@ -10901,7 +11497,6 @@ public static class ItemRefresh
                                 catch { }
                             }
                         }
-                    }
                 }
             }
             catch { }

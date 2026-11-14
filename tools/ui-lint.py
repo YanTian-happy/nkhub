@@ -54,6 +54,9 @@ REQUIRED = [
     "renderGemHiList", "showGemPicker",
     # 更多菜单 / 其它
     "closeMore", "exportRank", "showInfo",
+    # 连点（v0.17.0）
+    "bindClicker", "loadClicker", "ckRender", "ckStart", "ckStop",
+    "ckOpenPick", "ckShotTake", "ckPickOnImage", "ckPickApply", "ckClosePick",
 ]
 
 

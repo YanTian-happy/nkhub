@@ -1548,6 +1548,7 @@
     <button data-tab="acc">账号管理</button>
     <button data-tab="chest">箱子内容</button>
     <button data-tab="chat">聊天分析</button>
+    <button data-tab="clicker">连点</button>
     <button data-tab="box">百宝箱</button>
   </nav>
 </header>
@@ -1876,6 +1877,101 @@
           <div id="chatDiag" style="padding:10px 14px;font-size:11.5px;line-height:1.9"></div>
         </div>
       </div>
+    </section>
+
+    <!-- 连点（v0.17.0） -->
+    <section class="page" id="page-clicker">
+      <div class="stats">
+        <div class="stat"><b id="ckState">未运行</b><span>运行状态</span>
+          <div class="statSub" id="ckStateSub">按「开始连点」启动</div></div>
+        <div class="stat"><b id="ckRate">—</b><span>实际速度（次/秒）</span>
+          <div class="statSub" id="ckRateSub">目标 10 次/秒</div></div>
+        <div class="stat"><b id="ckClicks">0</b><span>已点击次数</span>
+          <div class="statSub" id="ckRunFor">—</div></div>
+        <div class="stat"><b id="ckWin">—</b><span>绑定窗口</span>
+          <div class="statSub" id="ckWinSub">未绑定</div></div>
+      </div>
+
+      <div class="panel">
+        <div class="ph"><h3>连点设置</h3><span class="sub">改完立刻生效，运行中也能调</span>
+          <div class="right">
+            <button class="btn mini" id="ckBind" title="绑定当前开着的奶块窗口">绑定当前实例</button>
+            <button class="btn mini" id="ckPick" title="截一张游戏画面，在图上点出要连点的位置">从游戏窗口取点</button>
+          </div>
+        </div>
+        <div style="padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px">
+
+          <div class="setRow"><div class="lab2">按键</div><div class="ctl">
+            <select id="ckKey" style="width:180px">
+              <optgroup label="鼠标">
+                <option value="lbutton">左键</option>
+                <option value="rbutton">右键</option>
+                <option value="mbutton">中键</option>
+              </optgroup>
+              <optgroup label="键盘" id="ckKeyG"></optgroup>
+            </select>
+            <span class="hint" style="margin-left:8px">左键 / 右键 / 任意键盘按键</span>
+          </div></div>
+
+          <div class="setRow"><div class="lab2">动作</div><div class="ctl">
+            <select id="ckMode" style="width:180px">
+              <option value="click">点击（按下立刻松开）</option>
+              <option value="hold">按住（一直按着不放）</option>
+              <option value="toggle">按住 / 松开 切换（点一次开始，再点一次停）</option>
+            </select>
+          </div></div>
+
+          <div class="setRow"><div class="lab2">速度</div><div class="ctl">
+            <input type="range" id="ckInterval" min="10" max="2000" step="10" value="100" style="width:100%">
+            <div style="display:flex;align-items:center;gap:10px;margin-top:6px">
+              <span class="mono" id="ckIntervalTxt" style="min-width:160px">每 100 ms 一次（10 次/秒）</span>
+              <input type="number" id="ckMs" min="10" max="5000" step="10" value="100" style="width:96px">
+              <span class="hint">ms，10–5000</span>
+            </div>
+          </div></div>
+
+          <div class="setRow"><div class="lab2">随机间隔</div><div class="ctl">
+            <label class="switchRow"><input type="checkbox" id="ckRandom"><span>开启随机间隔（避免机械节奏）</span></label>
+            <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
+              <span class="hint">波动范围 ±</span>
+              <input type="range" id="ckRandPct" min="1" max="100" step="1" value="30" style="width:180px">
+              <span class="mono" id="ckRandTxt" style="min-width:130px">±30% → 70–130 ms</span>
+            </div>
+          </div></div>
+
+          <div class="setRow"><div class="lab2">按住时长</div><div class="ctl">
+            <input type="range" id="ckHold" min="10" max="500" step="10" value="50" style="width:220px">
+            <span class="mono" id="ckHoldTxt" style="margin-left:10px">50 ms</span>
+            <div class="hint" style="margin-top:4px;font-size:11px;color:var(--text-3)">只在「点击」模式有效：按下到松开隔多久，太短有些游戏收不到</div>
+          </div></div>
+
+          <div class="setRow"><div class="lab2">坐标</div><div class="ctl">
+            <span class="mono" id="ckPos">未设置</span>
+            <button class="btn mini" id="ckPosClear" style="margin-left:8px">清空（跟随鼠标）</button>
+            <div class="hint" style="margin-top:4px;font-size:11px;color:var(--text-3)">按窗口比例保存，换分辨率、挪窗口都不用重新标；清空后点击落在鼠标当前位置</div>
+          </div></div>
+
+          <div class="setRow"><div class="lab2">游戏实例</div><div class="ctl">
+            <select id="ckPid" style="width:320px"><option value="0">自动（找第一个开着的奶块）</option></select>
+            <button class="btn mini" id="ckPidRefresh" style="margin-left:8px">刷新</button>
+            <div class="hint" style="margin-top:4px;font-size:11px;color:var(--text-3)">多开时选一下要连点的那个窗口</div>
+          </div></div>
+
+          <div class="setRow"><div class="lab2">开始连点</div><div class="ctl">
+            <div style="display:flex;gap:8px;align-items:center">
+              <button class="btn primary" id="ckStart" style="width:auto;padding:0 22px">▶ 开始连点</button>
+              <button class="btn danger" id="ckStop" style="width:auto;padding:0 18px">■ 停止</button>
+              <span class="hint" id="ckTip">游戏窗口最小化 / 关闭时会自动停</span>
+            </div>
+            <label class="switchRow" style="margin-top:8px">
+              <input type="checkbox" id="ckAutoRun"><span>启动奶块中枢后自动开始（默认关闭，需要手动点开始）</span>
+            </label>
+          </div></div>
+
+          <div class="ntWarn" style="margin-top:4px">
+            ⚠ 连点属于模拟输入，可能被游戏官方判定为使用挂机工具，风险自负。
+          </div>
+        </div>
       </div>
     </section>
 
@@ -2249,7 +2345,7 @@
 <!-- 弹窗：启动公告 -->
 <div class="modal" id="noticeModal">
   <div class="modalBox" style="width:640px;max-width:92vw">
-    <div class="mh"><h3>📢 启动公告</h3><span class="sub" id="noticeVer">v0.16.0</span><span class="x" id="noticeClose">✕</span></div>
+    <div class="mh"><h3>📢 启动公告</h3><span class="sub" id="noticeVer">v0.17.0</span><span class="x" id="noticeClose">✕</span></div>
     <div class="mbody ntBody">
       <div class="ntHero">
         <img src="/icon/items_christmas_fix_table.png" alt="">
@@ -2259,12 +2355,13 @@
         </div>
       </div>
 
-      <h4 class="ntH">本次更新（v0.16.0）</h4>
+      <h4 class="ntH">本次更新（v0.17.0）</h4>
       <ul class="ntList">
-        <li><b>装备模拟</b>：百宝箱新增工具 —— 模拟宝石镶嵌：点左侧「＋ 三角 / 四角 / 五角 / 随机」生成宝石，直接看它会顶掉装备上的哪一颗。</li>
-        <li><b>装备模拟</b>：三角 / 四角 / 五角按真实数值区间随机（单条 1–3 / 2–6 / 3–6，总值 ≤5 / ≤10 / ≤12；三角只有 1 条属性时固定 3 点）；也可以自定义属性与点数，装备可在 2 孔 / 3 孔之间切换。</li>
-        <li><b>装备模拟</b>：装备上每颗宝石会标出「可顶掉 / 不可顶掉」，全部不可顶掉时按规则随机替换，每次结果都记在「镶嵌记录」里。</li>
-        <li><b>百宝箱</b>：工具入口改为 6 个卡片排布，窄窗口自动换行。</li>
+        <li><b>连点</b>：新增「连点」页，可给奶块窗口后台连点，不用一直按着鼠标，也不影响你用别的软件。</li>
+        <li><b>连点</b>：支持鼠标左键、右键、中键和任意键盘按键；动作可选「点击」或「按住」，也能设成点一次开始按、再点一次松开。</li>
+        <li><b>连点</b>：默认每秒 10 次，速度可自己调；还能开随机间隔（例如 ±30%），点击节奏不再固定。</li>
+        <li><b>连点</b>：可以从游戏截图上点一下取位置，多开时能指定对哪个窗口连点；游戏窗口关掉或最小化会自动停。</li>
+        <li><b>连点</b>：默认手动点「开始」，需要的话可以在页面上打开「启动后自动开始」。</li>
       </ul>
 
       <h4 class="ntH">快速上手</h4>
@@ -2481,6 +2578,25 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
+
+<!-- 连点取点弹窗（v0.17.0）：游戏画面截图，点一下取比例坐标 -->
+<div class="modal" id="ckPickModal">
+  <div class="modalBox" style="width:900px;max-width:94vw">
+    <div class="mh"><h3>从游戏窗口取点</h3><span class="sub" id="ckPickSub">在画面上点一下要连点的位置</span><span class="x" id="ckPickClose">✕</span></div>
+    <div class="mbody" style="padding:10px">
+      <div style="position:relative;display:inline-block;max-width:100%">
+        <img id="ckShot" style="display:block;max-width:100%;border-radius:8px;cursor:crosshair" alt="">
+        <div id="ckCross" style="display:none;position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;
+             border:2px solid #e9c97c;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.6);pointer-events:none"></div>
+      </div>
+      <div class="hint" id="ckPickInfo" style="margin-top:8px">截图截不到游戏窗口时，先把奶块开起来，再点「从游戏窗口取点」</div>
+    </div>
+    <div class="mfoot">
+      <button class="btn" id="ckPickRefresh">重新截图</button>
+      <button class="btn primary" id="ckPickOk" style="margin-left:auto">用这个位置</button>
+    </div>
+  </div>
+</div>
 
 <!-- 新版本横幅（v3.47：非阻塞，不打断使用） -->
 <div id="updBanner" style="display:none;position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9999;
@@ -3108,6 +3224,7 @@ function goTab(tab) {
   if (pg) pg.classList.add('on');
   if (current === 'box') closeBoxTool();
   if (current === 'mod') { renderBuiltinPlugins(); loadModules(); }
+  if (current === 'clicker') { loadClicker(); }
   routeSide();
   moveNavPill();
 }
@@ -7093,6 +7210,294 @@ $('#gcExport').onclick = exportGemCalc;
 
 if ($('#setIconSeg')) applyIconSize(Number(getSetting('iconSize', 40)));
 
+/* ==================== 连点（v0.17.0） ==================== */
+// 键盘可选按键：虚拟键码 → 显示名。游戏常用的是 F 键、数字键和方向键
+const CK_KEYS = [
+  [0x44,'D'],[0x46,'F'],[0x47,'G'],[0x48,'H'],[0x4A,'J'],[0x4B,'K'],[0x4C,'L'],[0x51,'Q'],[0x52,'R'],[0x53,'S'],
+  [0x54,'T'],[0x55,'U'],[0x56,'V'],[0x57,'W'],[0x58,'X'],[0x59,'Y'],[0x5A,'Z'],[0x41,'A'],[0x42,'B'],[0x43,'C'],
+  [0x45,'E'],[0x49,'I'],[0x4D,'M'],[0x4E,'N'],[0x4F,'O'],[0x50,'P'],
+  [0x30,'0'],[0x31,'1'],[0x32,'2'],[0x33,'3'],[0x34,'4'],[0x35,'5'],[0x36,'6'],[0x37,'7'],[0x38,'8'],[0x39,'9'],
+  [0x70,'F1'],[0x71,'F2'],[0x72,'F3'],[0x73,'F4'],[0x74,'F5'],[0x75,'F6'],[0x76,'F7'],[0x77,'F8'],[0x78,'F9'],
+  [0x79,'F10'],[0x7A,'F11'],[0x7B,'F12'],
+  [0x20,'空格'],[0x0D,'回车'],[0x1B,'Esc'],[0x09,'Tab'],[0x25,'←'],[0x26,'↑'],[0x27,'→'],[0x28,'↓'],
+  [0x10,'Shift'],[0x11,'Ctrl'],[0x12,'Alt'],[0xA0,'左Shift'],[0xA2,'左Ctrl'],[0xA4,'左Alt']
+];
+const CK_KEYNAME = {};
+CK_KEYS.forEach(([vk, nm]) => { CK_KEYNAME[String(vk)] = nm; });
+CK_KEYNAME['lbutton'] = '鼠标左键'; CK_KEYNAME['rbutton'] = '鼠标右键'; CK_KEYNAME['mbutton'] = '鼠标中键';
+const CK_KEY_ORDER = ['lbutton','rbutton','mbutton'].concat(CK_KEYS.map(k => String(k[0])));
+
+let ckPoll = null;
+let ckShot = null;         // 取点弹窗里点中的比例
+let ckShotOrigin = null;   // 本次截图最初的坐标（取消时还原）
+
+function ckKeyLabel(k) { return CK_KEYNAME[String(k)] || ('VK ' + k); }
+
+function ckClamp(v, lo, hi) { return Math.min(hi, Math.max(lo, Number(v) || 0)); }
+
+function ckPaintSpeed() {
+  const ms = ckClamp($('#ckMs').value || 100, 10, 5000);
+  const rng = $('#ckInterval');
+  if (rng) rng.value = Math.min(2000, Math.max(10, ms));
+  const cps = (1000 / ms);
+  const t = $('#ckIntervalTxt');
+  if (t) t.textContent = '每 ' + ms + ' ms 一次（' + (cps >= 10 ? cps.toFixed(1) : cps.toFixed(2)) + ' 次/秒）';
+}
+
+function ckPaintRandom() {
+  const on = $('#ckRandom').checked;
+  const pct = ckClamp($('#ckRandPct').value || 30, 1, 100);
+  const ms = ckClamp($('#ckMs').value || 100, 10, 5000);
+  const lo = Math.max(1, Math.round(ms * (1 - pct / 100)));
+  const hi = Math.max(lo, Math.round(ms * (1 + pct / 100)));
+  const t = $('#ckRandTxt');
+  if (t) t.textContent = on ? ('±' + pct + '% → ' + lo + '–' + hi + ' ms') : '未开启';
+  const rp = $('#ckRandPct');
+  if (rp) rp.disabled = !on;
+}
+
+function ckPaintHold() {
+  const h = ckClamp($('#ckHold').value || 50, 10, 500);
+  const t = $('#ckHoldTxt');
+  if (t) t.textContent = h + ' ms';
+  const row = $('#ckMode') ? $('#ckMode').value : 'click';
+  const sl = $('#ckHold');
+  if (sl) sl.disabled = (row !== 'click');
+}
+
+/** 收集界面上的配置 */
+function ckForm(extra) {
+  const pid = Number(($('#ckPid') || {}).value || 0);
+  const o = {
+    key: ($('#ckKey') || {}).value || 'lbutton',
+    mode: ($('#ckMode') || {}).value || 'click',
+    intervalMs: ckClamp(($('#ckMs') || {}).value || 100, 10, 5000),
+    random: !!($('#ckRandom') || {}).checked,
+    randomPercent: ckClamp(($('#ckRandPct') || {}).value || 30, 1, 100),
+    holdMs: ckClamp(($('#ckHold') || {}).value || 50, 10, 500)
+  };
+  if (pid > 0) o.pid = pid; else o.pid = 0;   // 显式回 0，「自动」才能真正切回去
+  return Object.assign(o, extra || {});
+}
+
+/** 渲染一次状态（轮询） */
+function ckRender(s) {
+  if (!s) return;
+  $('#ckState').textContent = s.running ? '运行中' : '未运行';
+  $('#ckState').style.color = s.running ? '#6ee7a8' : '';
+  $('#ckStateSub').textContent = s.running
+    ? ('正在连点：' + ckKeyLabel(s.key) + (s.mode === 'hold' ? '（按住中）' : ''))
+    : (s.stopReason || '按「开始连点」启动');
+  $('#ckRate').textContent = s.running ? (s.cps || 0) : '—';
+  $('#ckRateSub').textContent = '目标 ' + (Math.round(1000 / (s.intervalMs || 100) * 10) / 10) + ' 次/秒'
+    + (s.random ? '（随机 ±' + s.randomPercent + '%）' : '');
+  $('#ckClicks').textContent = nf(s.clicks || 0);
+  $('#ckRunFor').textContent = s.running ? '运行中' : (s.clicks ? '已停止' : '—');
+  $('#ckWin').textContent = s.windowAlive ? '已连接' : (s.pid ? '未找到' : '自动');
+  $('#ckWinSub').textContent = s.pid ? ('PID ' + s.pid) : '自动选择开着的奶块';
+  $('#ckPos').textContent = (s.fx >= 0 && s.fy >= 0)
+    ? ('窗口 ' + (s.fx * 100).toFixed(1) + '% , ' + (s.fy * 100).toFixed(1) + '%') : '未设置（跟随鼠标位置）';
+  // 下拉只在用户没动的时候同步，避免抢走焦点
+  const sel = $('#ckPid');
+  if (sel && sel.options.length > 0 && !sel.dataset.touched) sel.value = String(s.pid || 0);
+  const ar = $('#ckAutoRun');
+  if (ar && !ar.dataset.touched) ar.checked = !!s.autoRun;
+  $('#ckStart').disabled = !!s.running;
+  $('#ckStop').disabled = !s.running;
+}
+
+async function loadClicker() {
+  try {
+    const s = await api('/api/clicker/status');
+    if (!s || !s.ok) return;
+    // 首次进入：把后端配置回填到控件
+    if (!$('#page-clicker').dataset.filled) {
+      $('#ckKey').value = String(s.key || 'lbutton');
+      $('#ckMode').value = s.mode || 'click';
+      $('#ckMs').value = s.intervalMs || 100;
+      $('#ckRandom').checked = !!s.random;
+      $('#ckRandPct').value = s.randomPercent || 30;
+      $('#ckHold').value = s.holdMs || 50;
+      $('#ckAutoRun').checked = !!s.autoRun;
+      $('#page-clicker').dataset.filled = '1';
+    }
+    ckRenderInstances(s.instances || []);
+    ckPaintSpeed(); ckPaintRandom(); ckPaintHold();
+    ckRender(s);
+  } catch(e) { toast('读取连点状态失败：' + e.message); }
+}
+
+function ckRenderInstances(list) {
+  const sel = $('#ckPid');
+  if (!sel) return;
+  const cur = sel.value;
+  const opts = ['<option value="0">自动（找第一个开着的奶块）</option>'];
+  list.forEach(it => {
+    const size = it.width && it.height ? (it.width + '×' + it.height) : '未知尺寸';
+    opts.push('<option value="' + it.pid + '">PID ' + it.pid + ' · ' + size + (it.title ? (' · ' + esc(it.title)) : '') + '</option>');
+  });
+  sel.innerHTML = opts.join('');
+  if (cur && sel.querySelector('option[value="' + cur + '"]')) sel.value = cur;
+}
+
+async function ckSave(extra, quiet) {
+  try {
+    const r = await post('/api/clicker/config', ckForm(extra));
+    if (!r.ok) { toast(r.message || '保存失败'); return false; }
+    if (!quiet) toast('已保存');
+    return true;
+  } catch(e) { toast('保存失败：' + e.message); return false; }
+}
+
+async function ckStart() {
+  try {
+    const r = await post('/api/clicker/start', ckForm({}));
+    toast(r.message || (r.ok ? '已开始' : '启动失败'));
+    await loadClicker();
+    ckPollStart();
+  } catch(e) { toast('启动失败：' + e.message); }
+}
+
+async function ckStop() {
+  try {
+    const r = await post('/api/clicker/stop', {});
+    toast(r.message || '已停止');
+    await loadClicker();
+  } catch(e) { toast('停止失败：' + e.message); }
+}
+
+function ckPollStart() {
+  if (ckPoll) return;
+  ckPoll = setInterval(async () => {
+    if (current !== 'clicker') { clearInterval(ckPoll); ckPoll = null; return; }
+    try { const s = await api('/api/clicker/status'); if (s && s.ok) ckRender(s); } catch(e) {}
+  }, 1000);
+}
+
+async function ckPollOnce() {
+  try { const s = await api('/api/clicker/status'); if (s && s.ok) ckRender(s); } catch(e) {}
+  ckPollStart();
+}
+
+/* ---- 取点弹窗 ---- */
+async function ckOpenPick() {
+  const m = $('#ckPickModal');
+  if (!m) return;
+  m.classList.add('on');
+  await ckShotTake();
+}
+
+async function ckShotTake() {
+  const sub = $('#ckPickSub'), info = $('#ckPickInfo');
+  if (sub) sub.textContent = '正在截图…';
+  ckShot = null;
+  const cross = $('#ckCross');
+  if (cross) cross.style.display = 'none';
+  try {
+    const r = await post('/api/clicker/shot', {});
+    if (!r.ok) { if (sub) sub.textContent = r.message || '截图失败'; if (info) info.textContent = ''; return; }
+    const img = $('#ckShot');
+    img.src = '/api/clicker/shot.jpg?t=' + Date.now();
+    if (sub) sub.textContent = '在画面上点一下要连点的位置';
+    if (info) info.textContent = '';
+  } catch(e) { if (sub) sub.textContent = '截图失败：' + e.message; }
+}
+
+function ckPickOnImage(ev) {
+  const img = $('#ckShot');
+  if (!img || !img.naturalWidth) return;
+  const rc = img.getBoundingClientRect();
+  if (rc.width <= 0 || rc.height <= 0) return;
+  const fx = Math.min(1, Math.max(0, (ev.clientX - rc.left) / rc.width));
+  const fy = Math.min(1, Math.max(0, (ev.clientY - rc.top) / rc.height));
+  ckShot = { fx: fx, fy: fy };
+  const cross = $('#ckCross');
+  if (cross) {
+    cross.style.display = 'block';
+    cross.style.left = (fx * rc.width) + 'px';
+    cross.style.top = (fy * rc.height) + 'px';
+  }
+  const info = $('#ckPickInfo');
+  if (info) info.textContent = '选了窗口 ' + (fx * 100).toFixed(1) + '% , ' + (fy * 100).toFixed(1) + '%'
+    + '（绿色十字处）。确认无误点「用这个位置」。';
+}
+
+async function ckPickApply() {
+  if (!ckShot) { toast('先在画面上点一下位置'); return; }
+  const ok = await ckSave({ fx: ckShot.fx, fy: ckShot.fy }, true);
+  if (ok) toast('位置已保存：' + (ckShot.fx * 100).toFixed(1) + '% , ' + (ckShot.fy * 100).toFixed(1) + '%');
+  ckClosePick();
+  await loadClicker();
+}
+
+function ckClosePick() {
+  const m = $('#ckPickModal');
+  if (m) m.classList.remove('on');
+  ckShot = null;
+}
+
+function bindClicker() {
+  const keyG = $('#ckKeyG');
+  if (keyG && !keyG.innerHTML) {
+    keyG.innerHTML = CK_KEYS.map(([vk, nm]) => '<option value="' + vk + '">' + nm + '</option>').join('');
+  }
+  const on = (id, ev, fn) => { const el = $('#' + id); if (el) el.addEventListener(ev, fn); };
+
+  on('ckKey', 'change', () => ckSave({}));
+  on('ckMode', 'change', () => { ckPaintHold(); ckSave({}); });
+  on('ckInterval', 'input', () => { $('#ckMs').value = $('#ckInterval').value; ckPaintSpeed(); ckPaintRandom(); });
+  on('ckInterval', 'change', () => ckSave({}));
+  on('ckMs', 'change', () => { ckPaintSpeed(); ckPaintRandom(); ckSave({}); });
+  on('ckRandom', 'change', () => { ckPaintRandom(); ckSave({}); });
+  on('ckRandPct', 'input', ckPaintRandom);
+  on('ckRandPct', 'change', () => ckSave({}));
+  on('ckHold', 'input', ckPaintHold);
+  on('ckHold', 'change', () => ckSave({}));
+
+  const sel = $('#ckPid');
+  if (sel) {
+    sel.addEventListener('change', () => { sel.dataset.touched = '1'; ckSave({}); });
+  }
+  on('ckPidRefresh', 'click', loadClicker);
+  on('ckAutoRun', 'change', () => {
+    const ar = $('#ckAutoRun'); ar.dataset.touched = '1';
+    ckSave({ autoRun: ar.checked }).then(() => {
+      toast(ar.checked ? '已开启：启动后自动开始' : '已关闭：每次手动开始');
+    });
+  });
+  on('ckBind', 'click', async () => {
+    await loadClicker();
+    const s = $('#ckPid');
+    if (s && s.options.length <= 1) { toast('没找到开着的奶块窗口，先把游戏打开'); return; }
+    const first = s && s.querySelector('option[value]:not([value="0"])');
+    if (first) {
+      s.value = first.value; s.dataset.touched = '1';
+      await ckSave({});
+      toast('已绑定 ' + first.textContent);
+    }
+  });
+  on('ckPosClear', 'click', async () => {
+    const ok = await ckSave({ fx: -1, fy: -1 }, true);
+    if (ok) toast('坐标已清空，点击将落在鼠标当前位置');
+    await loadClicker();
+  });
+  on('ckPick', 'click', ckOpenPick);
+  on('ckStart', 'click', ckStart);
+  on('ckStop', 'click', ckStop);
+
+  // 取点弹窗
+  const img = $('#ckShot');
+  if (img) img.addEventListener('click', ckPickOnImage);
+  on('ckShot', 'load', () => {});
+  on('ckPickClose', 'click', ckClosePick);
+  on('ckPickRefresh', 'click', ckShotTake);
+  on('ckPickOk', 'click', ckPickApply);
+
+  if (current === 'clicker') { loadClicker(); ckPollStart(); }
+  // 脚本在页面首次渲染时就把「运行中」补上（比如开机自动跑了），免得看不到状态
+  ckPollOnce();
+}
+
 /* ==================== 初始化 ==================== */
 async function init() {
   let step = 'start';
@@ -7105,7 +7510,7 @@ async function init() {
   // （编辑按钮、村庄查询按钮全部失效，就是这一条引发的）
   [['chestEdit', bindChestEdit], ['misc', bindMiscSettings], ['modules', bindModules],
    ['update', bindUpdateBanner], ['pluginGate', applyPluginGate], ['phrases', bindPhrases],
-   ['village', bindVillageTool], ['events', setupEvents]
+   ['village', bindVillageTool], ['events', setupEvents], ['clicker', bindClicker]
   ].forEach(([nm, fn]) => { try { fn(); } catch(e) { console.error('[bind] ' + nm + ' 失败', e); } });
   const ba = $('#blkAdd');
   if (ba) ba.onclick = addBlockWord;
