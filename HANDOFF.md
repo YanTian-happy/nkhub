@@ -451,3 +451,17 @@ nkhub.exe --refresh-items   --game-dir "D:\4399奶块"
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File build\publish.ps1 -WorkRoot "F:\DSH工作区\work\nkhub-build"
 ```
+
+**A/B 实测（2026-11-15，同一份源码两条链各出正式包；启动 = 进程启动 →「数据载入完成」，峰值取该区间 WorkingSet 峰值，各 3 次）**
+
+| 链 | 包体 | 启动 | 启动峰值内存 |
+|---|---|---|---|
+| csc / .NET Framework 4.8 | 66,822,656 字节（63.7 MiB） | 690 ms | 376 MB |
+| dotnet 8 自包含单文件 | 132,802,959 字节（126.7 MiB） | 757 ms | 596 MB |
+
+**结论（2026-11-15）：暂不切主线，net8 留作备用链。** net8 链能编、能出包、能启动（字典收割 2486 行 / 数据载入正常），
+但在包体（+99%）、启动（+10%）、启动峰值内存（+58%）三项上都吃亏，而目前没有必须上新运行时的功能，对玩家是净损失。
+`build\nkhub.exe` 继续由 `build.bat`（csc 链）产出；`build.bat net8` 保持可用，随时能出一条对照包。
+
+切换条件（满足任一再切）：出现只能靠 .NET 8 实现的功能；或 `PublishTrimmed` + 全链路回归把包体/内存差距抹平。
+net8 包样张留在 `F:\DSH工作区\work\nkhub-net8-v0.17.0.exe`（126.7 MiB），真机验证界面/18800 端口时直接双击这个。
