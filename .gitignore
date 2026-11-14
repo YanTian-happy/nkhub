@@ -1,6 +1,7 @@
 # ---- 构建产物 ----
 build/*
 !build/build.bat
+!build/publish.ps1
 !build/启动.bat
 build/data/
 build/dump/
@@ -61,3 +62,5 @@ src/*.cs.sha256
 # ---- .NET SDK 构建产物（NkHub.csproj / dotnet build）----
 obj/
 bin/
+# publish.ps1 的中间产物（.build\obj、.build\publish、.build\nuget）
+.build/

@@ -1,7 +1,17 @@
 @echo off
 rem FILE MUST BE UTF-8 + CRLF. chcp 65001 keeps the Chinese PYEXE path readable under default CP 936.
+rem
+rem 两条构建链：
+rem   build.bat         csc / .NET Framework 4.8，行为与历史版本一致（默认）
+rem   build.bat net8    dotnet 8 SDK + NkHub.csproj，产物仍是 build\nkhub.exe
+rem 两条链共用 tools\publish.ps1 发版，所以谁出的包都落在 build\nkhub.exe。
 chcp 65001 >nul
 setlocal
+if /i "%~1"=="net8" goto :net8
+if /i "%~1"=="--net8" goto :net8
+if /i "%~1"=="-h" goto :usage
+if /i "%~1"=="--help" goto :usage
+if /i "%~1"=="/?" goto :usage
 
 set CSC=C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe
 set ROOT=%~dp0..
@@ -68,6 +78,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\build-modules.
 echo.
 echo BUILD OK - single-file exe:
 for %%A in ("%OUT%") do echo   nkhub.exe  %%~zA bytes
+goto :eof
+
+:net8
+set ROOT=%~dp0..
+echo [net8] dotnet 8 链：解锁 / 凭据闸门 / 前端自检 / 打资源 / dotnet publish
+echo [net8] 产物：dist\nkhub.exe（单文件）+ dist\portable\（目录版），并回填 build\nkhub.exe
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\build\publish.ps1"
+if errorlevel 1 goto :failed
+goto :eof
+
+:usage
+echo 用法：
+echo   build.bat          csc / .NET Framework 4.8 链（默认，行为同历史版本）
+echo   build.bat net8     dotnet 8 链（NkHub.csproj，产物仍是 build\nkhub.exe）
 goto :eof
 
 :nocsc

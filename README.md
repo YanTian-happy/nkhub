@@ -98,7 +98,20 @@
 # 编译（含 UI 校验门禁，失败会中止）
 Get-Process nkhub | Where-Object { $_.Path -like '*build*' } | Stop-Process -Force
 & cmd /c 'F:\奶块中枢\build\build.bat'
+
+# .NET 8 链（同一份源码，产物同样是 build\nkhub.exe）
+& cmd /c 'F:\奶块中枢\build\build.bat net8'
 ```
+
+两条链并存：
+
+| 链 | 编译方式 | 依赖 | 用途 |
+|---|---|---|---|
+| csc | .NET Framework 4.8，`System.Web` + `JavaScriptSerializer` | 本机 `csc.exe` + `lib\` | 历史版本行为，回退用 |
+| dotnet | `NkHub.csproj` → net8.0-windows，`System.Text.Json` | `F:\DSH工作区\dotnet8\dotnet.exe`（8.0.404） | 新主线；自包含单文件，玩家不用装运行时 |
+
+`build\publish.ps1` 是 dotnet 链的出包脚本（解锁 → 凭据闸门 → 前端自检 → 打资源 → AES 加密 → `dotnet publish` → 回填 `build\nkhub.exe`），
+发版仍然只用 `tools\publish.ps1`。网络受限时给它一个装满 `.nupkg` 的目录：`-RestoreSource <目录>`。
 
 **铁律**
 - `.bat` 必须 ASCII 无 BOM；`.ps1` 必须 UTF-8 **带 BOM**

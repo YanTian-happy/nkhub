@@ -23,11 +23,15 @@
 
 ```
 F:\奶块中枢\
-  src\NkHub.cs          主程序（约 7000 行：Store/Net/Online/Capture/ChatTail/Server/Modules/Program）
+  src\NkHub.cs          主程序（约 11 800 行：Store/Net/Online/Capture/ChatTail/Server/Modules/Program）
   src\MiniSqlite.cs     独立 SQLite 读取器
+  src\PackCrypto.cs     内嵌资源 AES 解密（构建时加密）
+  src\JsonCompat.cs     .NET 8 下顶替 JavaScriptSerializer（#if NET8_0_OR_GREATER）
   ui\index.html         整个前端（约 4500 行，内联 JS）
-  lib\                  WebView2 三个 DLL（编译时塞进 exe）
-  build\build.bat       构建脚本（csc，.NET Framework 4.8）
+  lib\                  WebView2 三个 DLL（csc 链编译时塞进 exe；dotnet 链走 NuGet 包）
+  NkHub.csproj          .NET 8 工程（SDK 风格，只编现有源码，不做裁剪）
+  build\build.bat       构建脚本（默认 csc / .NET Framework 4.8；`build.bat net8` 走 dotnet 8）
+  build\publish.ps1     .NET 8 出包（解锁→闸门→自检→打资源→加密→dotnet publish→回填 build\nkhub.exe）
   build\data\           图标 1751 张 + 物品字典 JSON（打包进 exe）
   tools\                ui-gate.ps1 / ui-check.js / ui-lint.py / pack-data.ps1 / publish.ps1 / build-apk.sh
   mobile\               Android 壳工程（无 Gradle）
@@ -39,8 +43,12 @@ F:\奶块中枢\
 
 ```powershell
 Get-Process nkhub | Where-Object { $_.Path -like '*build*' } | Stop-Process -Force
-& cmd /c 'F:\奶块中枢\build\build.bat'      # 含 UI 校验门禁，失败会中止
+& cmd /c 'F:\奶块中枢\build\build.bat'        # csc 链，含 UI 校验门禁，失败会中止
+& cmd /c 'F:\奶块中枢\build\build.bat net8'   # dotnet 8 链，产物同样是 build\nkhub.exe
 ```
+
+.NET 8 SDK 放在 `F:\DSH工作区\dotnet8\dotnet.exe`（解压式，8.0.404；`dotnet8\sdk\` 下面是版本号目录，
+exe 不在那里）。两条链都往 `build\nkhub.exe` 出包，发版脚本不用改。
 
 **铁律**：`.bat` 必须 ASCII 无 BOM；`.ps1` 必须 UTF-8 **带 BOM**。
 
@@ -404,3 +412,42 @@ nkhub.exe --refresh-items   --game-dir "D:\4399奶块"
 - 不要用「重建试试」当结论
 - 拿不到的数据不要编，界面写「未收录」并说明原因
 - 提交前跑 `tools/ui-lint.py` + `tools/ui-check.js`（build.bat 已内置门禁）
+---
+
+## 八、.NET 8 迁移（2026-11-15）
+
+目标：同一份源码，csc（.NET Framework 4.8）和 dotnet 8（`NkHub.csproj`）两条链都能编、都能出包。
+
+**已完成**
+
+- 工程：`NkHub.csproj`（net8.0-windows，源码显式列出，内嵌资源取自 `build\_enc\`）
+- 兼容层：`src\JsonCompat.cs` 顶替 `JavaScriptSerializer`。要点是「目标类型里含 object 时按目标类型逐层还原」：
+  没这一步时 `Learn.Harvest` 收割字典直接 InvalidCast（`List<object>` → `List<Dictionary<string,object>>`），
+  实测日志是 `字典收割: { ok = False, ... Unable to cast ... }`
+- WebView2：dotnet 链不内嵌 DLL，靠 NuGet 包的 `runtimes\win-x64\native` 解析。实测
+  `CoreWebView2Environment.CreateAsync` 成功（浏览器 157.0.4341.46）；`ExtractNativeLoader()` 在 net8 下
+  找不到内嵌资源会静默返回，无害。注意 CreateAsync 必须在 STA 线程，否则 RPC_E_CHANGED_MODE。
+- HttpListener：.NET 8 的 `System.Net.HttpListener` 直接可用，业务代码没改。
+- 出包：`build\publish.ps1`（由 `build.bat net8` 调用）→ 自包含单文件 `dist\nkhub.exe`，并回填 `build\nkhub.exe`，
+  发版脚本 `tools\publish.ps1` 不用改。
+- 门禁：`F:\DSH工作区\tools\check-build.ps1` 现在两条链都编（csc + dotnet 8），`-SkipNet8` 可只跑 csc。
+
+**实测（2026-11-15）**
+
+- 自包含单文件 exe 132.8 MB：启动 → 收割 2486 行 / 792 物品 → 数据载入完成。
+- WebView2 探针 PASS。HttpListener 探针在 DSH 沙盒里 `Start()` 抛「句柄无效」（http.sys 被沙盒挡），
+  所以「本地服务起不来」是沙盒限制，不是代码问题；真机验证要在正常桌面会话跑。
+
+**待办**
+
+1. 正常桌面跑一次 `dist\nkhub.exe`：18800 起服务、界面渲染、抓包、`/api/*` 实测
+2. 版本定稿（Version + 启动公告 + HISTORY 三处一起改）后再 `build.bat net8` 出正式包
+3. 离线出包：自包含要 3 个 runtime pack + ILLink.Tasks，网络不通时用 `-RestoreSource <nupkg 目录>`
+
+**注意（受限环境）**：如果 `build.bat net8` 在 `dotnet publish` 阶段报 `Access to the path '...\.build\...' is denied`，
+说明这个环境不让 dotnet 往仓库目录写（DSH 沙盒就是这样；powershell 能写、dotnet 不能）。
+加 `-WorkRoot <可写目录>` 把中间产物挪出去即可，例如：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File build\publish.ps1 -WorkRoot "F:\DSH工作区\work\nkhub-build"
+```
