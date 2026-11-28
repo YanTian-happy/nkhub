@@ -16,7 +16,7 @@
 | 文件 | public 方法 | 带注释 | 覆盖率 |
 |---|---|---|---|
 | `40-store.cs` | 55 | 27 | 49% |
-| `70-tools.cs` | 32 | 18 | 56% |
+| `70~76-*.cs`（原 70-tools 拆 7 份） | 32 | 18 | 56% |
 | `50-capture.cs` | 23 | 12 | 52% |
 | `30-net.cs` | 21 | 16 | 76% |
 | `65-modules.cs` | 16 | 3 | 19% |
@@ -61,7 +61,7 @@
 - L1621 `public static string SaveWorldNos()`
 - L1704 `public static void LoadNoAuto()`
 
-### `70-tools.cs`（14 个）
+### `70~76-*.cs`（原 `70-tools.cs` 拆出，14 个）
 
 - L64 `public static string FileFor(string ver)`
 - L113 `public static object List()`
@@ -154,7 +154,7 @@
 
 | 项 | 现状 | 建议 |
 |---|---|---|
-| 大文件 | `60-server.cs` 2834 行（路由表 + 静态资源）、`50-capture.cs` 2211 行、`70-tools.cs` 1893 行、`40-store.cs` 1651 行；SSE 已拆到 `61-sse.cs` | 再加功能前先按域拆（如 `61-routes-*.cs`、`41-store-*.cs`）；2026-11-29 已完成 SSE 拆分与前端拆分 |
+| 大文件 | `60-server.cs`（调度 / 请求处理 / 静态资源）、`50-capture.cs` 2211 行、`40-store.cs` 1651 行 | 2026-11-29 已拆：SSE → `61-sse.cs`、路由 → `62~67-routes-*.cs`、工具 → `70~76-*.cs`；下一步可拆 `40-store.cs` |
 | 落盘 | 箱子/物品仍以 JSON 全量读写（`chests.json`） | 数据量再涨就先上 JSONL 追加或 SQLite |
 | 静默异常 | v0.26 已把 221 处 `catch { }` 改成 `catch { Diag.Swallowed++; }`，可在 `/api/capture/status` 的 `swallowed` 看到 | 排查线上问题时先看这个数 |
 | 双构建链 | csc（.NET 4.8）与 dotnet 8 并存，`#if NET8_0_OR_GREATER` 分散 | 新增代码尽量不写双链分支；`JsonCompat` 只服务 net8 |

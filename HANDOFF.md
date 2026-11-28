@@ -38,7 +38,9 @@
   （实现在 `ui\src\js\05-bridge.js`，ui-lint 会检查这两个入口存在）。
 - **源码清单收成一处**：`NkHub.csproj` 用 `src\*.cs`，`build.bat` 用 `for` 生成响应文件，`check-build.ps1` 用通配；
   新增 `.cs` 不用再同步任何清单。
-- **SSE 拆分**：`Server` 改成 `partial`，订阅者/广播/事件流在 `src\61-sse.cs`，路由表仍在 `60-server.cs`。
+- **SSE / 路由 / 工具拆分**：`Server` 改 `partial`，SSE 在 `src\61-sse.cs`；`BuildRoutes()` 只按原顺序调用
+  `62~67-routes-*.cs` 里五个分域方法（加路由去对应域文件，别塞回 60-server）；`70-tools.cs` 按顶层类型拆成
+  `70-versions` / `71-selftest` / `72-gemcalc` / `73-digboost` / `74-itemrefresh` / `75-learn` / `76-diag`。
 - **数据目录瘦身**：版本库保留数 5 → 3（每份约 96MB）；抓包日志轮转 200MB/9 份 → 80MB/6 份。
 - **改 `.ps1` 的坑**：仓库里带中文的 PowerShell 脚本是 **UTF-8 带 BOM**，用会丢 BOM 的编辑器/工具保存后，
   PowerShell 5.1 会按 ANSI 解析、报「Unexpected token」。改完先确认文件头是 `EF BB BF`（`tools\build-ui.ps1`、`check-build.ps1` 都踩过）。
@@ -79,9 +81,17 @@ F:\奶块中枢\
   src\45-catalog.cs     数据总览与图鉴 Catalog
   src\50-capture.cs     抓包引擎 Capture
   src\55-chat.cs        聊天日志实时跟踪 ChatTail
-  src\60-server.cs      HTTP 服务 Server（本地 API / SSE / 静态资源）
+  src\60-server.cs      HTTP 服务 Server（路由调度 / 请求处理 / 静态资源）
+  src\61-sse.cs         Server 的 SSE 部分（订阅者 / 广播 / 事件流）
+  src\62~67-routes-*.cs 路由表按域拆：core / static / account / capture / misc（BuildRoutes 里按原顺序调用）
   src\65-modules.cs     模块宿主 Modules
-  src\70-tools.cs       版本备份 / 自检 / 强化 / 学习 / 表格导出 / Diag 静默异常计数
+  src\70-versions.cs    版本库（备份 / 回滚 / 远程清单）
+  src\71-selftest.cs    自检
+  src\72-gemcalc.cs     宝石点数计算 + 装备镶嵌数据表
+  src\73-digboost.cs    风险层（全秒补丁）
+  src\74-itemrefresh.cs 物品字典刷新
+  src\75-learn.cs       学习/收割 + 表格导出
+  src\76-diag.cs        静默异常计数（Diag.Swallowed）
   src\80-window.cs      悬浮窗 / 托盘窗口 / 热键
   src\MiniSqlite.cs     独立 SQLite 读取器
   src\PackCrypto.cs     内嵌资源 AES 解密（构建时加密）

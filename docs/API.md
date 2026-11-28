@@ -5,7 +5,7 @@
 > 所有接口只监听 `127.0.0.1`，无鉴权；插件/模块请在本机调用。
 > v0.26 起：前端（`ui\src\js`）没有调用、内部也没有调用的接口已删除；新增接口请同时更新前端或插件。
 
-共 **77** 个接口。`*` = 不限制请求方法；结尾 `*` = 前缀直通。
+共 **83** 个接口。`*` = 不限制请求方法；结尾 `*` = 前缀直通。
 
 ## v0.18.0 收尾：旧 else-if 链里最后 16 条接口搬进路由表
 
@@ -55,6 +55,27 @@
 | POST | `/api/modules/install` |
 | POST | `/api/plugins/ui/install` |
 | POST | `/api/plugins/ui/open` |
+
+## v0.27：快速搜索面板（无边框置顶窗加载这一页，Ctrl+Shift+Space 呼出）
+
+| 方法 | 路径 |
+|---|---|
+| * | `/palette` |
+
+## v0.27：聊天雷达（规则 + 命中）
+
+| 方法 | 路径 |
+|---|---|
+| * | `/api/chat/radar` |
+| POST | `/api/chat/radar/clear` |
+| POST | `/api/chat/radar/save` |
+| POST | `/api/chat/radar/test` |
+
+## v0.28：游戏栏小窗（kind=radar/status/chests/shelves/chat/accounts/search）
+
+| 方法 | 路径 |
+|---|---|
+| * | `/widget` |
 
 ## 宝石：效果词条 / 模拟 / 镶嵌
 

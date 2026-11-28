@@ -1,4 +1,4 @@
-﻿# 从 src\60-server.cs 提取接口清单，生成 docs\API.md
+﻿# 从 src\60-server.cs + src\6*-routes*.cs 提取接口清单，生成 docs\API.md
 # 支持三种写法：
 #   Map("METHOD", "/api/xxx")                       —— 常规路由
 #   if (path == "/api/xxx")                         —— 特殊路由
@@ -7,11 +7,13 @@
 $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
-$src  = Join-Path $root "src\60-server.cs"
+$srcDir = Join-Path $root "src"
 $out  = Join-Path $root "docs\API.md"
-if (-not (Test-Path $src)) { Write-Host "[!] 找不到 $src"; exit 1 }
+$srcs = @(Get-ChildItem -LiteralPath $srcDir -Filter *.cs -File |
+    Where-Object { $_.Name -eq "60-server.cs" -or $_.Name -like "6*-routes*.cs" } | Sort-Object Name)
+if ($srcs.Count -eq 0) { Write-Host "[!] 找不到路由源码（src\60-server.cs / 6*-routes*.cs）"; exit 1 }
 
-$lines = [IO.File]::ReadAllLines($src, [Text.Encoding]::UTF8)
+$lines = @(); foreach ($f in $srcs) { $lines += [IO.File]::ReadAllLines($f.FullName, [Text.Encoding]::UTF8) }
 $rows = New-Object System.Collections.ArrayList
 $section = "其它"
 foreach ($line in $lines) {
