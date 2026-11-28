@@ -430,9 +430,13 @@ namespace NkHub
             ThreadPool.QueueUserWorkItem(_ => { try { Store.SaveChests(); } catch { Diag.Swallowed++; } });
             try
             {
+                // 2026-11-29：半包（只收到一部分槽位、且 1.5 秒内还在增长）标记为 partial，
+                // 界面只更新侧栏计数，不再重拉明细 —— 等半包稳定/整条收齐后再刷新一次。
+                bool anyPartial = snapshot.Any(x => !x.LastFull &&
+                    (DateTime.Now - x.LastPartialAt).TotalMilliseconds < 1500);
                 Server.ImportCount++;
                 Server.LastImport = DateTime.Now.ToString("HH:mm:ss.fff") + " (+" + added + "/~" + updated + " " + items + "件)";
-                Server.Broadcast("chest_import", new { added = added, updated = updated, items = items, changed = changedChests, seen = seenChests });
+                Server.Broadcast("chest_import", new { added = added, updated = updated, items = items, changed = changedChests, seen = seenChests, partial = anyPartial });
             }
             catch { Diag.Swallowed++; }
             return new

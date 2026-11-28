@@ -1,4 +1,4 @@
-﻿// NkHub · 报文级箱子识别（msgid 0x0234，field2 整块解析）
+// NkHub · 报文级箱子识别（msgid 0x0234，field2 整块解析）
 // 2026-11-27 由 src\50-capture.cs 拆出（纯移动，不改逻辑）
 using System;
 using System.Collections.Generic;
@@ -127,7 +127,7 @@ namespace NkHub
                 if (slots.Count == 0) return false;
                 MsgContainers++;
                 MsgSlotTotal += slots.Count;
-                try { EmitChestSnapshot(slots, cx, cy, cz, elf, dur, gems, ench, ctype); }
+                try { EmitChestSnapshot(slots, cx, cy, cz, elf, dur, gems, ench, ctype, true); }
                 catch { return false; }
                 return true;
             }

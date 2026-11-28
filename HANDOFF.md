@@ -41,7 +41,7 @@
 - **SSE / 路由 / 工具拆分**：`Server` 改 `partial`，SSE 在 `src\61-sse.cs`；`BuildRoutes()` 只按原顺序调用
   `62~67-routes-*.cs` 里五个分域方法（加路由去对应域文件，别塞回 60-server）；`70-tools.cs` 按顶层类型拆成
   `70-versions` / `71-selftest` / `72-gemcalc` / `73-digboost` / `74-itemrefresh` / `75-learn` / `76-diag`。
-- **数据目录瘦身**：版本库保留数 5 → 3（每份约 96MB）；抓包日志轮转 200MB/9 份 → 80MB/6 份。
+- **数据目录瘦身**：版本库保留数 5 → 3（每份约 96MB）；抓包日志轮转 200MB/9 份 → 80MB/6 份。`r`n- **抓包半包语义（2026-11-29，v0.27.1）**：0x0234 报文没收齐时的半包兜底**只能并集、不能清空**（`EmitChestSnapshot(..., partial:true)`），\n  否则每次半包都会把整箱覆盖成当前这几十格；完整报文才整箱覆盖。`chest_import` 事件带 `partial`，前端只更新侧栏、不重拉明细，\n  半包 1.8 秒没有新数据会补一次最终导入。加新的落库入口时不要绕开这个 partial 参数。
 - **改 `.ps1` 的坑**：仓库里带中文的 PowerShell 脚本是 **UTF-8 带 BOM**，用会丢 BOM 的编辑器/工具保存后，
   PowerShell 5.1 会按 ANSI 解析、报「Unexpected token」。改完先确认文件头是 `EF BB BF`（`tools\build-ui.ps1`、`check-build.ps1` 都踩过）。
 
@@ -58,10 +58,10 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | **v0.27.0**（常量在 `src\30-net.cs` 的 `Online.Version`） |
+| 版本 | **v0.27.1**（常量在 `src\30-net.cs` 的 `Online.Version`） |
 | 版本规则 | MAJOR.MINOR.PATCH.SUB：小更新 `.00.01`、大更新 `.01.00`、大版本 `+1.00.00`（v4.37 之前的四段版本为历史记录，不再沿用） |
 | 本地 exe | `F:\奶块中枢\build\nkhub.exe`（**94.1 MB**，2026-11-29 构建，net8 自包含 + 图标去重；csc 链约 63.9 MB，只用于回退） |
-| 发布 exe | `docs/nkhub.exe` 已更新为 **v0.27.0，98,645,903 字节**（= `dist\nkhub.exe`，SHA256 `914c588…`）；`docs/latest.json` 同步；本机已提交 `release: v0.27.0` |
+| 发布 exe | `docs/nkhub.exe` 已更新为 **v0.27.1，98,647,439 字节**（= `dist\nkhub.exe`，SHA256 `8ffffb9…`）；`docs/latest.json` 同步；本机已提交 `release: v0.27.0` |
 | 远端发布 | **未推送**：`git ls-remote` 报 `Repository not found`（`YanTian-happy/nkhub` 仓库不可见/被删）。要真正对外发包，需要先恢复或改 GitHub remote，再 `git push` |
 | 手机 APK | `docs/nkhub-mobile.apk`（11.14 MB，独立版，未随本版更新） |
 | GitHub | `YanTian-happy/NKhub`：仓库 404（API 与 git 均取不到），账号可能仍处于之前的风控状态 |

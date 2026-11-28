@@ -3227,7 +3227,7 @@ html.nk-hidden *,html.nk-hidden *::before,html.nk-hidden *::after{animation-play
 <!-- 弹窗：启动公告 -->
 <div class="modal" id="noticeModal">
   <div class="modalBox" style="width:640px;max-width:92vw">
-    <div class="mh"><h3>📢 启动公告</h3><span class="sub" id="noticeVer">v0.27.0</span><span class="x" id="noticeClose">✕</span></div>
+    <div class="mh"><h3>📢 启动公告</h3><span class="sub" id="noticeVer">v0.27.1</span><span class="x" id="noticeClose">✕</span></div>
     <div class="mbody ntBody">
       <div class="ntHero">
         <img src="/icon/items_christmas_fix_table.png" alt="">
@@ -3237,9 +3237,9 @@ html.nk-hidden *,html.nk-hidden *::before,html.nk-hidden *::after{animation-play
         </div>
       </div>
 
-      <h4 class="ntH">本次更新（v0.27.0）</h4>
+      <h4 class="ntH">本次更新（v0.27.1）</h4>
       <ul class="ntList">
-        <li><b>启动</b>：新增启动画面，进度按真实加载走；双击后先是程序自己的画面，不再有黑屏干等。</li>
+        <li><b>修复</b>：抓包半包不再把整箱内容覆盖小 —— 之前开大箱子时可能只识别到几十格，现在按已收到的槽位累加，整条报文到齐后再整箱刷新一次。</li>`r`n        <li><b>启动</b>：新增启动画面，进度按真实加载走；双击后先是程序自己的画面，不再有黑屏干等。</li>
         <li><b>界面</b>：设置 → 外观新增「减少动效」。低配机、远程桌面或晕动敏感时打开，过渡和循环动画会停；窗口切到后台也会自动暂停动画。</li>
         <li><b>修复</b>：账号页点「登录账号 / 密码」一键复制的提示恢复为「已复制 + 内容」，之前被重复定义的同名函数覆盖、只剩半句话。</li>
         <li><b>体积</b>：本地版本备份改为保留 3 份、抓包日志上限下调，数据目录大约能省 190MB。</li>
@@ -4070,6 +4070,9 @@ function applyChestImport(d) {
     dirty = true;
   }
   if (dirty) { renderChestSide(); renderChestStats(); }
+  // 2026-11-29：半包事件（抓包数据比游戏渲染快，槽位还在陆续到）只更新侧栏计数，
+  // 不重拉明细；等半包稳定 / 整条收齐后的最终事件再刷新一次，避免「先 43 格、再满箱」闪两次。
+  if (d.partial) return;
   if (!curChest) return;
   // v0.23.05：即使这次只是「又开了一次」（seen、内容没变），正在看这个箱子也要重拉一次明细，
   // 否则用户会觉得「开了箱但界面不动」

@@ -203,7 +203,7 @@ namespace NkHub
     /// </summary>
     public static class Online
     {
-        public const string Version = "0.27.0";
+        public const string Version = "0.27.1";
 
         public static string ExePath()
         {

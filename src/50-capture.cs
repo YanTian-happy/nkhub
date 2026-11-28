@@ -433,6 +433,7 @@ namespace NkHub
             public bool Stall;         // v4.29：同一段字节里出现了摊位方块 id（default:stall*）
             public int Capacity;       // v0.23.02：容器容量（150=海盗箱，30=储物箱，0=未知）
             public bool LastFull;      // v0.23.14：最近一次观测是不是容器头完整快照
+            public DateTime LastPartialAt = DateTime.MinValue;   // 2026-11-29：最近一次「半包并集」时间（用于判断是否已稳定）
             public Dictionary<int, string[]> Slots = new Dictionary<int, string[]>(); // slot -> [itemId, count]
             public Dictionary<int, string> Elf = new Dictionary<int, string>();        // v3.91: slot -> code|suit|lvl|raw
             public Dictionary<int, int> Dur = new Dictionary<int, int>();              // v0.10.12: slot -> 已损耗耐久

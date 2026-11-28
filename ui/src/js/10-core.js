@@ -500,6 +500,9 @@ function applyChestImport(d) {
     dirty = true;
   }
   if (dirty) { renderChestSide(); renderChestStats(); }
+  // 2026-11-29：半包事件（抓包数据比游戏渲染快，槽位还在陆续到）只更新侧栏计数，
+  // 不重拉明细；等半包稳定 / 整条收齐后的最终事件再刷新一次，避免「先 43 格、再满箱」闪两次。
+  if (d.partial) return;
   if (!curChest) return;
   // v0.23.05：即使这次只是「又开了一次」（seen、内容没变），正在看这个箱子也要重拉一次明细，
   // 否则用户会觉得「开了箱但界面不动」
