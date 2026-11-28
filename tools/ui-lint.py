@@ -186,6 +186,11 @@ def main():
         if n > 1:
             errors.append(f'函数重复定义 {n} 次: {name}（拼接后后定义会覆盖先定义）')
 
+    # 6. 宿主桥入口：C# 通过 Eval 调 window.nk.*（见 05-bridge.js），改名要两边一起改
+    for name in ('jumpChest', 'searchItem'):
+        if re.search(r'\b' + name + r'\s*:\s*function', js) is None:
+            errors.append(f'缺少宿主桥入口 window.nk.{name}（见 ui\\src\\js\\05-bridge.js）')
+
     if errors:
         print(f'[!] 前端自检失败，共 {len(errors)} 项：')
         for e in errors:

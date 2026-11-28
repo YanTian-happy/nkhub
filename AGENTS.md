@@ -21,7 +21,7 @@
 | 语言 | C#（.NET Framework 4.8，csc 编译）+ 前端 `ui\src` 拆分（`tools\build-ui.ps1` 生成单文件 `ui\index.html`） |
 | 构建 | **`build\build.bat`（默认 net8 发版链，产物约 126.8MB）**；`build.bat csc` 才是旧链（约 63.9MB，不得发版）；沙盒下用 `build.bat net8 F:\DSH工作区\nkbuild` |
 | 构建验收 | 出包后看 `build\nkhub.exe` 体积：**小于 80MB 说明跑成了 csc 旧链，视为发版失败**（v0.23 图标去重后 net8 约 98.6MB） |
-| 源码规模 | `src\NkHub.cs` 只剩 `Program` 入口（约 670 行）；业务按模块拆到 `src\10-*.cs` … `src\80-*.cs`，抓包域再拆 `50`~`54`（见下节「模块独立性与边界守卫」），其余见 HANDOFF「目录与构建」。新增 .cs 必须同步三处源文件清单：`NkHub.csproj`、`build\build.bat`、`F:\DSH工作区\tools\check-build.ps1` |
+| 源码规模 | `src\NkHub.cs` 只剩 `Program` 入口（约 680 行）；业务按模块拆到 `src\10-*.cs` … `src\80-*.cs`，抓包域再拆 `50`~`54`（见下节「模块独立性与边界守卫」），其余见 HANDOFF「目录与构建」。**新增 .cs 不用改任何清单**（2026-11-29 起 csproj / build.bat / check-build.ps1 都按 `src\*.cs` 自动收集） |
 | 快照 / 数据源 | `F:\nk_fresh` |
 | exe 备份 | `F:\DSH工作区\backup\` |
 
@@ -53,7 +53,7 @@
   `EmitChestSnapshot`、`EmitLegacyContainer`、`EmitContainerCore`、`EmitShelf`、`LegacyIdentityOk`。
 - 检查脚本：`F:\奶块中枢\tools\module-guard.py --src src`（已接进 `check-build.ps1`，
   越界会直接让构建失败，输出 `[越界]` / `[重复]`）。
-- **加新识别来源的标准做法**：新建 `src\5x-*.cs` + 自己的 `EmitXxx` 入口 → 同步三处源文件清单 →
+- **加新识别来源的标准做法**：新建 `src\5x-*.cs` + 自己的 `EmitXxx` 入口 →
   在 `module-guard.py` 里给它加一行规则 → 加自己的 selftest 用例。
   **不要**往别人的入口里塞条件，也不要在公共落库函数里加「如果是什么来源就……」的分支。
 ## 构建与产物（2026-11-26 补充）

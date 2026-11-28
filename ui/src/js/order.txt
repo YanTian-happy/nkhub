@@ -1,4 +1,5 @@
 00-prelude.js
+05-bridge.js
 10-core.js
 15-palette.js
 20-shell.js

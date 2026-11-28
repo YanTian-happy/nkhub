@@ -27,6 +27,20 @@
 - **顺序坑**：`Application.SetUnhandledExceptionMode` / `EnableVisualStyles` / `SetCompatibleTextRenderingDefault`
   必须在建启动画面之前调用，不能再放在 `RunServer()` 里，否则报「一旦在...创建了任何控件，则线程异常模式将不能再有任何更改」。
 
+## 0.45 前端装配 / 构建清单 / 宿主桥（2026-11-29）
+
+- **前端拆分**：`ui\src\skeleton.html` 只留骨架（CSS 已抽到 `ui\src\css\`：`10-base` / `20-scheme-c` / `30-scheme-d`），
+  JS 28 个模块，顺序由 **`ui\src\js\order.txt`** 显式列出（新增模块要登记一行；没登记就不会被打包）。
+  装配仍是 `tools\build-ui.ps1`（模板里 `@@NK_CSS@@` / `@@NK_JS@@` 两个占位），`-Check` 仍是构建门禁。
+- **减少动效**：设置 → 外观 → 「减少动效」写 `localStorage.nk_set_reduceMotion`；勾上给 `<html>` 加 `.nk-rm`，
+  CSS 把过渡/循环动画压到瞬时。没手动设过时跟随系统 `prefers-reduced-motion`。窗口切走时加 `.nk-hidden` 暂停动画。
+- **宿主桥**：C# 不再拼页面内部调用，`NkHub.cs` 的浮窗跳转统一调 `window.nk.jumpChest()` / `window.nk.searchItem()`
+  （实现在 `ui\src\js\05-bridge.js`，ui-lint 会检查这两个入口存在）。
+- **源码清单收成一处**：`NkHub.csproj` 用 `src\*.cs`，`build.bat` 用 `for` 生成响应文件，`check-build.ps1` 用通配；
+  新增 `.cs` 不用再同步任何清单。
+- **SSE 拆分**：`Server` 改成 `partial`，订阅者/广播/事件流在 `src\61-sse.cs`，路由表仍在 `60-server.cs`。
+- **数据目录瘦身**：版本库保留数 5 → 3（每份约 96MB）；抓包日志轮转 200MB/9 份 → 80MB/6 份。
+
 ## 0.5 注释与技术债（2026-11-27）
 
 - 每个 `public` 方法必须有 `/// <summary>`（做什么 / 谁调用 / 返回什么）；每个源文件第一行写职责 `// NkHub · xxx`。

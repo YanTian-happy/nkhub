@@ -563,9 +563,8 @@ namespace NkHub
                 if (nk == null) return;
                 string safe = new string((coord ?? "").Where(ch => char.IsDigit(ch) || ch == ',' || ch == '-').ToArray());
                 if (safe.Length == 0) return;
-                nk.Eval("try{switchTab('chest');setTimeout(function(){" +
-                        "var c=chestList.find(function(x){return x.coord==='" + safe + "';});" +
-                        "if(c){curChest=c;switchChestView('one');renderChestSide();loadChestItems();}},400);}catch(e){console.error(e);}");
+                // 页面内部实现集中在 ui\src\js\05-bridge.js 的 window.nk；这里只传坐标
+                nk.Eval("try{window.nk&&window.nk.jumpChest('" + safe + "')}catch(e){console.error(e)}");
             }
             catch { Diag.Swallowed++; }
         }
@@ -583,8 +582,8 @@ namespace NkHub
                 if (nk == null) return;
                 string safe = new string((itemId ?? "").Where(ch => char.IsLetterOrDigit(ch) || ch == ':' || ch == '_' || ch == '.' || ch == '-').ToArray());
                 if (safe.Length == 0) return;
-                nk.Eval("try{switchTab('chest');setTimeout(function(){" +
-                        "var q=document.getElementById('isQ');if(q){q.value='" + safe + "';itemSearch('" + safe + "');}},450);}catch(e){console.error(e);}");
+                // 同上：物品检索的实现细节在 05-bridge.js，C# 只传 itemId
+                nk.Eval("try{window.nk&&window.nk.searchItem('" + safe + "')}catch(e){console.error(e)}");
             }
             catch { Diag.Swallowed++; }
         }
