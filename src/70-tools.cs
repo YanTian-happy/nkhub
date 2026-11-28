@@ -78,15 +78,16 @@ namespace NkHub
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
                     try { File.Copy(src, dst, true); } catch { Diag.Swallowed++; }
-                    try { Prune(5); } catch { Diag.Swallowed++; }
+                    // 2026-11-29：每个版本约 96MB，保留 5 个就 480MB；改成 3 个（当前版本永远不删）
+                    try { Prune(3); } catch { Diag.Swallowed++; }
                 });
             }
             catch { Diag.Swallowed++; }
         }
 
         /// <summary>
-        /// v0.23.00：版本库保留策略。每个版本 126MB，以前只增不删，用久了几个 GB。
-        /// 默认保留最近 5 个，当前运行的版本永远不删。
+        /// v0.23.00：版本库保留策略。每个版本约 96~126MB，以前只增不删，用久了几个 GB。
+        /// 默认保留最近 3 个（2026-11-29 从 5 下调），当前运行的版本永远不删。
         /// </summary>
         public static int Prune(int keep)
         {

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
     NkHub 的 .NET 8 工程文件（SDK 风格）。
@@ -56,22 +56,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="src\NkHub.cs" />
-    <Compile Include="src\10-model.cs" />
-    <Compile Include="src\20-xlsx.cs" />
-    <Compile Include="src\30-net.cs" />
-    <Compile Include="src\40-store.cs" />
-    <Compile Include="src\45-catalog.cs" />
-    <Compile Include="src\50-capture.cs" />    <Compile Include="src\51-chest-msg.cs" />    <Compile Include="src\52-chest-legacy.cs" />    <Compile Include="src\53-shelf.cs" />    <Compile Include="src\54-emit.cs" />
-    <Compile Include="src\55-chat.cs" />
-    <Compile Include="src\60-server.cs" />
-    <Compile Include="src\65-modules.cs" />
-    <Compile Include="src\70-tools.cs" />
-    <Compile Include="src\80-window.cs" />
-    <Compile Include="src\PackCrypto.cs" />
-    <Compile Include="src\MiniSqlite.cs" />
-    <Compile Include="src\JsonCompat.cs" />
-    <Compile Include="src\_BuildKey.cs" Condition="Exists('src\_BuildKey.cs')" />
+    <!-- 源码用通配符：新增 src\*.cs 不用再改这里（原先 csproj / build.bat / check-build.ps1 三处手抄，漏一处就编不过） -->
+    <Compile Include="src\*.cs" />
   </ItemGroup>
 
   <!-- 内嵌资源：LogicalName 必须和代码里 GetManifestResourceStream 用的名字一致 -->

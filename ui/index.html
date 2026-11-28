@@ -2316,6 +2316,17 @@ html[data-theme="dark"] #dbGate .btn[disabled]{background:rgb(var(--d-ink-rgb) /
 
 /* v0.23.00：长列表离屏不渲染（箱子聚合卡 / 图鉴格 / 侧栏箱列表） */
 .aggCard, .catItem, #sideList .li{content-visibility:auto;contain-intrinsic-size:auto 96px}
+
+/* ---------- 减少动效 / 后台省电（2026-11-29） ---------- */
+/* 设置里勾「减少动效」或系统开了 reduce motion：过渡/循环动画压到瞬时，滚动改瞬时 */
+html.nk-rm *,html.nk-rm *::before,html.nk-rm *::after{
+  animation-duration:.001ms!important;animation-delay:0ms!important;
+  animation-iteration-count:1!important;transition-duration:.001ms!important;
+  scroll-behavior:auto!important;
+}
+html.nk-rm #splash{animation:none!important;transition:none!important}
+/* 窗口最小化/切走时暂停所有动画，后台不再空转 */
+html.nk-hidden *,html.nk-hidden *::before,html.nk-hidden *::after{animation-play-state:paused!important}
 </style>
 </head>
 <body>
@@ -3375,6 +3386,9 @@ html[data-theme="dark"] #dbGate .btn[disabled]{background:rgb(var(--d-ink-rgb) /
         <div class="hint">切换时整屏擦入再擦出，约 0.36s；界面只有纯色底。</div>
       </div></div>
       <div class="setRow"><div class="lab2">图标大小</div><div class="ctl"><div class="seg" id="setIconSeg"></div></div></div>
+      <div class="setRow"><div class="lab2">动效</div><div class="ctl">
+        <label class="switchRow"><input type="checkbox" id="setReduceMotion"><span>减少动效（关掉过渡与循环动画，低配机更顺）</span></label>
+      </div></div>
       
       
       <div class="setGrp"><b>02</b>运行</div>
@@ -3587,6 +3601,31 @@ function applyIconSize(px) {
   const oldEl = document.getElementById('nkIconSize');
   if (oldEl && oldEl.remove) oldEl.remove();
 }
+
+/* ==================== 减少动效 / 后台暂停（2026-11-29） ====================
+   低配机 / 远程桌面里 96 处 box-shadow、18 处 backdrop-filter、6 个无限动画会拖帧。
+   设置里勾「减少动效」→ html.nk-rm（CSS 把过渡与循环动画压到瞬时）；
+   窗口切走 / 最小化 → html.nk-hidden（animation-play-state:paused）。
+   没手动设置过时，跟随系统的 prefers-reduced-motion。 */
+let reduceMotion = false;
+function applyReduceMotion(on, save) {
+  reduceMotion = !!on;
+  try { document.documentElement.classList.toggle('nk-rm', reduceMotion); } catch (e) {}
+  if (save) setSetting('reduceMotion', reduceMotion ? '1' : '0');
+}
+function initReduceMotion() {
+  let saved = '';
+  try { saved = getSetting('reduceMotion', ''); } catch (e) {}
+  if (saved === '1' || saved === '0') { applyReduceMotion(saved === '1', false); return; }
+  let sys = false;
+  try { sys = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+  applyReduceMotion(sys, false);
+}
+try {
+  document.addEventListener('visibilitychange', function () {
+    try { document.documentElement.classList.toggle('nk-hidden', document.hidden); } catch (e) {}
+  });
+} catch (e) {}
 
 /* ==================== 宝石高亮 ==================== */
 const GEM_PALETTE = [{hex:'#e9c97c',name:'金'},{hex:'#c792ea',name:'紫'},{hex:'#7cb3ff',name:'蓝'},{hex:'',name:'无'}];
@@ -8535,6 +8574,12 @@ function renderSettings() {
     applyIconSize(Number(b.dataset.px));
     renderSettings();
   });
+  // 减少动效（2026-11-29）：勾选即生效并记住；没手动设过时默认跟随系统
+  const rm = $('#setReduceMotion');
+  if (rm) {
+    rm.checked = !!reduceMotion;
+    rm.onchange = () => applyReduceMotion(rm.checked, true);
+  }
 }
 function openSettings() { renderSettings(); $('#setModal').classList.add('on'); }
 function closeSettings() { $('#setModal').classList.remove('on'); }
@@ -9363,6 +9408,7 @@ function bootStage(key) {
 }
 
 async function init() {
+  initReduceMotion();   // 先应用「减少动效」，避免启动画面/首屏再抖一遍
   // v0.21：浮窗模式只渲染精简页，跳过其它初始化（不拉聊天、不开 SSE）
   if (/[?&]mini=1\b/.test(location.search)) {
     document.documentElement.classList.add('mini');
@@ -9511,7 +9557,7 @@ function showSplash() {
       setTimeout(function () {
         sp.classList.add('hide');
         setTimeout(function () { try { sp.remove(); } catch (e) {} }, 320);
-      }, 900);
+      }, reduceMotion ? 120 : 900);
     } catch (e) {}
   };
   // 点一下也能跳过
@@ -9596,29 +9642,8 @@ function bindAbout() {
   m.onclick = (e) => { if (e.target === m) m.classList.remove('on'); };
 }
 
-/* ==================== 通用：复制到剪贴板 ==================== */
-function copyText(s, okMsg) {
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(s).then(() => toast(okMsg || '已复制'),
-        () => fallbackCopy(s, okMsg));
-      return;
-    }
-  } catch(e) {}
-  fallbackCopy(s, okMsg);
-}
-function fallbackCopy(s, okMsg) {
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = s;
-    ta.style.cssText = 'position:fixed;left:-9999px;top:0';
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    document.body.removeChild(ta);
-    toast(okMsg || '已复制');
-  } catch(e) { toast('复制失败，请手动选择文本'); }
-}
+/* 剪贴板工具统一在 40-account.js（copyText / fallbackCopy）；这里原先有一份同名副本，
+   脚本拼接后后定义覆盖前者，导致账号页复制提示丢了「已复制 + 内容」。2026-11-29 删除。 */
 
 
 /* ==================== 导入 Excel ==================== */

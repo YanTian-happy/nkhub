@@ -215,6 +215,12 @@ function renderSettings() {
     applyIconSize(Number(b.dataset.px));
     renderSettings();
   });
+  // 减少动效（2026-11-29）：勾选即生效并记住；没手动设过时默认跟随系统
+  const rm = $('#setReduceMotion');
+  if (rm) {
+    rm.checked = !!reduceMotion;
+    rm.onchange = () => applyReduceMotion(rm.checked, true);
+  }
 }
 function openSettings() { renderSettings(); $('#setModal').classList.add('on'); }
 function closeSettings() { $('#setModal').classList.remove('on'); }

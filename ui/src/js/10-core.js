@@ -69,6 +69,31 @@ function applyIconSize(px) {
   if (oldEl && oldEl.remove) oldEl.remove();
 }
 
+/* ==================== 减少动效 / 后台暂停（2026-11-29） ====================
+   低配机 / 远程桌面里 96 处 box-shadow、18 处 backdrop-filter、6 个无限动画会拖帧。
+   设置里勾「减少动效」→ html.nk-rm（CSS 把过渡与循环动画压到瞬时）；
+   窗口切走 / 最小化 → html.nk-hidden（animation-play-state:paused）。
+   没手动设置过时，跟随系统的 prefers-reduced-motion。 */
+let reduceMotion = false;
+function applyReduceMotion(on, save) {
+  reduceMotion = !!on;
+  try { document.documentElement.classList.toggle('nk-rm', reduceMotion); } catch (e) {}
+  if (save) setSetting('reduceMotion', reduceMotion ? '1' : '0');
+}
+function initReduceMotion() {
+  let saved = '';
+  try { saved = getSetting('reduceMotion', ''); } catch (e) {}
+  if (saved === '1' || saved === '0') { applyReduceMotion(saved === '1', false); return; }
+  let sys = false;
+  try { sys = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+  applyReduceMotion(sys, false);
+}
+try {
+  document.addEventListener('visibilitychange', function () {
+    try { document.documentElement.classList.toggle('nk-hidden', document.hidden); } catch (e) {}
+  });
+} catch (e) {}
+
 /* ==================== 宝石高亮 ==================== */
 const GEM_PALETTE = [{hex:'#e9c97c',name:'金'},{hex:'#c792ea',name:'紫'},{hex:'#7cb3ff',name:'蓝'},{hex:'',name:'无'}];
 let gemHi = {};

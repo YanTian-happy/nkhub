@@ -755,7 +755,7 @@ namespace NkHub
             LearnDir = Path.Combine(Store.DataDir, "dump");
             Directory.CreateDirectory(LearnDir);
             // v0.23.00：启动前先按「≤200MB / 旧日志 ≤9 份」清理，加上本次新日志刚好不超过 10 份
-            PruneDumps(200L * 1024 * 1024, 9);
+            PruneDumps(80L * 1024 * 1024, 6);
             string fp = Path.Combine(LearnDir,
                 "capture_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".log");
             try

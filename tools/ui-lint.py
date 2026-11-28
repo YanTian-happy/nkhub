@@ -177,6 +177,15 @@ def main():
     for uid in sorted(used - defined_ids - dynamic):
         errors.append(f'引用了不存在的 id: #{uid}')
 
+    # 5. 顶层函数重复定义：ui\src 拼接成同一作用域，同名函数会互相覆盖
+    #    （2026-11-29 实测：99-init.js 与 40-account.js 各有一份 copyText，后者覆盖前者）
+    counts = {}
+    for m in re.finditer(r'^function\s+([A-Za-z_$][\w$]*)', js, re.M):
+        counts[m.group(1)] = counts.get(m.group(1), 0) + 1
+    for name, n in sorted(counts.items()):
+        if n > 1:
+            errors.append(f'函数重复定义 {n} 次: {name}（拼接后后定义会覆盖先定义）')
+
     if errors:
         print(f'[!] 前端自检失败，共 {len(errors)} 项：')
         for e in errors:

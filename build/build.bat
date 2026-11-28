@@ -60,6 +60,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\encrypt-resour
 if errorlevel 1 goto :encbad
 
 echo [5/6] compile single-file exe...
+rem compile source list: auto glob src\*.cs (no need to sync bat/csproj/check-build)
+pushd "%ROOT%"
+if exist "%TEMP%\nkhub-src.rsp" del /q "%TEMP%\nkhub-src.rsp"
+for %%f in (src\*.cs) do echo "src\%%~nxf">> "%TEMP%\nkhub-src.rsp"
 if exist "%OUT%" del /q "%OUT%"
 "%CSC%" /nologo /target:winexe /codepage:65001 /utf8output /optimize+ /out:"%OUT%" ^
  /resource:"%ROOT%\build\_enc\index.html",NkHub.ui.index.html ^
@@ -75,7 +79,8 @@ if exist "%OUT%" del /q "%OUT%"
  /r:System.Web.dll /r:System.Web.Extensions.dll ^
  /r:System.Security.dll ^
  /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll ^
- "%ROOT%\src\NkHub.cs" "%ROOT%\src\10-model.cs" "%ROOT%\src\20-xlsx.cs" "%ROOT%\src\30-net.cs" "%ROOT%\src\40-store.cs" "%ROOT%\src\45-catalog.cs" "%ROOT%\src\50-capture.cs" "%ROOT%\src\51-chest-msg.cs" "%ROOT%\src\52-chest-legacy.cs" "%ROOT%\src\53-shelf.cs" "%ROOT%\src\54-emit.cs" "%ROOT%\src\55-chat.cs" "%ROOT%\src\60-server.cs" "%ROOT%\src\65-modules.cs" "%ROOT%\src\70-tools.cs" "%ROOT%\src\80-window.cs" "%ROOT%\src\PackCrypto.cs" "%ROOT%\src\_BuildKey.cs" "%ROOT%\src\MiniSqlite.cs"
+ @"%TEMP%\nkhub-src.rsp"
+popd
 if errorlevel 1 goto :failed
 
 echo [6/7] cleanup intermediate files...
