@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1251,7 +1251,7 @@
   .shTitle{font:600 10.5px/1 Consolas,"Cascadia Mono",monospace;letter-spacing:.18em;
     text-transform:uppercase;color:var(--ink-3);white-space:nowrap}
   .hright{margin-left:auto;display:flex;align-items:center;gap:6px;width:auto;flex-direction:row}
-  .chip-status{display:inline-flex;align-items:center;gap:6px;font:600 9.5px/1 Consolas,monospace;
+  .chip-status{display:inline-flex;align-items:center;gap:6px;font:600 11px/1 Consolas,monospace;
     letter-spacing:.1em;color:var(--ok);border:1.5px solid currentColor;border-radius:3px;
     padding:4px 7px 3px;background:rgba(94,201,143,.06);transform:rotate(-1.2deg);white-space:nowrap;
     transition:color .25s,border-color .25s,background .25s}
@@ -1304,35 +1304,69 @@
   .side > .card:last-child{flex:none}
   .side .list{flex:1 1 auto;min-height:0;max-height:none;overscroll-behavior:contain}
 
-  /* ---------- 摘要带 ---------- */
+  /* ---------- 摘要带（台账排布：标签在左，大数右对齐，落在同一条竖线上） ---------- */
   .stats{gap:0;border-bottom:1px solid var(--rule);background:rgba(255,255,255,.012)}
-  .stat{display:flex;flex-direction:column;justify-content:center;padding:13px 16px 14px;
-    border-right:1px solid var(--rule-2);position:relative;transition:background .18s}
+  .stat{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;
+    align-items:baseline;column-gap:14px;row-gap:4px;
+    padding:12px 16px 11px;border-right:1px solid var(--rule-2);position:relative;
+    transition:background .18s}
   .stat:hover{background:rgba(255,255,255,.025)}
   .stats .stat:last-child{border-right:0}
   .stat:before{display:none}
-  .stat b{order:2;font:600 26px/1.15 Consolas,"Cascadia Mono",monospace;
-    color:var(--ink);letter-spacing:-.01em;text-shadow:none;font-variant-numeric:tabular-nums;
-    transition:color .18s}
+  .stat span{grid-column:1;grid-row:1;font:600 11px/1 Consolas,monospace;letter-spacing:.12em;
+    color:var(--ink-3);text-transform:uppercase;margin:0}
+  .stat b{grid-column:2;grid-row:1;justify-self:end;
+    font:600 26px/1.05 Consolas,"Cascadia Mono",monospace;
+    color:var(--ink);letter-spacing:-.01em;text-shadow:none;
+    font-variant-numeric:tabular-nums;transition:color .18s}
   .stat:hover b{color:var(--accent)}
-  .stat span{order:1;font:600 9.5px/1 Consolas,monospace;letter-spacing:.14em;
-    color:var(--ink-3);text-transform:uppercase;margin-bottom:7px}
-  .statSub{order:3;font:400 10.5px/1.4 Consolas,monospace;color:var(--ink-3);margin-top:5px}
+  .statSub{grid-column:1 / -1;grid-row:2;font:400 11px/1.4 Consolas,monospace;
+    color:var(--ink-3);margin:0;padding-top:5px;border-top:1px dashed var(--rule-2)}
   .statSub b{display:inline;font:inherit;color:var(--ok)}
+  /* 状态类是文字不是数字：缩字号、改正文字体，别跟等宽大数抢位置 */
+  #ckState{font:600 15px/1.2 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+    letter-spacing:0}
 
-  /* ---------- 表格 ---------- */
+  /* ---------- 印章（状态语义：方角、描边、等宽大写、微旋） ---------- */
+  .seal{display:inline-flex;align-items:center;gap:6px;flex:none;
+    padding:2px 8px 2px 6px;border:1px solid currentColor;border-radius:0;
+    font:600 11px/1.5 Consolas,"Cascadia Mono",monospace;
+    letter-spacing:.14em;text-transform:uppercase;
+    transform:rotate(-1.5deg);transform-origin:left center;color:var(--ink-3);opacity:.92}
+  .seal .dt{width:5px;height:5px;border-radius:50%;background:currentColor;flex:none}
+  .seal.on{color:var(--ok)}
+  .seal.on .dt{animation:nkSealPulse 2.6s ease-in-out infinite}
+  .seal.off{color:var(--ink-3);opacity:.55}
+  .seal.bad{color:var(--bad)}
+  .seal.bad .dt{animation:nkSealPulse 1.4s ease-in-out infinite}
+  @keyframes nkSealPulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+  /* ---------- 表格（账目体系：表头与区服表同款，行高统一 8px，虚线分隔） ---------- */
   table{font-size:12px;color:var(--ink)}
   thead th{position:sticky;top:0;z-index:2;background:rgba(23,28,34,.96);
     -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
-    color:var(--ink-3);font:600 9.5px/1.45 Consolas,monospace;letter-spacing:.11em;
+    color:var(--ink-3);font:600 11px/1.45 Consolas,monospace;letter-spacing:.12em;
     text-transform:uppercase;padding:9px 12px;border-bottom:1px solid var(--rule);white-space:nowrap}
   tbody td{padding:8px 12px;border-bottom:1px solid var(--rule-2);color:var(--ink);
     transition:background .12s}
   tbody tr:nth-child(even) td{background:transparent}
-  tbody tr:hover td{background:rgba(255,255,255,.035)}
-  tbody tr.sel td{background:rgba(230,180,92,.08);box-shadow:none}
+  tbody tr:hover td{background:rgba(255,255,255,.025)}
+  tbody tr.sel td{background:rgba(230,180,92,.08);box-shadow:inset 2px 0 0 var(--accent)}
+  /* 数字列：等宽 + 按位对齐，与账目式统计同一套 */
   .num,.mono{font-family:Consolas,"Cascadia Mono",monospace}
   .mono{color:var(--ink-2);font-size:11px}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  /* 表格里的状态：与区服表同一套印章 */
+  td .seal{transform:rotate(-1.2deg)}
+
+  /* ---------- 表单行（连点 / 百宝箱子工具共用）：标签在左、控件在右、虚线分隔 ---------- */
+  .setRow{padding:10px 0;border-bottom:1px solid var(--rule-2);align-items:flex-start}
+  .setRow:last-child{border-bottom:0}
+  .setRow .lab2{font:600 11px/1.6 Consolas,monospace;letter-spacing:.08em;
+    color:var(--ink-3);text-transform:uppercase;padding-top:6px}
+  .setRow .ctl{min-width:0}
+  .setRow .hint{color:var(--ink-3)}
+
 
   /* ---------- 控件 ---------- */
   .btn{border-radius:6px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.035);
@@ -1362,7 +1396,7 @@
   select option:checked{background:var(--accent);color:#191204}
   input[type=range]{accent-color:#b98f45;height:16px}
   input[type=checkbox]{accent-color:var(--ok)}
-  .lab{font:600 9.5px/1.4 Consolas,monospace;letter-spacing:.1em;color:var(--ink-3);
+  .lab{font:600 11px/1.4 Consolas,monospace;letter-spacing:.1em;color:var(--ink-3);
     text-transform:uppercase}
   .check{font-size:12px;color:var(--ink-2)}
   /* 聊天右栏里写死深色底的内联输入框，统一成暗色输入 */
@@ -1380,7 +1414,7 @@
   .seg button.on:after{content:"";position:absolute;left:9px;right:9px;bottom:-1px;height:2px;
     background:var(--accent);transform-origin:left;animation:nkUnderline .22s var(--ease)}
   .tag{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:4px;
-    color:var(--ink-2);font:600 9.5px/1 Consolas,monospace;letter-spacing:.08em;padding:2px 6px}
+    color:var(--ink-2);font:600 11px/1 Consolas,monospace;letter-spacing:.08em;padding:2px 6px}
   .tag.g{background:rgba(94,201,143,.1);border-color:rgba(94,201,143,.4);color:var(--ok)}
   .tag.purple{background:rgba(179,157,219,.1);border-color:rgba(179,157,219,.4);color:#c9b6ea}
   .tag.blue{background:rgba(127,166,217,.1);border-color:rgba(127,166,217,.4);color:#a9c6ee}
@@ -1406,6 +1440,21 @@
   .li.on{background:linear-gradient(90deg,rgba(230,180,92,.12),rgba(230,180,92,.02) 70%,transparent);
     border-color:var(--rule-2);box-shadow:none;font-weight:600}
   .li.on .t{color:var(--accent)}
+  /* v0.21：箱子列表按仓库区域分组的小标题 */
+  .rgHead{display:flex;align-items:center;gap:8px;padding:10px 8px 4px;
+    font:600 11px/1.4 "Microsoft YaHei",sans-serif;color:var(--ink-3);letter-spacing:.02em}
+  .rgHead b{margin-left:auto;font-weight:600;opacity:.75}
+
+
+  /* v0.21.3：背包页卡片 */
+  .bagGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+  .bagCard{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;
+    background:rgba(255,255,255,.03);border:1px solid var(--rule-2);border-radius:8px;min-width:0}
+  .bagCard:hover{background:rgba(255,255,255,.055);border-color:rgba(230,180,92,.28)}
+  .bagName{font:600 11px/1.45 "Microsoft YaHei",sans-serif;color:var(--text);
+    text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bagNum{font:400 10.5px/1.5 "Microsoft YaHei",sans-serif;color:var(--text-3)}
+  .bagNum .mono{opacity:.7}
   .empty{padding:44px 20px;color:var(--ink-3)}
   .empty .ic{background:rgba(255,255,255,.03);border:1px solid var(--rule);color:var(--ink-3);border-radius:6px}
   .hint{font-size:11px;color:var(--ink-2);line-height:1.8}
@@ -1416,20 +1465,46 @@
   .hhUser{font-size:14px;font-weight:700;color:var(--ink);letter-spacing:.02em}
   .hhUser .hhIcon{display:none}
   .hhMeta{font:400 10.5px/1.5 Consolas,monospace;color:var(--ink-3);margin-top:5px}
-  #srvRows{display:flex;flex-direction:column;gap:0;padding:6px 16px 10px;counter-reset:srv}
-  #srvRows .srvRow{flex:1 1 0;min-height:34px;border-bottom:1px solid var(--rule-2)}
-  .srvRow{padding:6px 0;gap:10px;counter-increment:srv;transition:background .14s}
+  /* 区服台账：真表（状态 / 区服 / 负荷 / 占比 / 在线），行高按数量自适应 */
+  #srvRows{display:block;padding:0}
+  #srvRows .srvRow{display:grid;
+    grid-template-columns:26px 70px minmax(96px,1fr) minmax(140px,1.6fr) 80px 72px;
+    align-items:center;column-gap:12px;min-height:34px;padding:0 16px;
+    border-bottom:1px solid var(--rule-2);transition:background .14s}
+  #srvRows .srvRow:last-child{border-bottom:0}
   .srvRow:hover{background:rgba(255,255,255,.025)}
-  .srvRow::before{content:counter(srv,decimal-leading-zero);flex:none;width:22px;
-    font:400 9.5px/1 Consolas,monospace;color:#5f6369;letter-spacing:.06em}
-  .srvName{width:88px;font-size:12px;color:var(--ink)}
-  .srvBar{height:4px;border-radius:0;background:rgba(255,255,255,.07);border:0}
-  .srvBar > i{border-radius:0;background:linear-gradient(90deg,#3a4f66,#5d7f9f);
+  /* 序号与占比交给 JS 输出真实元素，避免伪元素参与网格自动排布 */
+  .srvIdx{grid-column:1;justify-self:start;
+    font:400 11px/1 Consolas,monospace;color:#5f6369;letter-spacing:.06em}
+  .srvRow .seal{grid-column:2;justify-self:start}
+  .srvName{grid-column:3;width:auto;
+    font:500 12px/1.4 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:var(--ink);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .srvBar{grid-column:4;height:5px;border-radius:0;background:rgba(255,255,255,.06);border:0;
+    overflow:hidden;position:relative}
+  .srvBar > i{display:block;height:100%;border-radius:0;
+    background:linear-gradient(90deg,#3a4f66,#5d7f9f);
     transform-origin:left;animation:nkBar .5s var(--ease) backwards}
   .srvBar > i.off{background:#4a4e55}
-  .srvNum{width:58px;font:400 12px/1 Consolas,monospace;color:var(--ink)}
-  .srvDot{width:5px;height:5px;border-radius:50%;background:#4a4e55;box-shadow:none}
-  .srvDot.on{background:var(--ok);box-shadow:0 0 8px rgba(94,201,143,.5)}
+  .srvPct{grid-column:5;justify-self:end;
+    font:400 11px/1 Consolas,monospace;color:var(--ink-3);font-variant-numeric:tabular-nums}
+  .srvNum{grid-column:6;width:auto;justify-self:end;
+    font:500 12px/1 Consolas,monospace;color:var(--ink);font-variant-numeric:tabular-nums}
+  /* 表头 */
+  #srvHead{display:grid;
+    grid-template-columns:26px 70px minmax(96px,1fr) minmax(140px,1.6fr) 80px 72px;
+    align-items:center;column-gap:12px;padding:0 16px;height:26px;
+    border-bottom:1px solid var(--rule);
+    font:600 11px/1 Consolas,monospace;letter-spacing:.12em;color:var(--ink-3);text-transform:uppercase}
+  #srvHead .h2{grid-column:2;justify-self:start}
+  #srvHead .h3{grid-column:3}
+  #srvHead .h4{grid-column:4}
+  #srvHead .h5{grid-column:5;justify-self:end}
+  #srvHead .h6{grid-column:6;justify-self:end}
+  /* 空态：没有数据时给一行账目式说明，不空出一大片 */
+  .srvEmpty{display:flex;align-items:center;gap:10px;padding:16px;
+    font:400 11px/1.6 Consolas,monospace;color:var(--ink-3)}
+  .srvEmpty::before{content:"";width:2px;height:12px;background:var(--accent);opacity:.55;flex:none}
 
   /* ---------- 库存网格 ---------- */
   #aggCards{gap:0;grid-template-columns:repeat(auto-fill,minmax(142px,1fr))}
@@ -1449,49 +1524,65 @@
   .acBar i{background:var(--accent);border-radius:0}
   .acSub{color:var(--ink-3)}
 
-  /* ---------- 百宝箱 ---------- */
-  .toolGrid{gap:0;padding:0;border-top:1px solid var(--rule-2)}
-  .toolCard{border:0;border-right:1px solid var(--rule-2);border-bottom:1px solid var(--rule-2);
-    border-radius:0;background:transparent;min-height:340px;padding:34px 20px 26px;
-    transition:background .16s}
-  .toolCard:hover{background:rgba(255,255,255,.03);border-color:var(--rule-2);transform:none;
-    box-shadow:inset 0 0 0 1px rgba(230,180,92,.28)}
+  /* ---------- 百宝箱（账目行：图标 / 名称 / 说明 / 标签，与货架、区服同一套列逻辑） ---------- */
+  .toolGrid{display:block;gap:0;padding:0;border-top:1px solid var(--rule-2)}
+  .toolCard{display:grid;
+    grid-template-columns:40px minmax(120px,1fr) minmax(200px,2.4fr) 92px;
+    align-items:center;justify-content:start;column-gap:14px;padding:10px 2px;
+    border:0;border-bottom:1px solid var(--rule-2);border-radius:0;
+    background:transparent;min-height:0;overflow:visible;cursor:pointer;transition:background .14s}
+  .toolCard:last-child{border-bottom:0}
+  .toolCard:hover{background:rgba(255,255,255,.025);border-color:var(--rule-2);transform:none;
+    box-shadow:none}
   .toolCard:hover .tcName{color:var(--accent)}
-  .toolCard:active{transform:scale(.995);transition-duration:.06s}
+  .toolCard:active{transform:none;transition-duration:.06s}
   .toolCard:before{display:none}
-  .tcIcon{min-height:74px;margin-bottom:18px}
-  .tcImg{width:66px;height:66px;border-radius:6px;background:rgba(255,255,255,.03);
-    border:1px solid var(--rule);box-shadow:none;transition:transform .2s var(--ease)}
-  .toolCard:hover .tcImg{transform:translateY(-2px) scale(1.03)}
-  .tcName{color:var(--ink);font-size:14px;letter-spacing:.03em;transition:color .16s}
-  .tcDesc{color:var(--ink-2);font-size:11px;max-width:216px;min-height:3.2em}
-  .tcTag{color:var(--accent);border:1px solid rgba(230,180,92,.35);background:rgba(230,180,92,.06);
-    border-radius:4px;font:600 9.5px/1.4 Consolas,monospace;letter-spacing:.1em;
-    text-transform:uppercase;padding:2px 7px}
+  .tcIcon{width:40px;height:40px;min-height:0;margin:0;border-radius:0;
+    border:1px solid var(--rule);background:rgba(255,255,255,.03);
+    display:flex;align-items:center;justify-content:center;flex:none}
+  .tcImg{width:28px;height:28px;border-radius:0;background:none;
+    border:0;box-shadow:none;transition:none;image-rendering:pixelated}
+  .toolCard:hover .tcImg{transform:none}
+  .tcName{color:var(--ink);font-size:12px;letter-spacing:0;transition:color .16s;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tcDesc{color:var(--ink-3);font-size:11px;max-width:none;min-height:0;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tcTag{justify-self:end;color:var(--ink-3);border:1px solid var(--rule);background:none;
+    border-radius:0;font:600 11px/1.5 Consolas,monospace;letter-spacing:.1em;
+    text-transform:uppercase;padding:1px 7px}
+  .toolCard:hover .tcTag{color:var(--accent);border-color:rgba(230,180,92,.45)}
   .boxRec{border:1px solid var(--rule);border-radius:8px;margin-top:24px;
     background:rgba(94,201,143,.04)}
   .boxRecT{color:var(--ink)}
   .boxRecD{color:var(--ink-3)}
   #page-box > #boxHome{display:flex;flex:1 1 auto;min-height:0}
   #boxHome > .panel{flex:1;display:flex;flex-direction:column;min-height:0}
-  #boxHome .panel > div[style]{flex:1;display:flex;flex-direction:column;justify-content:flex-start;min-height:0}
+  /* 百宝箱首页内容区：纵向 flex + 可滚动，工具行按账目布局自上而下排 */
+  #boxHome .panel > div[style]{flex:1 1 auto;display:block;min-height:0;overflow:auto}
 
-  /* ---------- 弹窗 / 浮层 ---------- */
-  .modal.on{background:rgba(3,4,6,.68);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  /* ---------- 弹窗 / 浮层（账目体系：方角、纸面、无大阴影，表头同款） ---------- */
+  .modal.on{background:rgba(3,4,6,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
   .modal.on .modalBox{animation:nkModal .2s var(--ease)}
-  .modalBox{background:linear-gradient(180deg,#171c22,#12161b);border:1px solid rgba(255,255,255,.12);
-    border-radius:10px;box-shadow:0 40px 90px rgba(0,0,0,.72), inset 0 1px 0 rgba(255,255,255,.05)}
-  .modalBox .mh{padding:12px 16px;border-bottom:1px solid var(--rule);
-    background:linear-gradient(180deg,rgba(255,255,255,.04),transparent)}
-  .modalBox .mh h3{color:var(--ink);font-size:12px}
-  .modalBox .mh .sub{color:var(--ink-3)}
-  .modalBox .mh .x{color:var(--ink-3);border-radius:6px;transition:background .14s,color .14s}
+  .modalBox{background:var(--sheet);border:1px solid rgba(255,255,255,.14);
+    border-radius:0;box-shadow:0 24px 60px rgba(0,0,0,.66)}
+  .modalBox .mh{padding:10px 16px;border-bottom:1px solid var(--rule);
+    background:rgba(255,255,255,.02)}
+  .modalBox .mh h3{color:var(--ink);font:600 12px/1.5 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+    letter-spacing:.02em}
+  /* 标题前的金色栏头，与面板标题一致 */
+  .modalBox .mh h3::before{content:"";display:inline-block;width:2px;height:11px;
+    margin-right:8px;vertical-align:-1px;background:var(--accent);opacity:.75}
+  .modalBox .mh .sub{color:var(--ink-3);font:400 11px/1.5 Consolas,monospace}
+  .modalBox .mh .x{color:var(--ink-3);border-radius:0;transition:background .14s,color .14s}
   .modalBox .mh .x:hover{background:rgba(255,255,255,.08);color:var(--ink)}
-  .modalBox .mfoot{border-top:1px solid var(--rule)}
+  .modalBox .mfoot{border-top:1px solid var(--rule);background:rgba(255,255,255,.015)}
   .modalBox .mbody::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14)}
-  .toast{background:#161b21;border:1px solid rgba(230,180,92,.4);color:var(--accent);
-    border-radius:8px;box-shadow:0 18px 40px rgba(0,0,0,.6);
-    font:600 11.5px/1 "Microsoft YaHei",sans-serif;letter-spacing:.04em}
+  /* 弹窗里的表单行与列表也统一到账目线 */
+  .modalBox .setRow{border-bottom:1px solid var(--rule-2)}
+  .modalBox label{color:var(--ink-2)}
+  .toast{background:var(--sheet-2);border:1px solid rgba(230,180,92,.4);color:var(--accent);
+    border-radius:0;box-shadow:0 12px 30px rgba(0,0,0,.6);
+    font:600 11px/1.4 Consolas,"Cascadia Mono",monospace;letter-spacing:.06em}
 
   /* ---------- 滚动条 / 启动画面 ---------- */
   *::-webkit-scrollbar{width:10px;height:10px}
@@ -1617,6 +1708,11 @@
     color:var(--accent);border:1px solid rgba(230,180,92,.35);background:rgba(230,180,92,.08);
     font:600 10px/1.7 "Microsoft YaHei",sans-serif;transition:background .14s}
   .sfWset:hover{background:rgba(230,180,92,.2)}
+  /* v0.21：候选世界名表给的推测值（虚线提示，点一下可核对/登记） */
+  .sfWguess{margin-left:6px;padding:0 5px;border-radius:4px;cursor:pointer;white-space:nowrap;
+    color:var(--ink-3);border:1px dashed rgba(255,255,255,.22);background:transparent;
+    font:600 10px/1.7 "Microsoft YaHei",sans-serif}
+  .sfWguess:hover{color:var(--accent);border-color:rgba(230,180,92,.45);background:rgba(230,180,92,.08)}
 
   /* v0.20：具体属性（附魔 / 耐久 / 宝石），有一条就显示一行 */
   .sfAttr{display:flex;flex-wrap:wrap;gap:4px 6px;min-width:0}
@@ -1640,12 +1736,604 @@
     line-height:1.9}
   .sfEmpty b{color:var(--accent)}
 
+  /* ---------- 货架台账（v0.20.4）：卡片改账目行，与区服表同一套列逻辑 ---------- */
+  .sfLedger{display:block}
+  .sfHead{display:grid;
+    grid-template-columns:44px minmax(140px,1.4fr) minmax(150px,1.1fr) minmax(110px,.9fr) 80px minmax(160px,1.3fr) 96px;
+    align-items:center;column-gap:12px;padding:0 14px;height:26px;
+    border-bottom:1px solid var(--rule);
+    font:600 11px/1 Consolas,"Cascadia Mono",monospace;letter-spacing:.12em;
+    color:var(--ink-3);text-transform:uppercase}
+  .sfHead .h3{grid-column:3}
+  .sfHead .h4{grid-column:4}
+  .sfHead .h5{grid-column:5}
+  .sfHead .h6{grid-column:6}
+  .sfHead .h7{grid-column:7;justify-self:end}
+  .sfRow{display:grid;
+    grid-template-columns:44px minmax(140px,1.4fr) minmax(150px,1.1fr) minmax(110px,.9fr) 80px minmax(160px,1.3fr) 96px;
+    align-items:center;column-gap:12px;min-height:56px;padding:6px 14px;
+    border-bottom:1px solid var(--rule-2);transition:background .14s}
+  .sfRow:last-child{border-bottom:0}
+  .sfRow:hover{background:rgba(255,255,255,.025)}
+  .sfRow.sold{opacity:.72}
+  .sfRow.sold:hover{opacity:1}
+  .sfTile{width:38px;height:38px;flex:none;border:1px solid var(--rule);
+    border-radius:0;background:rgba(255,255,255,.03);
+    display:flex;align-items:center;justify-content:center;position:relative}
+  .sfTile .sfCnt{position:absolute;right:-4px;bottom:-4px;padding:0 3px;
+    background:var(--desk);border:1px solid var(--rule);border-radius:0;
+    font:700 10px/1.4 Consolas,monospace;color:var(--ink)}
+  .sfName{font:500 12px/1.35 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+    color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sfLoc{grid-column:3;display:flex;align-items:center;gap:5px;min-width:0;
+    font:400 11px/1.4 Consolas,monospace;color:var(--ink-3);padding:0;
+    background:none;border:0;border-radius:0}
+  .sfLoc b{color:var(--ink-2);font-weight:600}
+  .sfLoc .sfTxt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sfPrice{grid-column:4;display:flex;align-items:center;gap:4px;min-width:0;
+    font:500 12px/1 Consolas,monospace;color:var(--ink);
+    font-variant-numeric:tabular-nums}
+  .sfPrice.muted{color:var(--ink-3);font-weight:400}
+  .sfRow .seal{grid-column:5;justify-self:start}
+  .sfAttr{grid-column:6;display:flex;flex-wrap:wrap;gap:3px 5px;min-width:0}
+  .sfAttr span{font:400 11px/1.5 "Microsoft YaHei",sans-serif;color:var(--ink-3);
+    background:none;border:0;border-radius:0;padding:0;white-space:nowrap}
+  .sfAttr span:not(:last-child)::after{content:"·";margin-left:5px;color:#4a4e55}
+  .sfAttr span.en{color:#b9a2e6}
+  .sfAttr span.gem{color:#7cb3ff}
+  .sfAttr span.gemEff{color:#9fd0ff;font-family:Consolas,"Cascadia Mono",monospace}
+  .sfFoot{grid-column:7;display:flex;align-items:center;justify-content:flex-end;gap:8px;
+    font:400 11px/1.4 Consolas,monospace;color:var(--ink-3);white-space:nowrap}
+  .sfFoot button{background:none;border:0;padding:0;cursor:pointer;color:var(--ink-3);
+    font:inherit;white-space:nowrap;transition:color .14s}
+  .sfFoot button:hover{color:var(--bad)}
+
   html.mobile #page-shelf > #sfListPanel > #sfCards{padding:0 10px 10px}
   html.mobile .sfBar{padding:8px 10px}
   html.mobile .sfBar input[type=text]{flex:1 1 100%}
+  @media (max-width:980px){
+    .sfHead{display:none}
+    .sfRow{grid-template-columns:44px 1fr auto;
+      grid-template-areas:"tile name seal" "tile loc price" "attr attr attr" "foot foot foot";
+      row-gap:4px;min-height:0;padding:8px 10px}
+    .sfTile{grid-area:tile}
+    .sfName{grid-area:name}
+    .sfRow .seal{grid-area:seal;justify-self:end}
+    .sfLoc{grid-area:loc}
+    .sfPrice{grid-area:price;justify-self:end}
+    .sfAttr{grid-area:attr}
+    .sfFoot{grid-area:foot;justify-content:flex-start}
+  }
+
+  /* ============ v0.21：置顶浮窗（?mini=1）============ */
+  #miniRoot{display:none}
+  html.mini,html.mini body{height:100%;margin:0;overflow:hidden;background:#15171d}
+  html.mini body > *:not(#miniRoot){display:none!important}
+  html.mini #miniRoot{display:flex;flex-direction:column;height:100vh;
+    background:linear-gradient(180deg,rgba(24,26,32,.98),rgba(19,21,26,.98));
+    position:relative;z-index:1}
+  /* 主界面那层壁纸/模糊（body::before）在浮窗里会把内容糊掉，直接关掉 */
+  html.mini body::before{display:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .miniTop{display:flex;align-items:center;gap:6px;padding:7px 9px;
+    border-bottom:1px solid rgba(255,255,255,.07);flex:none}
+  .miniTop #miniQ{flex:1;min-width:0;height:30px;font-size:12px;padding:0 9px}
+  .miniDot{width:7px;height:7px;border-radius:50%;background:#5b6372;flex:none;
+    box-shadow:0 0 0 3px rgba(91,99,114,.16)}
+  .miniDot.on{background:#5fbf74;box-shadow:0 0 0 3px rgba(95,191,116,.18)}
+  .miniCnt{font-size:10px;color:var(--text-3);flex:none}
+  .miniList{flex:1;overflow:auto;overscroll-behavior:contain}
+  .miniRow{display:flex;gap:7px;padding:6px 9px;cursor:pointer;
+    border-bottom:1px solid rgba(255,255,255,.04)}
+  .miniRow:hover{background:rgba(255,255,255,.05)}
+  .miniRow .nm{font-size:11.5px;color:var(--text);line-height:1.4;word-break:break-all}
+  .miniRow .wh{font-size:10px;color:var(--text-3);line-height:1.5;margin-top:1px}
+  .miniEmpty{padding:24px 14px;text-align:center;color:var(--text-3);
+    font-size:11px;line-height:1.8}
+  .miniFoot{display:flex;align-items:center;gap:6px;padding:6px 9px;flex:none;
+    border-top:1px solid rgba(255,255,255,.07);font-size:10px;color:var(--text-3)}
+  .miniFoot .btn{height:26px;line-height:26px;font-size:11px;padding:0 10px}
+
+/* ===== 方案 D 注入开始 ===== */
+/* ==================== 视觉方案 D：瑞士格栅 ====================
+   白底 / 黑字 / 信号红 / 灰；字号 11·13·17·44；无圆角、无阴影、无渐变。
+   界面只用 4 色（底/墨/红/灰），宝石·附魔·传说·套装·在线这些「数据色」保留。
+   ============================================================ */
+:root{
+  --d-bg:#FFFFFF;   --d-bg-rgb:255 255 255;
+  --d-ink:#111111;  --d-ink-rgb:17 17 17;
+  --d-mute:#767676;
+  --d-accent:#E30613; --d-accent-rgb:227 6 19;
+  --d-fs1:11px; --d-fs2:13px; --d-fs3:17px; --d-fs4:44px;
+
+  --desk:var(--d-bg); --sheet:var(--d-bg); --sheet-2:var(--d-bg); --sheet-3:rgba(17,17,17,.04);
+  --ink:var(--d-ink); --ink-2:rgba(17,17,17,.74); --ink-3:var(--d-mute);
+  --rule:rgba(17,17,17,.14); --rule-2:rgba(17,17,17,.08);
+  --accent:var(--d-accent); --accent-2:rgba(227,6,19,.10); --accent-3:rgba(227,6,19,.5);
+  --radius:0; --shadow:none; --ease:cubic-bezier(.7,0,.3,1);
+  --gold:var(--d-ink); --gold-2:var(--d-mute); --gold-3:rgba(17,17,17,.22);
+  --text:var(--d-ink); --text-2:rgba(17,17,17,.74); --text-3:var(--d-mute);
+  --line:rgba(17,17,17,.14); --line-2:rgba(17,17,17,.24);
+  --ok:#2E7D32; --bad:var(--d-accent); --info:#1B4FD8;
+  --green-1:#2E7D32; --green-2:#256B29; --green-3:#1D5421;
+  --purple:#6B2FA0; --blue:#1B4FD8; --red:var(--d-accent);
+}
+html[data-theme="dark"]{
+  --d-bg:#0E0E0E;   --d-bg-rgb:14 14 14;
+  --d-ink:#F2F2F2;  --d-ink-rgb:242 242 242;
+  --d-mute:#8A8A8A;
+  --sheet-3:rgba(242,242,242,.05);
+  --ink-2:rgba(242,242,242,.74); --ink-3:var(--d-mute);
+  --rule:rgba(242,242,242,.16); --rule-2:rgba(242,242,242,.09);
+  --gold-3:rgba(242,242,242,.22);
+  --text-2:rgba(242,242,242,.74); --text-3:var(--d-mute);
+  --line:rgba(242,242,242,.16); --line-2:rgba(242,242,242,.26);
+  --ok:#5EC98F; --info:#7FB0FF;
+  --green-1:#5EC98F; --green-2:#4FB47C; --green-3:#3F9468;
+  --purple:#C792EA; --blue:#7FB0FF;
+}
+
+body{
+  background-color:var(--d-bg)!important;
+  background-image:none!important;
+  color:var(--d-ink);
+  font-family:"Helvetica Neue",Arial,"Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+  font-size:var(--d-fs2);
+  font-variant-numeric:tabular-nums;
+}
+body::before{display:none!important}
+::selection{background:var(--d-accent);color:var(--d-bg)}
+:focus-visible{outline:2px solid var(--d-accent);outline-offset:2px}
+
+/* ---------- 左侧工作栏 ---------- */
+header{
+  width:176px;padding:0;gap:0;align-items:stretch;
+  background:var(--d-bg);border-right:1px solid var(--rule);box-shadow:none;
+}
+.brand{
+  flex-direction:column;align-items:flex-start;gap:2px;text-align:left;
+  padding:22px 20px 16px;border-bottom:1px solid var(--rule);
+  font:900 var(--d-fs3)/1 "Helvetica Neue",Arial,"Microsoft YaHei UI",sans-serif;
+  letter-spacing:-.01em;color:var(--d-ink);
+}
+.brand .dot{display:none}
+.brand::after{content:"奶块中枢 · 2026-1126";display:block;margin-top:4px;
+  font:400 var(--d-fs1)/1.4 Consolas,monospace;letter-spacing:.08em;color:var(--d-mute)}
+nav{padding:10px 0;gap:0}
+#nav .navPill{display:none!important}
+nav button{
+  flex-direction:row;justify-content:flex-start;align-items:baseline;gap:10px;
+  padding:10px 20px;border:0;border-radius:0;color:var(--d-ink);
+  font:400 var(--d-fs2)/1.4 inherit;letter-spacing:0;
+  transition:background-color .16s linear;
+}
+nav button::before{
+  content:"";width:18px;height:auto;flex:none;
+  -webkit-mask:none;mask:none;background:none;opacity:1;transform:none;filter:none;
+  font:400 var(--d-fs1)/1 Consolas,monospace;letter-spacing:.06em;color:var(--d-mute);
+}
+#nav button[data-tab="home"]::before{content:"01"}
+#nav button[data-tab="acc"]::before{content:"02"}
+#nav button[data-tab="chest"]::before{content:"03"}
+#nav button[data-tab="shelf"]::before{content:"05"}
+#nav button[data-tab="chat"]::before{content:"06"}
+#nav button[data-tab="digboost"]::before{content:"07"}
+#nav button[data-tab="box"]::before{content:"08"}
+nav button:hover{background:rgb(var(--d-ink-rgb) / 4%);color:var(--d-ink)}
+nav button.on{
+  background:none;color:var(--d-ink);border:0;animation:none;
+  font-weight:900;
+}
+#nav button.on::before{color:var(--d-accent)}
+#nav button.on:after{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:2px;height:auto;
+  background:var(--d-accent);box-shadow:none;border-radius:0;
+  animation:nkBarIn .2s var(--ease);
+}
+nav button:active{transform:none}
+@keyframes nkBarIn{from{transform:scaleY(.3);opacity:0}to{transform:none;opacity:1}}
+
+/* ---------- 主区与页头 ---------- */
+.shell{grid-template-columns:272px minmax(0,1fr);gap:0;padding:0;
+  background:var(--d-bg)}
+main{
+  background:var(--d-bg);box-shadow:none;border-radius:0;gap:0;
+  padding:0 32px 0 28px;
+}
+.sheetHead{
+  min-height:auto;padding:30px 0 18px;border-bottom:0;background:none;
+  border-radius:0;align-items:flex-end;gap:20px;
+}
+.shTitle{
+  font:900 clamp(26px,2.6vw,44px)/1 "Helvetica Neue",Arial,"Microsoft YaHei UI",sans-serif;
+  letter-spacing:-.02em;text-transform:none;color:var(--d-ink);white-space:nowrap;
+}
+.hright{align-items:center;gap:14px}
+.hbtn{
+  font:400 var(--d-fs2)/1 inherit;letter-spacing:0;color:var(--d-ink);
+  border:1px solid rgb(var(--d-ink-rgb) / 25%);border-radius:0;
+  padding:7px 12px;background:none;
+}
+.hbtn:hover{background:var(--d-ink);color:var(--d-bg);border-color:var(--d-ink);transform:none}
+.hbtn:active{transform:none}
+.hbtn.on{background:var(--d-ink);color:var(--d-bg);border-color:var(--d-ink)}
+.hbtn.gemHiBtn{color:var(--d-ink);border-color:rgb(var(--d-ink-rgb) / 25%);background:none}
+.hbtn.gemHiBtn:hover{background:var(--d-ink);color:var(--d-bg)}
+
+/* 状态：方点 + 小字，不再用印章/旋转 */
+.chip-status{
+  font:400 var(--d-fs1)/1 Consolas,monospace;letter-spacing:.12em;color:var(--d-ink);
+  border:0;background:none;padding:0;transform:none;gap:7px;
+}
+.chip-status i{width:8px;height:8px;border-radius:0;background:var(--d-accent);
+  animation:nkSqBlink 2s steps(2,end) infinite}
+.chip-status.bad i{background:var(--d-accent);animation-duration:1s}
+@keyframes nkSqBlink{0%,60%{opacity:1}61%,100%{opacity:.15}}
+.seal{border-radius:0;transform:none;font:400 var(--d-fs1)/1.5 Consolas,monospace;
+  padding:0;border:0;letter-spacing:.12em}
+.seal .dt{border-radius:0;width:6px;height:6px}
+.seal.on{color:var(--d-ink)}
+.seal.on .dt{background:var(--d-accent);animation:nkSqBlink 2s steps(2,end) infinite}
+
+/* ---------- 更多菜单：4 组 13 项 ---------- */
+.moreWrap{position:relative;width:auto}
+.moreMenu{
+  left:auto;right:0;top:calc(100% + 12px);min-width:352px;
+  background:var(--d-bg);border:1px solid rgb(var(--d-ink-rgb) / 20%);border-radius:0;
+  padding:12px 0 8px;box-shadow:none;animation:nkMenuIn .16s linear;
+}
+@keyframes nkMenuIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.moreMenu .mhd{
+  display:flex;align-items:center;gap:9px;padding:6px 16px 7px;
+  font:400 var(--d-fs1)/1 Consolas,monospace;letter-spacing:.2em;color:var(--d-mute);
+}
+.moreMenu .mhd::after{content:"";flex:1;height:1px;background:var(--rule)}
+.moreMenu .mi{
+  color:var(--d-ink);font-size:var(--d-fs2);padding:8px 16px;border-radius:0;
+  display:flex;align-items:baseline;gap:10px;transition:background-color .12s linear;
+}
+.moreMenu .mi .no{
+  font:400 var(--d-fs1)/1 Consolas,monospace;color:var(--d-mute);width:16px;flex:none;
+}
+.moreMenu .mi .tail{
+  margin-left:auto;font:400 var(--d-fs1)/1 Consolas,monospace;color:var(--d-mute);letter-spacing:.02em;
+}
+.moreMenu .mi:hover{background:rgb(var(--d-ink-rgb) / 5%);color:var(--d-ink)}
+.moreMenu .mi:hover .no{color:var(--d-accent)}
+.moreMenu .mi .ico{display:none}
+.moreMenu .sep{height:1px;background:var(--rule-2);margin:8px 16px}
+
+/* ---------- 页面 / 面板：一条细线，不要卡片 ---------- */
+.card,.panel,.stat{background:transparent;border:0;border-radius:0;box-shadow:none}
+.page{padding:18px 0 0}
+.page > .panel{border-top:1px solid var(--rule)}
+.panel .ph{border-bottom:1px solid var(--rule);background:none;padding:10px 0}
+.panel .ph h3{font:900 var(--d-fs3)/1.2 inherit;color:var(--d-ink);letter-spacing:-.01em}
+.panel .ph h3::before{width:2px;height:13px;border-radius:0;background:var(--d-accent);
+  box-shadow:none;margin-right:9px}
+.panel .ph .sub{font:400 var(--d-fs1)/1.4 Consolas,monospace;color:var(--d-mute)}
+.card .hd{background:none;border-bottom:1px solid var(--rule);
+  font:900 var(--d-fs2)/1.3 inherit;color:var(--d-ink)}
+
+/* 侧栏 */
+.side{height:100%;gap:0;border-right:1px solid var(--rule);padding-right:0}
+.side > .card{background:none;border:0;border-radius:0;box-shadow:none}
+.side > .card + .card{border-top:1px solid var(--rule)}
+
+/* ---------- 摘要带 ---------- */
+.stats{background:none;border-bottom:1px solid var(--rule)}
+.stat{padding:14px 18px 13px;border-right:1px solid var(--rule-2)}
+.stat span{font:400 var(--d-fs1)/1 Consolas,monospace;letter-spacing:.14em;color:var(--d-mute);
+  text-transform:none}
+.stat b{font:900 clamp(20px,1.75vw,28px)/1 "Helvetica Neue",Arial,"Microsoft YaHei UI",sans-serif;
+  letter-spacing:-.03em;color:var(--d-ink)}
+.stat:hover b{color:var(--d-ink)}
+.stat:hover{background:rgb(var(--d-ink-rgb) / 3%)}
+.statSub{font:400 var(--d-fs1)/1.4 Consolas,monospace;color:var(--d-mute);
+  border-top:1px solid var(--rule-2);padding-top:6px;margin-top:6px}
+.statSub b{font:inherit;color:var(--d-ink)}
+
+/* ---------- 控件 ---------- */
+input[type=text],input[type=number],input[type=password],select{
+  background:none;border:0;border-bottom:1px solid rgb(var(--d-ink-rgb) / 25%);
+  border-radius:0;box-shadow:none;color:var(--d-ink);
+  font:400 var(--d-fs2)/1.4 inherit;padding:6px 2px;
+}
+input:focus,select:focus{border-color:var(--d-accent);outline:none;box-shadow:none}
+.btn{
+  border-radius:0;border:1px solid rgb(var(--d-ink-rgb) / 25%);
+  background:none;color:var(--d-ink);
+  font:400 var(--d-fs2)/1 inherit;padding:7px 12px;box-shadow:none;
+  transition:background-color .12s linear,color .12s linear,border-color .12s linear;
+}
+.btn:hover{background:var(--d-ink);color:var(--d-bg);border-color:var(--d-ink)}
+.btn.primary{background:var(--d-ink);color:var(--d-bg);border-color:var(--d-ink)}
+.btn.primary:hover{background:var(--d-accent);border-color:var(--d-accent);color:#fff}
+.btn.danger{color:var(--d-accent);border-color:var(--d-accent);background:none}
+.btn.danger:hover{background:var(--d-accent);color:#fff}
+.btn.mini{font-size:var(--d-fs1);padding:5px 9px;letter-spacing:.04em}
+
+/* ---------- 表格 ---------- */
+table{border-collapse:collapse}
+th{
+  font:400 var(--d-fs1)/1.3 Consolas,monospace;letter-spacing:.14em;color:var(--d-mute);
+  background:var(--d-bg);border-bottom:1px solid var(--rule);text-transform:none;
+}
+td{border-bottom:1px solid var(--rule-2)}
+tbody tr:hover{background:rgb(var(--d-ink-rgb) / 4%)}
+.mono,.num{font-family:Consolas,"Cascadia Mono",monospace;font-variant-numeric:tabular-nums}
+
+/* ---------- 全仓聚合卡片 → 线格 ---------- */
+#aggCards{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(186px,1fr));
+  gap:0;background:none;
+  border-top:1px solid var(--rule);border-left:1px solid var(--rule);
+}
+.aggCard{
+  position:relative;background:var(--d-bg);border:0;
+  border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);
+  border-radius:0;box-shadow:none;padding:13px 14px 12px;
+  transition:background-color .14s linear;
+}
+.aggCard::before{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--d-accent);
+  transform:scaleY(0);transform-origin:top;transition:transform .18s var(--ease);
+}
+.aggCard:hover{background:rgb(var(--d-ink-rgb) / 4%);transform:none;box-shadow:none}
+.aggCard:hover::before{transform:scaleY(1)}
+.aggCard .acTop{float:right;margin:0}
+.aggCard .acName{font:700 var(--d-fs2)/1.25 inherit;color:var(--d-ink)}
+.aggCard .acNum{font:900 var(--d-fs3)/1 inherit;color:var(--d-ink);letter-spacing:-.02em}
+.aggCard .acSub{font:400 var(--d-fs1)/1.4 Consolas,monospace;color:var(--d-mute)}
+
+/* ---------- 弹窗 ---------- */
+.modal{background:rgb(var(--d-ink-rgb) / 24%)}
+.modalBox{
+  background:var(--d-bg);border:1px solid rgb(var(--d-ink-rgb) / 20%);
+  border-radius:0;box-shadow:none;
+}
+.modal .mh{border-bottom:1px solid var(--rule);padding:18px 22px 14px}
+.modal .mh h3{font:900 var(--d-fs3)/1.2 inherit;color:var(--d-ink)}
+.modal .mh .x{color:var(--d-mute)}
+.modal .mh .x:hover{color:var(--d-ink)}
+.modal .mfoot{border-top:1px solid var(--rule)}
+
+/* ---------- 启动画面 ---------- */
+/* 2026-11-29：改成「等 init 真正完成」——阶段文案与百分比由 99-init.js 的 bootStage() 写，
+   就绪后加 .ready 才播放黑带揭露 / 大字 / 扫线；不再用固定 2.2 秒的假进度。
+   初始状态四条黑带铺满 = 全黑，正好接住原生启动画面（黑底 / 红字）的切换。 */
+#splash{
+  background:var(--d-bg);gap:0;transition:opacity .24s linear,visibility .24s;overflow:hidden;
+  animation:nkSpFallback .3s 9s forwards;   /* 兜底：JS 挂了 9 秒后也要让出界面 */
+}
+@keyframes nkSpFallback{to{opacity:0;visibility:hidden}}
+#splash .spBand{
+  position:absolute;left:0;right:0;height:25%;background:var(--d-ink);top:0;
+}
+#splash .spBand:nth-child(1){top:0}
+#splash .spBand:nth-child(2){top:25%}
+#splash .spBand:nth-child(3){top:50%}
+#splash .spBand:nth-child(4){top:75%}
+#splash.ready .spBand{animation:nkBandOut .34s cubic-bezier(.7,0,.3,1) forwards}
+#splash.ready .spBand:nth-child(1){animation-delay:0s}
+#splash.ready .spBand:nth-child(2){animation-delay:.07s}
+#splash.ready .spBand:nth-child(3){animation-delay:.14s}
+#splash.ready .spBand:nth-child(4){animation-delay:.21s}
+@keyframes nkBandOut{to{transform:translateY(-110vh)}}
+#splash .spCount{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font:900 var(--d-fs4)/1 "Helvetica Neue",Arial,sans-serif;color:var(--d-accent);
+  letter-spacing:-.03em;
+}
+#splash.ready .spCount{animation:nkSpCountOut .2s linear forwards}
+@keyframes nkSpCountOut{to{opacity:0}}
+#splash .spStage{
+  position:absolute;left:0;right:0;bottom:9%;text-align:center;
+  font:400 var(--d-fs1)/1.4 Consolas,"Microsoft YaHei",monospace;
+  letter-spacing:.18em;color:#8A8A8A;
+}
+#splash.ready .spStage{animation:nkSpCountOut .16s linear forwards}
+#splash .spWord{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font:900 var(--d-fs3)/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:.34em;
+  color:var(--d-ink);opacity:0;
+}
+#splash.ready .spWord{animation:nkSpWord .3s .42s cubic-bezier(.2,.8,.25,1) forwards}
+@keyframes nkSpWord{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#splash .spLine{
+  position:absolute;left:0;right:0;top:0;height:1px;background:var(--d-ink);
+  opacity:0;
+}
+#splash.ready .spLine{animation:nkSpLine .28s .62s linear forwards}
+@keyframes nkSpLine{0%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(100vh)}}
+#splash .spLogo,#splash .spName,#splash .spSub,#splash .spBar{display:none!important}
+
+/* 黑白底擦除 */
+#nkWipe{
+  position:fixed;inset:0;z-index:9998;pointer-events:none;background:#FFFFFF;
+  transform:translateX(101%);
+}
+#nkWipe.in{transform:translateX(0);transition:transform .18s cubic-bezier(.7,0,.3,1)}
+#nkWipe.out{transform:translateX(-101%);transition:transform .18s cubic-bezier(.7,0,.3,1)}
+
+/* 设置面板（沿用 .modal 结构，位置改成右侧整高） */
+#setModal.on{align-items:stretch;justify-content:flex-end}
+#setModal .modalBox{
+  width:480px!important;max-width:92vw;height:100%;max-height:none;
+  border:0;border-left:1px solid rgb(var(--d-ink-rgb) / 20%);
+  animation:nkPanelIn .32s cubic-bezier(.7,0,.3,1);
+}
+@keyframes nkPanelIn{from{transform:translateX(100%)}to{transform:none}}
+#setModal .mbody{padding:0 26px}
+#setModal .setRow{
+  display:flex;align-items:flex-start;gap:18px;padding:13px 0;
+  border-bottom:1px solid var(--rule-2);
+}
+#setModal .setRow .lab2{width:118px;flex:none;font-size:var(--d-fs2);padding-top:3px;color:var(--d-ink)}
+#setModal .setRow .ctl{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#setModal .setGrp{
+  display:flex;align-items:center;gap:9px;margin:22px 0 4px;
+  font:400 var(--d-fs1)/1 Consolas,monospace;letter-spacing:.2em;color:var(--d-mute);
+}
+#setModal .setGrp b{font-weight:400;color:var(--d-ink);letter-spacing:.14em}
+#setModal .setGrp::after{content:"";flex:1;height:1px;background:var(--rule)}
+#setModal .hint{font:400 var(--d-fs1)/1.5 inherit;color:var(--d-mute);width:100%;margin-top:4px}
+#nkThemeSeg{border:1px solid rgb(var(--d-ink-rgb) / 25%);border-radius:0;background:none;display:flex;gap:1px;width:150px}
+#nkThemeSeg button{border:0;background:none;color:var(--d-ink);border-radius:0;
+  font-size:var(--d-fs1);letter-spacing:.1em;padding:7px 0;flex:1;box-shadow:none}
+#nkThemeSeg button.on{background:var(--d-ink);color:var(--d-bg)}
+#setModal .switchRow{font-size:var(--d-fs2);color:var(--d-ink)}
+#setModal .setFoot{border-top:1px solid var(--rule);padding:14px 26px 18px;display:flex;gap:10px;justify-content:flex-end}
+#setModal .modalBox .mfoot{display:none}
+
+@media (prefers-reduced-motion:reduce){
+  #splash,#splash *,#splash *::before{animation-duration:.001ms!important;animation-delay:0ms!important}
+}
+
+
+/* ---------- 浅色底修正：数据色加深 / 次级文字提对比 / 灰块改细线 ---------- */
+html[data-theme="light"]{
+  --d-mute:#5F5F5F;
+  --ink-2:rgba(17,17,17,.82); --text-2:rgba(17,17,17,.82);
+}
+html[data-theme="light"] .enlist,
+html[data-theme="light"] .meta.en{color:#8A5A00}
+html[data-theme="light"] .gemname,
+html[data-theme="light"] .lgEnch,
+html[data-theme="light"] .isWhy{color:#1746B8}
+html[data-theme="light"] .gchap{color:#1746B8;background:rgba(27,79,216,.07);border-color:rgba(27,79,216,.3)}
+html[data-theme="light"] .meta.fairy{color:#B34700}
+html[data-theme="light"] .meta.dur.mid{color:#8A5A00}
+html[data-theme="light"] .meta.dur.low,
+html[data-theme="light"] .meta.needap{color:#C4101B}
+html[data-theme="light"] .durbar{background:rgba(17,17,17,.14)}
+html[data-theme="light"] .durbar i{background:#2E7D32}
+html[data-theme="light"] .meta.dur.mid .durbar i{background:#8A5A00}
+html[data-theme="light"] .meta.dur.low .durbar i{background:#C4101B}
+html[data-theme="light"] .lgTable td,
+html[data-theme="light"] .lgTable th{color:var(--d-ink)}
+/* 「最近一次变动」：原来是深色半透明块，白底上是一块灰 —— 改成左侧红条 + 细线 */
+#chestChange{
+  background:none!important;border:0!important;border-left:2px solid var(--d-accent)!important;
+  border-radius:0!important;margin:0 0 10px!important;padding:10px 0 10px 12px!important;
+}
+
+/* ---------- 窄窗适配 ---------- */
+@media (max-width:1180px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .stats .stat:nth-child(2n){border-right:0}
+  .stats .stat:nth-child(-n+2){border-bottom:1px solid var(--rule-2)}
+  .sheetHead{flex-wrap:wrap;gap:12px}
+  .shTitle{white-space:normal}
+}
+@media (max-width:900px){
+  .stats{grid-template-columns:1fr}
+  .stats .stat{border-right:0;border-bottom:1px solid var(--rule-2)}
+}
+
+/* ---------- 原生控件的渲染主题（下拉列表 / datalist / 滚动条跟随主题） ---------- */
+html[data-theme="light"]{color-scheme:light}
+html[data-theme="dark"]{color-scheme:dark}
+select{
+  background:var(--d-bg)!important;color:var(--d-ink)!important;
+  border:0!important;border-bottom:1px solid rgb(var(--d-ink-rgb) / 25%)!important;
+  border-radius:0!important;box-shadow:none!important;
+  padding:6px 2px!important;font-size:var(--d-fs2)!important;
+}
+select:focus{background:var(--d-bg)!important;border-bottom-color:var(--d-accent)!important}
+select option{background:var(--d-bg);color:var(--d-ink)}
+
+/* ---------- 账号编辑：居中弹窗 → 右拉抽屉 ---------- */
+#accEditor.on{align-items:stretch;justify-content:flex-end}
+#accEditor .modalBox{
+  width:560px!important;max-width:94vw;height:100%;max-height:none;
+  border:0;border-left:1px solid rgb(var(--d-ink-rgb) / 20%);
+  animation:nkPanelIn .32s cubic-bezier(.7,0,.3,1);
+}
+#accEditor .mbody{overflow:auto;padding:18px 26px 8px}
+#accEditor .mfoot{
+  padding:14px 26px 18px;border-top:1px solid var(--rule);
+  display:flex;gap:10px;justify-content:flex-end;
+}
+#accEditor .edgrid{grid-template-columns:1fr 1fr;gap:0 22px}
+#accEditor .edgrid label span{font-size:var(--d-fs1);letter-spacing:.06em;color:var(--d-mute)}
+
+select{
+  -webkit-appearance:none;appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='6'%3E%3Cpath d='M0 0h9L4.5 6z' fill='%23767676'/%3E%3C/svg%3E")!important;
+  background-repeat:no-repeat!important;
+  background-position:right 4px center!important;
+  background-size:9px 6px!important;
+  padding-right:18px!important;
+}
+
+/* ---------- 风险层确认页：按钮不再被全局 width:100% 撑成两半 ---------- */
+#dbGate .btn{width:auto;flex:0 0 auto;min-width:132px;justify-content:center}
+#dbGate .ntWarn{font-size:var(--d-fs3);line-height:1.85}
+#dbGate .ntWarn b{font-size:var(--d-fs3)}
+#dbGate .ntWarn ul{margin:10px 0 0 20px;padding:0}
+#dbGate .ntWarn li{margin-bottom:6px}
+#dbGate .switchRow{font-size:var(--d-fs2)}
+#dbGate .switchRow input{width:16px;height:16px;accent-color:var(--d-accent)}
+
+/* 风险说明标题：红底上加深，保证可读 */
+#dbGate .ntWarn b{color:#A8000B}
+html[data-theme="dark"] #dbGate .ntWarn b{color:#FF9A9A}
+html[data-theme="dark"] #dbGate .ntWarn{background:rgba(227,6,19,.10)}
+
+/* 风险层两个按钮：统一尺寸（宽/高/内边距），禁用态改成淡墨而不是灰块 */
+#dbGate .btn{
+  width:156px!important;min-width:156px;height:40px;padding:0 18px!important;
+  display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
+  font-size:var(--d-fs2);
+}
+#dbGate .btn[disabled],#dbGate .btn.primary[disabled]{
+  background:rgb(var(--d-ink-rgb) / 10%)!important;color:var(--d-mute)!important;
+  border-color:transparent!important;cursor:not-allowed;
+}
+html[data-theme="dark"] #dbGate .btn[disabled]{background:rgb(var(--d-ink-rgb) / 14%)!important}
+
+/* ---------- v0.23.00 命令面板 ---------- */
+#cmdk{position:fixed;inset:0;z-index:10000;display:none;align-items:flex-start;justify-content:center;
+  padding-top:12vh;background:rgba(0,0,0,.42);backdrop-filter:blur(3px)}
+#cmdk.on{display:flex}
+#cmdkBox{width:640px;max-width:92vw;max-height:70vh;display:flex;flex-direction:column;
+  background:var(--d-bg);border:1px solid rgb(var(--d-ink-rgb) / 22%);
+  box-shadow:0 24px 80px rgba(0,0,0,.32)}
+#cmdkInput{border:0;border-bottom:1px solid var(--rule);background:transparent;color:var(--d-ink);
+  padding:15px 18px;font-size:15px;outline:none;width:100%;box-sizing:border-box}
+#cmdkInput::placeholder{color:var(--d-mute)}
+#cmdkList{overflow:auto;padding:5px 0}
+#cmdkList .ck{display:flex;align-items:center;gap:10px;padding:9px 18px;cursor:pointer;font-size:13px;color:var(--d-ink)}
+#cmdkList .ck.on{background:rgb(var(--d-ink-rgb) / 7%)}
+#cmdkList .ck.on .ckN{color:var(--d-accent)}
+#cmdkList .ckL{width:44px;flex:none;font:600 10px/1 Consolas,monospace;letter-spacing:.14em;color:var(--d-mute)}
+#cmdkList .ckN{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cmdkList .ckS{flex:none;max-width:44%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:11px;color:var(--d-mute)}
+#cmdkList .ckEmpty{padding:26px 18px;text-align:center;font-size:12px;color:var(--d-mute)}
+#cmdkFoot{display:flex;gap:16px;padding:8px 18px;border-top:1px solid var(--rule);
+  font:400 10.5px/1.6 Consolas,monospace;letter-spacing:.08em;color:var(--d-mute)}
+
+/* v0.23.00：长列表离屏不渲染（箱子聚合卡 / 图鉴格 / 侧栏箱列表） */
+.aggCard, .catItem, #sideList .li{content-visibility:auto;contain-intrinsic-size:auto 96px}
 </style>
 </head>
 <body>
+
+<!-- v0.21：置顶浮窗模式（?mini=1）——只有搜索框和结果，给 Ctrl+Shift+S 的迷你窗用 -->
+<div id="miniRoot">
+  <div class="miniTop">
+    <span class="miniDot" id="miniDot" title="抓包状态"></span>
+    <input type="text" id="miniQ" placeholder="搜物品 / 宝石 / 附魔">
+    <span class="miniCnt mono" id="miniCount"></span>
+  </div>
+  <div class="miniList" id="miniList">
+    <div class="miniEmpty">输入物品名 / 宝石 / 附魔<br>结果显示在哪个箱子</div>
+  </div>
+  <div class="miniFoot">
+    <span class="mono" id="miniHint">Esc 收起 · Ctrl+Shift+S · Ctrl+Shift+C 搜索</span>
+  </div>
+</div>
 
 <header>
   <div class="brand"><span class="dot"></span>奶块中枢</div>
@@ -1654,18 +2342,19 @@
     <button data-tab="home" class="on">总览</button>
     <button data-tab="acc">账号管理</button>
     <button data-tab="chest">箱子内容</button>
-    <button data-tab="shelf">货架</button>
+        <button data-tab="shelf">货架</button>
     <button data-tab="chat">聊天分析</button>
-    <button data-tab="clicker">连点</button>
+    <button data-tab="digboost">风险层</button>
     <button data-tab="box">百宝箱</button>
   </nav>
 </header>
 
 <div id="splash">
-  <img class="spLogo" src="/icon/items_christmas_fix_table.png" alt="">
-  <div class="spName">奶块中枢</div>
-  <div class="spSub">N K H U B</div>
-  <div class="spBar"><i></i></div>
+  <div class="spBand"></div><div class="spBand"></div><div class="spBand"></div><div class="spBand"></div>
+  <div class="spCount">0</div>
+  <div class="spStage">正在启动…</div>
+  <div class="spWord">NKHUB</div>
+  <div class="spLine"></div>
 </div>
 
 <div class="shell">
@@ -1695,29 +2384,36 @@
 
   <main>
     <div class="sheetHead">
-      <div class="shTitle">NKHUB · 本机工作单</div>
+      <div class="shTitle">本机数据</div>
       <div class="hright">
         <div class="chip-status" id="srvChip"><i></i><span id="srvState">连接中…</span></div>
         <div class="chip-status" id="liveChip" title="实时推送通道（绿色=已连接，开箱瞬间刷新）"><i></i><span id="liveState">实时·连接中</span></div>
+        <div class="hbtn" id="btnCmdk" title="搜索物品 / 箱子 / 账号 / 页面（Ctrl+K）">搜索</div>
         <div class="hbtn" id="btnSettings">设置</div>
         <div class="moreWrap">
           <div class="hbtn" id="btnMore">更多</div>
           <div class="moreMenu" id="moreMenu">
-            <div class="mi" data-act="notice"><span class="ico">📢</span>启动公告</div>
-            <div class="mi" data-act="doc"><span class="ico">📖</span>使用说明</div>
-            <div class="sep"></div>
-            <div class="mi" data-act="envcheck"><span class="ico">🩺</span>环境检测</div>
-            <div class="mi" data-act="plugins"><span class="ico">🧩</span>插件管理</div>
-            <div class="mi" data-act="export"><span class="ico">📤</span>导出物品排行 CSV</div>
-            <div class="mi" data-act="refreshnames"><span class="ico">🏷</span>刷新物品名（快，不扫内存）</div>
-            <div class="mi" data-act="refreshitems"><span class="ico">🧾</span>完整重建字典（扫内存）</div>
-            <div class="mi" data-act="dumptables"><span class="ico">🗃</span>从游戏数据表重建名字库</div>
-            <div class="mi" data-act="paths"><span class="ico">📁</span>数据目录</div>
-            <div class="sep"></div>
-            <div class="mi" data-act="reload"><span class="ico">🔄</span>重新加载界面</div>
-            <div class="mi" data-act="devtools"><span class="ico">🛠</span>开发者信息</div>
-            <div class="mi" data-act="about"><span class="ico">ℹ</span>关于奶块中枢</div>
-          </div>
+          <div class="mhd">数据</div>
+          <div class="mi" data-act="refreshnames"><span class="no">01</span>刷新物品名<span class="tail">快 · 不扫内存</span></div>
+          <div class="mi" data-act="refreshitems"><span class="no">02</span>完整重建字典<span class="tail">慢 · 扫内存</span></div>
+          <div class="mi" data-act="dumptables"><span class="no">03</span>从数据表重建名字库</div>
+          <div class="mi" data-act="export"><span class="no">04</span>导出物品排行 CSV</div>
+          <div class="sep"></div>
+          <div class="mhd">工具</div>
+          <div class="mi" data-act="envcheck"><span class="no">05</span>环境检测</div>
+          <div class="mi" data-act="plugins"><span class="no">06</span>插件管理</div>
+          <div class="mi" data-act="paths"><span class="no">07</span>数据目录</div>
+          <div class="sep"></div>
+          <div class="mhd">界面</div>
+          <div class="mi" data-act="reload"><span class="no">08</span>重新加载界面</div>
+          <div class="mi" data-act="gemhi"><span class="no">09</span>宝石高亮</div>
+          <div class="sep"></div>
+          <div class="mhd">帮助</div>
+          <div class="mi" data-act="notice"><span class="no">10</span>启动公告</div>
+          <div class="mi" data-act="doc"><span class="no">11</span>使用说明</div>
+          <div class="mi" data-act="devtools"><span class="no">12</span>开发者信息</div>
+          <div class="mi" data-act="about"><span class="no">13</span>关于奶块中枢</div>
+        </div>
         </div>
         <div class="hbtn gemHiBtn" id="btnGemHi" title="设置宝石词条的高亮颜色">宝石高亮</div>
       </div>
@@ -1760,7 +2456,12 @@
       <div class="panel" id="srvPanel">
         <div class="ph"><h3>全服实时状态</h3><span class="sub" id="srvUpd">加载中…</span>
           <div class="right"><button class="btn mini primary" id="srvRefresh">刷新</button></div></div>
-        <div id="srvRows" style="padding:10px 16px 14px"></div>
+        <div id="srvRows">
+          <div id="srvHead">
+            <span class="h2">状态</span><span class="h3">区服</span>
+            <span class="h4">负荷</span><span class="h5">占比</span><span class="h6">在线</span>
+          </div>
+        </div>
       </div>
       <!-- v4.11：旧总览面板的隐藏占位，保证导出/统计函数不因缺元素报错 -->
       <div style="display:none">
@@ -1877,7 +2578,7 @@
       <div class="panel" id="sfListPanel">
         <div class="ph">
           <h3>货架商品与售价</h3>
-          <span class="sub" id="sfHint">开一次杂货架就会记录到这里；每个商品直接显示世界、坐标、售价、在售状态与属性，抓包时自动刷新。世界号第一次遇到时点一下「登记世界号」，之后按登记值显示。</span>
+          <span class="sub" id="sfHint">开一次杂货架就会记录到这里；每个商品直接显示世界、坐标、售价、在售状态与属性，抓包时自动刷新。世界名来自内置候选表（虚线「表」= 推测），和游戏里不一致就点它改成正确世界号。</span>
           <div class="right"><button class="btn mini" id="sfReload">刷新</button></div>
         </div>
         <div class="sfBar">
@@ -1906,7 +2607,11 @@
       <div class="panel">
         <div class="ph"><h3>插件</h3>
           <span class="sub">每个插件跑在独立进程里，可单独启停 / 卸载；某个插件崩了不会影响主程序和其它插件</span>
-          <div class="right"><button class="btn" id="btnModRefresh">刷新</button></div></div>
+          <div class="right">
+            <input type="file" id="modZipFile" accept=".zip" style="display:none">
+            <button class="btn" id="btnModInstall">安装插件包</button>
+            <button class="btn" id="btnModRefresh">刷新</button>
+          </div></div>
         <div class="tablewrap">
           <table id="tMod">
             <thead><tr><th>插件</th><th>版本</th><th>状态</th><th>端口</th><th class="num">重启次数</th><th style="width:330px">操作</th></tr></thead>
@@ -1915,6 +2620,27 @@
         <div class="hint" style="padding:10px 14px">
           插件目录：<span class="mono" id="modDir">—</span><br>
           没有插件时这里是空的。放一个插件文件夹到 <span class="mono">modules\&lt;id&gt;\</span> 重启程序即可出现。
+        </div>
+      </div>
+      <div class="panel" style="margin-top:12px">
+        <div class="ph"><h3>界面插件（JS 沙箱）</h3>
+          <span class="sub">目录 %APPDATA%\NkHub\plugins\&lt;id&gt;；面板跑在沙箱 iframe 里，只能读白名单接口</span>
+          <div class="right">
+            <input type="file" id="uiPlugFile" accept=".zip" style="display:none">
+            <button class="btn" id="btnUiPlugInstall">安装插件包</button>
+            <button class="btn" id="btnUiPlugOpenDir">打开目录</button>
+            <button class="btn" id="btnUiPlugRefresh">刷新</button>
+          </div></div>
+        <div class="tablewrap">
+          <table id="tUiPlug">
+            <thead><tr><th>插件</th><th style="width:90px">版本</th><th>说明</th><th style="width:150px">操作</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="hint" style="padding:10px 14px">
+          插件包结构：<span class="mono">plugin.json</span>（id / name / version）+ <span class="mono">panel.html</span>；
+          取数据用 <span class="mono">parent.postMessage({__nk:1,id:1,type:'get',url:'/api/overview'},'*')</span>，
+          宿主要在 <span class="mono">message</span> 里回 <span class="mono">{__nk:1,id:1,ok:true,data}</span>。
         </div>
       </div>
       <div class="panel" id="modPanelWrap" style="display:none;margin-top:12px">
@@ -1993,6 +2719,29 @@
           </div>
         </div>
         <div class="panel">
+          <div class="ph"><h3>聊天雷达</h3><span class="sub" id="radarSub">0 条规则</span>
+            <div class="right"><button class="btn mini" id="radarTest" style="width:auto">测试</button></div></div>
+          <div style="padding:10px 14px">
+            <div style="display:flex;gap:6px">
+              <select id="radarKind" style="width:76px">
+                <option value="kw">关键词</option>
+                <option value="re">正则</option>
+                <option value="player">玩家</option>
+              </select>
+              <input type="text" id="radarInput" placeholder="回车添加，命中会响一声"
+                     style="flex:1;min-width:0;padding:7px 10px;border-radius:7px;background:rgba(0,0,0,.28);border:1px solid var(--line-2);color:var(--text);font:inherit">
+              <button class="btn mini primary" id="radarAdd" style="width:auto">加</button>
+            </div>
+            <div id="radarList" style="margin-top:8px;display:flex;flex-direction:column;gap:4px"></div>
+            <div class="hint" id="radarHits" style="margin-top:6px;font-size:11px;line-height:1.7">还没有命中</div>
+            <div style="display:flex;gap:6px;margin-top:8px">
+              <input type="text" id="radarTopic" placeholder="ntfy 主题（留空 = 不推手机）"
+                     style="flex:1;min-width:0;padding:6px 9px;border-radius:7px;background:rgba(0,0,0,.28);border:1px solid var(--line-2);color:var(--text);font:inherit;font-size:11px">
+              <button class="btn mini" id="radarTopicSave" style="width:auto">存</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
           <div class="ph"><h3>屏蔽词</h3><span class="sub" id="blkSub">0 个</span>
             <div class="right"><button class="btn mini" id="blkClear" style="width:auto">清空</button></div></div>
           <div style="padding:10px 14px">
@@ -2011,97 +2760,87 @@
       </div>
     </section>
 
-    <!-- 连点（v0.17.0） -->
-    <section class="page" id="page-clicker">
-      <div class="stats">
-        <div class="stat"><b id="ckState">未运行</b><span>运行状态</span>
-          <div class="statSub" id="ckStateSub">按「开始连点」启动</div></div>
-        <div class="stat"><b id="ckRate">—</b><span>实际速度（次/秒）</span>
-          <div class="statSub" id="ckRateSub">目标 10 次/秒</div></div>
-        <div class="stat"><b id="ckClicks">0</b><span>已点击次数</span>
-          <div class="statSub" id="ckRunFor">—</div></div>
-        <div class="stat"><b id="ckWin">—</b><span>绑定窗口</span>
-          <div class="statSub" id="ckWinSub">未绑定</div></div>
-      </div>
-
-      <div class="panel">
-        <div class="ph"><h3>连点设置</h3><span class="sub">改完立刻生效，运行中也能调</span>
-          <div class="right">
-            <button class="btn mini" id="ckBind" title="绑定当前开着的奶块窗口">绑定当前实例</button>
-            <button class="btn mini" id="ckPick" title="截一张游戏画面，在图上点出要连点的位置">从游戏窗口取点</button>
+    <!-- 风险层（v0.21.22）：全秒补丁，使用前必须过风险确认 -->
+    <section class="page" id="page-digboost">
+      <div class="panel" id="dbGate">
+        <div class="ph"><h3>使用前风险确认</h3>
+          <span class="sub">修改游戏客户端内容存在账号和客户端损坏风险，请在继续前阅读并确认</span></div>
+        <div style="padding:14px 16px 18px;display:flex;flex-direction:column;gap:14px">
+          <div class="ntWarn" style="line-height:1.9">
+            <b>⚠ 重要操作风险说明</b>
+            <ul style="margin:8px 0 0 18px;padding:0">
+              <li>本功能只修改游戏进程内存，不改动任何文件，关闭游戏即自动恢复到原版。</li>
+              <li>任何客户端修改都可能违反游戏服务条款，相关风险由使用者自行承担。</li>
+              <li>全秒属于明显异常速率，服务端可能检测并封禁账号，请务必只在小号上使用。</li>
+              <li>同一台设备上的大号可能被关联，建议不要与大号同时在线。</li>
+            </ul>
+          </div>
+          <label class="switchRow">
+            <input type="checkbox" id="dbAgree"><span>我已了解相关风险，并确认只在小号上使用</span>
+          </label>
+          <div style="display:flex;align-items:center;gap:10px">
+            <button class="btn" id="dbCancel">暂不使用</button>
+            <button class="btn primary" id="dbContinue" style="margin-left:auto" disabled>已了解，继续</button>
           </div>
         </div>
-        <div style="padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px">
+      </div>
 
-          <div class="setRow"><div class="lab2">按键</div><div class="ctl">
-            <select id="ckKey" style="width:180px">
-              <optgroup label="鼠标">
-                <option value="lbutton">左键</option>
-                <option value="rbutton">右键</option>
-                <option value="mbutton">中键</option>
-              </optgroup>
-              <optgroup label="键盘" id="ckKeyG"></optgroup>
-            </select>
-            <span class="hint" style="margin-left:8px">左键 / 右键 / 任意键盘按键</span>
+      <div id="dbMain" style="display:none">
+        <div class="stats">
+          <div class="stat"><b id="dbState">未开启</b><span>加速状态</span>
+            <div class="statSub" id="dbStateSub">按「开启全秒」启动</div></div>
+          <div class="stat"><b id="dbPid">—</b><span>游戏进程</span>
+            <div class="statSub" id="dbPidSub">未找到奶块窗口</div></div>
+          <div class="stat"><b id="dbSites">0/4</b><span>补丁项</span>
+            <div class="statSub" id="dbSitesSub">等待连接</div></div>
+          <div class="stat"><b>×35</b><span>参考速度</span>
+            <div class="statSub">原版约 1 块/秒</div></div>
+        </div>
+
+        <div class="panel">
+          <div class="ph"><h3>全秒开关</h3><span class="sub">改完立刻生效；关游戏自动恢复</span>
+            <div class="right"><button class="btn mini" id="dbRefresh">刷新状态</button></div>
+          </div>
+          <div style="padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px">
+            <div class="setRow"><div class="lab2">操作</div><div class="ctl">
+              <div style="display:flex;gap:8px;align-items:center">
+                <button class="btn primary" id="dbOn" style="width:auto;padding:0 22px">开启全秒</button>
+                <button class="btn" id="dbOff" style="width:auto;padding:0 18px">还原原版</button>
+                <span class="hint" id="dbTip">需要先开游戏并进入画面</span>
+              </div>
+            </div></div>
+            <div class="setRow"><div class="lab2">补丁状态</div><div class="ctl">
+              <div id="dbList" class="mono" style="font-size:12px;line-height:1.9;color:var(--text-2)">—</div>
+            </div></div>
+            <div class="ntWarn">⚠ 全秒是明显异常速率，服务端可能检测；请只在小号上使用，风险自负。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- v0.21.21：一键存取已取消，仅保留隐藏占位（前端自检与旧热键仍需这些 id） -->
+      <div class="panel" style="display:none">
+        <div class="ph"><h3>一键存取</h3><span class="sub">已取消</span>
+          <div class="right">
+            <button class="btn mini" id="qmPickBag">拾取背包起点</button>
+            <button class="btn mini" id="qmPickChest">拾取箱子起点</button>
+          </div>
+        </div>
+        <div style="padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px">
+          <div class="setRow"><div class="lab2">网格</div><div class="ctl" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            列 <input id="qmCols" type="number" value="9" style="width:60px" min="1" max="24">
+            行 <input id="qmRows" type="number" value="4" style="width:60px" min="1" max="24">
+            横距 <input id="qmDx" type="number" value="44" style="width:64px" min="10" max="120">
+            纵距 <input id="qmDy" type="number" value="44" style="width:64px" min="10" max="120">
+            间隔 <input id="qmDelay" type="number" value="120" style="width:72px" min="10" max="2000"> ms
           </div></div>
-
-          <div class="setRow"><div class="lab2">动作</div><div class="ctl">
-            <select id="ckMode" style="width:180px">
-              <option value="click">点击（按下立刻松开）</option>
-              <option value="hold">按住（一直按着不放）</option>
-              <option value="toggle">按住 / 松开 切换（点一次开始，再点一次停）</option>
-            </select>
+          <div class="setRow"><div class="lab2">起点</div><div class="ctl mono" style="font-size:11px;color:var(--text-3)">
+            背包 <span id="qmBagPos">未拾取</span> · 箱子 <span id="qmChestPos">未拾取</span>
           </div></div>
-
-          <div class="setRow"><div class="lab2">速度</div><div class="ctl">
-            <input type="range" id="ckInterval" min="10" max="2000" step="10" value="100" style="width:100%">
-            <div style="display:flex;align-items:center;gap:10px;margin-top:6px">
-              <span class="mono" id="ckIntervalTxt" style="min-width:160px">每 100 ms 一次（10 次/秒）</span>
-              <input type="number" id="ckMs" min="10" max="5000" step="10" value="100" style="width:96px">
-              <span class="hint">ms，10–5000</span>
-            </div>
-          </div></div>
-
-          <div class="setRow"><div class="lab2">随机间隔</div><div class="ctl">
-            <label class="switchRow"><input type="checkbox" id="ckRandom"><span>开启随机间隔（避免机械节奏）</span></label>
-            <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
-              <span class="hint">波动范围 ±</span>
-              <input type="range" id="ckRandPct" min="1" max="100" step="1" value="30" style="width:180px">
-              <span class="mono" id="ckRandTxt" style="min-width:130px">±30% → 70–130 ms</span>
-            </div>
-          </div></div>
-
-          <div class="setRow"><div class="lab2">按住时长</div><div class="ctl">
-            <input type="range" id="ckHold" min="10" max="500" step="10" value="50" style="width:220px">
-            <span class="mono" id="ckHoldTxt" style="margin-left:10px">50 ms</span>
-            <div class="hint" style="margin-top:4px;font-size:11px;color:var(--text-3)">只在「点击」模式有效：按下到松开隔多久，太短有些游戏收不到</div>
-          </div></div>
-
-          <div class="setRow"><div class="lab2">坐标</div><div class="ctl">
-            <span class="mono" id="ckPos">未设置</span>
-            <button class="btn mini" id="ckPosClear" style="margin-left:8px">清空（跟随鼠标）</button>
-            <div class="hint" style="margin-top:4px;font-size:11px;color:var(--text-3)">按窗口比例保存，换分辨率、挪窗口都不用重新标；清空后点击落在鼠标当前位置</div>
-          </div></div>
-
-          <div class="setRow"><div class="lab2">游戏实例</div><div class="ctl">
-            <select id="ckPid" style="width:320px"><option value="0">自动（找第一个开着的奶块）</option></select>
-            <button class="btn mini" id="ckPidRefresh" style="margin-left:8px">刷新</button>
-            <div class="hint" style="margin-top:4px;font-size:11px;color:var(--text-3)">多开时选一下要连点的那个窗口</div>
-          </div></div>
-
-          <div class="setRow"><div class="lab2">开始连点</div><div class="ctl">
-            <div style="display:flex;gap:8px;align-items:center">
-              <button class="btn primary" id="ckStart" style="width:auto;padding:0 22px">▶ 开始连点</button>
-              <button class="btn danger" id="ckStop" style="width:auto;padding:0 18px">■ 停止</button>
-              <span class="hint" id="ckTip">游戏窗口最小化 / 关闭时会自动停</span>
-            </div>
-            <label class="switchRow" style="margin-top:8px">
-              <input type="checkbox" id="ckAutoRun"><span>启动奶块中枢后自动开始（默认关闭，需要手动点开始）</span>
-            </label>
-          </div></div>
-
-          <div class="ntWarn" style="margin-top:4px">
-            ⚠ 连点属于模拟输入，可能被游戏官方判定为使用挂机工具，风险自负。
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button class="btn primary" id="qmStore">一键存</button>
+            <button class="btn primary" id="qmTake">一键取</button>
+            <button class="btn mini" id="qmStop">停止</button>
+            <span class="hint" id="qmMsg" style="margin-left:auto">已取消</span>
           </div>
         </div>
       </div>
@@ -2113,7 +2852,7 @@
       <div id="boxHome">
         <div class="panel">
           <div class="ph"><h3>百宝箱</h3><span class="sub">实用工具集合 · 点击进入</span></div>
-          <div style="padding:34px 40px 40px">
+          <div style="padding:10px 16px 16px">
             <div class="toolGrid">
               <div class="toolCard" data-tool="gemcalc">
                 <div class="tcIcon"><img class="tcImg" src="/icon/gemstone_level_12_4.png" alt="溯时·碧龙晶"
@@ -2477,7 +3216,7 @@
 <!-- 弹窗：启动公告 -->
 <div class="modal" id="noticeModal">
   <div class="modalBox" style="width:640px;max-width:92vw">
-    <div class="mh"><h3>📢 启动公告</h3><span class="sub" id="noticeVer">v0.20.2</span><span class="x" id="noticeClose">✕</span></div>
+    <div class="mh"><h3>📢 启动公告</h3><span class="sub" id="noticeVer">v0.26.0</span><span class="x" id="noticeClose">✕</span></div>
     <div class="mbody ntBody">
       <div class="ntHero">
         <img src="/icon/items_christmas_fix_table.png" alt="">
@@ -2487,14 +3226,12 @@
         </div>
       </div>
 
-      <h4 class="ntH">本次更新（v0.20.2）</h4>
+      <h4 class="ntH">本次更新（v0.26.0）</h4>
       <ul class="ntList">
-        <li><b>货架</b>：改成每个商品一张卡片，直接显示世界、坐标、售价和槽位，不用再搜索才看得到位置。</li>
-        <li><b>货架</b>：商品卡片新增附魔、耐久、宝石（含「会心4 / 迅疾3」这类宝石词条点数）等具体属性展示。</li>
-        <li><b>货架</b>：世界号改成「内部世界ID + 登记显示号」。报文里只有内部 ID，第一次遇到时点卡片上的「登记世界号」填一次游戏里显示的世界几，之后自动换算。</li>
-        <li><b>货架</b>：去掉本地村庄表和「整排合并」开关，不用再登记村庄，每条货架各算各的。</li>
-        <li><b>货架</b>：抓包时开一次货架就立刻刷新，和箱子内容一样实时。</li>
-        <li><b>货架</b>：顶部统计换成「货架数量 / 商品条数 / 在售 / 已售出」，库存情况一眼看清。</li>
+        <li><b>结构调整：抓包域拆模块</b>：箱子识别/旧字节流/货架/落库各自独立成文件，报文级识别不再接触「玩家装备栏、礼包、容量白名单」这些旧启发式——之前几天的「加了 A 影响 B」就是它们混在一处导致的。</li>
+        <li><b>防复发：构建加模块守卫</b>：报文级模块里出现旧路径/货架/身份判断的标识符，或同名方法被重复定义，构建直接失败（不会等到游戏里才发现）。</li>
+        <li><b>自检分模块</b>：报文级（整块/残缺）、旧字节流（并集/空快照）、货架（价格字段）三组用例各自独立可跑。</li>
+        <li><b>行为不变</b>：拆分前后用同一份自检输出逐行比对，除新增的货架用例外完全一致。</li>
       </ul>
 
       <h4 class="ntH">快速上手</h4>
@@ -2559,6 +3296,27 @@
 </div>
 
 <!-- 弹窗：关于 -->
+<!-- v0.21.5：版本管理（本地备份 + 可选远程清单，样式对齐同类工具） -->
+<div class="modal" id="verModal">
+  <div class="modalBox" style="width:560px;max-width:94vw">
+    <div class="mh"><h3>版本管理</h3><span class="sub" id="verNow">当前 v-</span><span class="x" id="verClose">✕</span></div>
+    <div class="mbody" style="padding:0">
+      <div style="padding:10px 16px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <button class="btn mini primary" id="verBackup">备份当前版本</button>
+        <button class="btn mini" id="verRefresh">刷新列表</button>
+        <span class="hint" id="verMsg" style="margin-left:auto"></span>
+      </div>
+      <div id="verList" style="max-height:320px;overflow:auto;border-top:1px solid var(--rule-2);
+           border-bottom:1px solid var(--rule-2);background:rgba(0,0,0,.12)"></div>
+      <div style="padding:10px 16px;display:flex;gap:8px;align-items:center">
+        <span class="hint" id="verDirH" style="font-size:10.5px;color:var(--text-3)"></span>
+        <button class="btn primary" id="verAct" style="margin-left:auto" disabled>回滚所选版本</button>
+        <button class="btn mini" id="verDone">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="aboutModal">
   <div class="modalBox" style="width:560px;max-width:92vw">
     <div class="mh"><h3>关于奶块中枢</h3><span class="sub" id="aboutVer">v3.35</span><span class="x" id="aboutClose">✕</span></div>
@@ -2611,16 +3369,15 @@
   <div class="modalBox" style="width:500px">
     <div class="mh"><h3>设置</h3><span class="x" id="setClose">✕</span></div>
     <div class="mbody">
+      <div class="setGrp"><b>01</b>外观</div>
+      <div class="setRow"><div class="lab2">界面底</div><div class="ctl">
+        <div class="seg" id="nkThemeSeg" style="width:150px"><button type="button" data-th="light" class="on">白</button><button type="button" data-th="dark">黑</button></div>
+        <div class="hint">切换时整屏擦入再擦出，约 0.36s；界面只有纯色底。</div>
+      </div></div>
       <div class="setRow"><div class="lab2">图标大小</div><div class="ctl"><div class="seg" id="setIconSeg"></div></div></div>
-      <div class="setRow"><div class="lab2">列表不透明度</div><div class="ctl">
-        <input type="range" id="setPanelAlpha" min="30" max="100" value="88" style="width:100%">
-        <div class="hint" style="margin-top:4px;font-size:11px;color:var(--text-3)" id="panelAlphaTip">面板背景的不透明度（越低越能看见背景图）</div>
-      </div></div>
-      <div class="setRow"><div class="lab2">界面背景</div><div class="ctl">
-        <button class="btn mini" id="btnBgPick" style="width:auto">更换背景图</button>
-        <button class="btn mini" id="btnBgReset" style="width:auto;margin-left:6px">恢复默认</button>
-        <div class="hint" style="margin-top:6px;font-size:11px;color:var(--text-3)">支持 jpg/png，会自动压缩到 2560 宽</div>
-      </div></div>
+      
+      
+      <div class="setGrp"><b>02</b>运行</div>
       <div class="setRow"><div class="lab2">关窗行为</div><div class="ctl">
         <label class="switchRow"><input type="checkbox" id="setTray"><span>关窗时最小化到托盘</span></label>
       </div></div>
@@ -2629,20 +3386,23 @@
         <datalist id="serverNameList"></datalist>
         <div class="hint" style="margin-top:6px;font-size:11px;color:var(--text-3)">v4.59 起自动识别每个玩家所在区服；这里只用于报文没带区服时兜底</div>
       </div></div>
+      <div class="setGrp"><b>03</b>数据</div>
       <div class="setRow"><div class="lab2">数据目录</div><div class="ctl"><span class="mono">%APPDATA%\NkHub\data\</span></div></div>
       <div class="setRow"><div class="lab2">版本</div><div class="ctl">
         <span class="mono" id="setVersion">v3.35</span>
-        <button class="btn mini" id="btnCheckUpdate" style="margin-left:8px">检查更新</button></div></div>
-      <div class="setRow"><div class="lab2">更新源</div><div class="ctl">
-        <input type="text" id="setUpdateBase" placeholder="仓库地址或 raw 目录（留空则不联网）" style="width:100%">
-        <div class="hint" style="margin-top:6px;font-size:11px;color:var(--text-3)">可以直接填 https://github.com/你/仓库 ，程序会自动转成 raw 地址；也支持 .../tree/分支/docs</div></div></div>
-      <div class="setRow"><div class="lab2">新手引导</div><div class="ctl">
-        <button class="btn mini" id="btnTourReset" style="width:auto">重新显示引导</button>
-        <span class="hint" style="margin-left:8px">会清掉已读标记，三个页面再次弹出</span>
+        <button class="btn mini" id="btnVersions" style="margin-left:8px">版本管理（备份 / 回滚）</button></div></div>
+      <div class="setGrp"><b>04</b>快捷键</div>
+      <div class="setRow"><div class="lab2">浮窗 / 搜索</div><div class="ctl">
+        <input type="text" id="hkMini" readonly placeholder="浮窗快捷键" style="width:220px">
+        <input type="text" id="hkSearch" readonly placeholder="搜索快捷键" style="width:220px;margin-left:6px">
+        <button class="btn mini" id="hkReset" style="width:auto;margin-left:6px">恢复默认</button>
+        <span class="hint" style="width:100%">点输入框后按下组合键即保存；Backspace 清空 = 停用这一项</span>
       </div></div>
+      <div class="setGrp"><b>05</b>其他</div>
       <div class="setRow"><div class="lab2">抓包诊断</div><div class="ctl">
         <button class="btn mini" id="btnDiagnose">导出诊断包</button>
         <span class="hint" style="margin-left:8px">抓包日志 + 采集结果，不含账号密码</span></div></div>
+
     </div>
     <div class="mfoot"><button class="btn primary" id="setDone" style="margin-left:auto">完成</button></div>
   </div>
@@ -2710,26 +3470,42 @@
     </div>
   </div>
 </div>
-<div class="toast" id="toast"></div>
-
-<!-- 连点取点弹窗（v0.17.0）：游戏画面截图，点一下取比例坐标 -->
-<div class="modal" id="ckPickModal">
-  <div class="modalBox" style="width:900px;max-width:94vw">
-    <div class="mh"><h3>从游戏窗口取点</h3><span class="sub" id="ckPickSub">在画面上点一下要连点的位置</span><span class="x" id="ckPickClose">✕</span></div>
-    <div class="mbody" style="padding:10px">
-      <div style="position:relative;display:inline-block;max-width:100%">
-        <img id="ckShot" style="display:block;max-width:100%;border-radius:8px;cursor:crosshair" alt="">
-        <div id="ckCross" style="display:none;position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;
-             border:2px solid #e9c97c;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.6);pointer-events:none"></div>
-      </div>
-      <div class="hint" id="ckPickInfo" style="margin-top:8px">截图截不到游戏窗口时，先把奶块开起来，再点「从游戏窗口取点」</div>
-    </div>
-    <div class="mfoot">
-      <button class="btn" id="ckPickRefresh">重新截图</button>
-      <button class="btn primary" id="ckPickOk" style="margin-left:auto">用这个位置</button>
+<!-- v0.23.00 命令面板：Ctrl+K / 搜索按钮 -->
+<div id="cmdk" role="dialog" aria-label="命令面板">
+  <div id="cmdkBox">
+    <input id="cmdkInput" type="text" autocomplete="off" spellcheck="false"
+           placeholder="搜索页面 / 物品 / 箱子 / 账号…   Ctrl+K">
+    <div id="cmdkList"></div>
+    <div id="cmdkFoot"><span>↑↓ 选择</span><span>Enter 打开</span><span>Esc 关闭</span><span>Alt+1~8 切页</span></div>
+  </div>
+</div>
+<!-- v0.23.00 界面插件面板（沙箱 iframe） -->
+<div class="modal" id="uiPlugModal">
+  <div class="modalBox" style="width:920px;max-width:96vw;height:80vh">
+    <div class="mh"><h3 id="uiPlugTitle">界面插件</h3><span class="x" id="uiPlugClose">×</span></div>
+    <div class="mbody" style="padding:0;flex:1;min-height:0;display:flex">
+      <iframe id="uiPlugFrame" sandbox="allow-scripts allow-forms allow-popups"
+              style="width:100%;height:100%;border:0;background:#fff;flex:1"></iframe>
     </div>
   </div>
 </div>
+<!-- 自绘对话框（替代 prompt / confirm） -->
+<div class="modal" id="nkAsk">
+  <div class="modalBox" style="width:420px;max-width:92vw">
+    <div class="mh"><h3 id="nkAskTitle">提示</h3><span class="x" id="nkAskClose">×</span></div>
+    <div class="mbody" style="padding:4px 22px 18px">
+      <p id="nkAskMsg" style="margin:0;font-size:var(--d-fs2);line-height:1.65;color:var(--d-ink);white-space:pre-line"></p>
+      <input type="text" id="nkAskInput" autocomplete="off" style="margin-top:14px">
+    </div>
+    <div class="mfoot">
+      <button class="btn" id="nkAskCancel">取消</button>
+      <button class="btn primary" id="nkAskOk" style="margin-left:auto">确定</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+
 
 <!-- 新版本横幅（v3.47：非阻塞，不打断使用） -->
 <div id="updBanner" style="display:none;position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9999;
@@ -2745,6 +3521,16 @@
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const nf = n => (n == null ? 0 : Number(n)).toLocaleString();
+/* v0.23.05：把毫秒时间戳格式化成侧栏用的「MM-dd HH:mm」 */
+const fmtSeen = ms => {
+  const d = new Date(Number(ms));
+  if (isNaN(d.getTime())) return '';
+  const p = n => String(n).padStart(2, '0');
+  return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+};
+
+/* v0.27：私域原点换算已移除（设置项与 localStorage 键一并删除），坐标一律按报文原值显示。 */
+function dispCoord(coord) { return coord || ''; }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 async function api(path, opt) {
@@ -3200,13 +3986,19 @@ function applyChestImport(d) {
     seen.forEach(s => {
       if (!s || !s.coord) return;
       const c = chestList.find(x => x.coord === s.coord);
-      if (c && Number(s.t) > (c.lastSeenMs || 0)) { c.lastSeenMs = Number(s.t); c.lastSeen = ''; }
+      if (c && Number(s.t) > (c.lastSeenMs || 0)) {
+        c.lastSeenMs = Number(s.t);
+        c.lastSeen = fmtSeen(s.t);   // v0.23.05：别再清空，否则侧栏时间变成空白
+      }
     });
     dirty = true;
   }
   if (dirty) { renderChestSide(); renderChestStats(); }
   if (!curChest) return;
-  if (changed.some(c => c && c.coord === curChest.coord)) {
+  // v0.23.05：即使这次只是「又开了一次」（seen、内容没变），正在看这个箱子也要重拉一次明细，
+  // 否则用户会觉得「开了箱但界面不动」
+  const seenCur = seen.some(s => s && curChest && s.coord === curChest.coord);
+  if (changed.some(c => c && c.coord === curChest.coord) || seenCur) {
     // 正在看的箱子就是这次变了的 → 立刻拉明细（导入已完成，不会读到旧数据）
     if (chestView === 'one' || current === 'home') requestChestItems();
     else { renderChestChange(); if (current === 'chest') loadAggCards(); }
@@ -3310,6 +4102,222 @@ function aggCard(r) {
     '</div>';
 }
 
+/* ==================== 命令面板（v0.23.00）====================
+   Ctrl+K / 头部「搜索」打开：页面、物品、箱子、账号一起搜，回车直达。
+   依赖：10-core 的 api/esc/$, 20-shell 的 PAGES/switchTab/openChestCoord。 */
+
+const CMDK_PAGES = [
+  ['home', '总览'], ['acc', '账号管理'], ['chest', '箱子内容'],
+  ['shelf', '货架'], ['chat', '聊天分析'], ['digboost', '风险层'], ['box', '百宝箱'], ['mod', '插件管理']
+];
+
+let cmdkOpen = false;
+let cmdkItems = [];
+let cmdkSel = 0;
+let cmdkTimer = 0;
+let cmdkSeq = 0;
+
+function cmdkEl() { return document.getElementById('cmdk'); }
+
+function openCmdk() {
+  const m = cmdkEl();
+  if (!m) return;
+  cmdkOpen = true;
+  m.classList.add('on');
+  const q = document.getElementById('cmdkInput');
+  if (q) {
+    q.value = '';
+    setTimeout(() => { try { q.focus(); } catch (e) {} }, 20);
+  }
+  cmdkRender(cmdkDefaults());
+}
+
+function closeCmdk() {
+  cmdkOpen = false;
+  const m = cmdkEl();
+  if (m) m.classList.remove('on');
+}
+
+function toggleCmdk() { if (cmdkOpen) closeCmdk(); else openCmdk(); }
+
+function cmdkDefaults() {
+  const out = [];
+  CMDK_PAGES.forEach(p => {
+    const def = (typeof PAGES !== 'undefined' && PAGES[p[0]]) || null;
+    out.push({
+      kind: '页面',
+      name: (def && def.title) || p[1],
+      sub: '切换到该页',
+      run: () => { closeCmdk(); switchTab(p[0]); }
+    });
+  });
+  out.push({
+    kind: '提示',
+    name: '输入关键词搜索物品 / 箱子 / 账号',
+    sub: '↑↓ 选择 · Enter 打开',
+    run: () => {}
+  });
+  return out;
+}
+
+function cmdkSearch(kw) {
+  kw = String(kw || '').trim();
+  const seq = ++cmdkSeq;
+  if (!kw) { cmdkRender(cmdkDefaults()); return; }
+  const low = kw.toLowerCase();
+  const out = [];
+
+  CMDK_PAGES.forEach(p => {
+    const def = (typeof PAGES !== 'undefined' && PAGES[p[0]]) || null;
+    const title = (def && def.title) || p[1];
+    if (title.indexOf(kw) >= 0 || p[0].indexOf(low) >= 0) {
+      out.push({ kind: '页面', name: title, sub: '切换到该页', run: () => { closeCmdk(); switchTab(p[0]); } });
+    }
+  });
+  try {
+    (chestList || []).forEach(c => {
+      if (out.length > 40) return;
+      const text = ((c.label || '') + ' ' + (c.coord || '') + ' ' + dispCoord(c.coord)).toLowerCase();
+      if (text.indexOf(low) >= 0) {
+        out.push({
+          kind: '箱子', name: c.label || dispCoord(c.coord), sub: dispCoord(c.coord),
+          run: () => { closeCmdk(); openChestCoord(c.coord); }
+        });
+      }
+    });
+  } catch (e) {}
+
+  Promise.all([
+    api('/api/item/search?q=' + encodeURIComponent(kw) + '&limit=6').catch(() => []),
+    api('/api/accounts?group=all').catch(() => [])
+  ]).then(res => {
+    if (seq !== cmdkSeq) return;
+    (res[0] || []).forEach(r => out.push({
+      kind: '物品',
+      name: r.name || r.itemId || '未知物品',
+      sub: (r.chestLabel ? r.chestLabel + ' · ' : '') + (r.coord || '') + ' · 槽' + r.slot,
+      run: () => { closeCmdk(); openChestCoord(r.coord); }
+    }));
+    (res[1] || []).filter(a => {
+      const t = ((a.name || '') + ' ' + (a.account || '')).toLowerCase();
+      return t.indexOf(low) >= 0;
+    }).slice(0, 5).forEach(a => out.push({
+      kind: '账号', name: a.name || a.account || '未命名',
+      sub: (a.group || '未分组') + ' · ' + (a.account || ''),
+      run: () => {
+        closeCmdk(); switchTab('acc');
+        const q = $('#accQ');
+        if (q) { q.value = a.name || a.account || ''; loadAccounts(); }
+      }
+    }));
+    cmdkRender(out);
+  });
+  // 先显示本地命中，接口结果回来再补（避免空列表闪烁）
+  if (out.length) cmdkRender(out);
+}
+
+function cmdkRender(items) {
+  cmdkItems = items || [];
+  cmdkSel = 0;
+  const box = document.getElementById('cmdkList');
+  if (!box) return;
+  if (!cmdkItems.length) {
+    box.innerHTML = '<div class="ckEmpty">没有匹配项</div>';
+    return;
+  }
+  box.innerHTML = cmdkItems.map((it, i) =>
+    '<div class="ck' + (i === 0 ? ' on' : '') + '" data-i="' + i + '">' +
+      '<span class="ckL">' + esc(it.kind || '') + '</span>' +
+      '<span class="ckN">' + esc(it.name || '') + '</span>' +
+      '<span class="ckS">' + esc(it.sub || '') + '</span>' +
+    '</div>').join('');
+  box.querySelectorAll('.ck').forEach(el => {
+    el.onclick = () => cmdkRun(Number(el.dataset.i));
+    el.onmousemove = () => cmdkSelect(Number(el.dataset.i));
+  });
+  cmdkScrollIntoView();
+}
+
+function cmdkSelect(i) {
+  if (!cmdkItems.length) return;
+  cmdkSel = Math.max(0, Math.min(i, cmdkItems.length - 1));
+  const box = document.getElementById('cmdkList');
+  if (!box) return;
+  box.querySelectorAll('.ck').forEach(el => {
+    el.classList.toggle('on', Number(el.dataset.i) === cmdkSel);
+  });
+  cmdkScrollIntoView();
+}
+
+function cmdkScrollIntoView() {
+  try {
+    const box = document.getElementById('cmdkList');
+    if (!box) return;
+    const el = box.querySelector('.ck.on');
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+  } catch (e) {}
+}
+
+function cmdkRun(i) {
+  const it = cmdkItems[i];
+  if (!it) return;
+  try { it.run(); } catch (e) { toast('打开失败：' + e.message); }
+}
+
+function bindCmdk() {
+  const btn = document.getElementById('btnCmdk');
+  if (btn) btn.onclick = () => toggleCmdk();
+  const m = cmdkEl();
+  if (m) m.addEventListener('mousedown', e => { if (e.target === m) closeCmdk(); });
+  const q = document.getElementById('cmdkInput');
+  if (q) {
+    q.addEventListener('input', () => {
+      const kw = q.value;
+      clearTimeout(cmdkTimer);
+      cmdkTimer = setTimeout(() => cmdkSearch(kw), 160);
+    });
+    q.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); cmdkSelect(cmdkSel + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); cmdkSelect(cmdkSel - 1); }
+      else if (e.key === 'Enter') { e.preventDefault(); cmdkRun(cmdkSel); }
+      else if (e.key === 'Escape') { e.preventDefault(); closeCmdk(); }
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && (e.key === 'k' || e.key === 'K')) {
+      e.preventDefault();
+      toggleCmdk();
+      return;
+    }
+    if (e.key === 'Escape' && cmdkOpen) { closeCmdk(); return; }
+    if (cmdkOpen) return;
+    // '/' 聚焦当前页的搜索框
+    if (e.key === '/' && !mod && !e.altKey) {
+      const t = e.target;
+      const tag = (t && t.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+      const map = { chest: '#isQ', acc: '#accQ', chat: '#chatQ', box: '#catQ', shelf: '#shelfQ' };
+      let el = map[current] ? $(map[current]) : null;
+      if (!el) el = document.querySelector('.page.on input[type=text]');
+      if (el) {
+        e.preventDefault();
+        el.focus();
+        if (el.select) el.select();
+      }
+      return;
+    }
+    // Alt+1~8 快速切页
+    if (e.altKey && /^[1-8]$/.test(e.key)) {
+      const tabs = ['home', 'acc', 'chest', 'shelf', 'chat', 'digboost', 'box'];
+      const tab = tabs[Number(e.key) - 1];
+      if (!tab) return;
+      if (IS_MOBILE && (tab === 'chest' || tab === 'chat')) return;
+      e.preventDefault();
+      switchTab(tab);
+    }
+  });
+}
 /* ==================== 页签 ==================== */
 /* v4.16：手机版（APK/手机浏览器）只保留总览与账号；箱子/聊天/上号在手机上不可用 */
 const IS_MOBILE = (function () {
@@ -3321,21 +4329,111 @@ const IS_MOBILE = (function () {
 if (IS_MOBILE) document.documentElement.classList.add('mobile');
 
 let current = 'home';
+/* v0.23.00：页面注册表 —— 每个页签一个入口，单页异常不再拖垮整条初始化链 */
+const PAGES = {
+  home:     { title: '本机数据', enter: null },
+  acc:      { title: '账号管理', enter: null },          // 由 routeSide 负责
+  chest:    { title: '箱子内容', enter: null },          // 由 routeSide 负责
+  shelf:    { title: '货架',     enter: function () { if (!pageFresh('shelf')) loadShelves(); } },
+  chat:     { title: '聊天分析', enter: null },
+  digboost: { title: '风险层',   enter: function () { if (!pageFresh('digboost')) loadDigBoost(); } },
+  box:      { title: '百宝箱',   enter: function () { try { closeBoxTool(); } catch (e) {} } },
+  mod:      { title: '插件管理', enter: function () { renderBuiltinPlugins(); loadModules(); } }
+};
+const PAGE_LOAD_AT = {};
+function pageFresh(tab) { return (Date.now() - (PAGE_LOAD_AT[tab] || 0)) < 4000; }
+let _booted = false;
+let _applyingHash = false;
+let pendingChest = null;
+
+function setTabHash(tab) {
+  if (_applyingHash) return;
+  const h = '#/' + tab;
+  try {
+    if (location.hash === h) return;
+    if (history.replaceState) history.replaceState(null, '', h);
+    else location.hash = h;
+  } catch (e) {}
+}
+function parseHash() {
+  try {
+    const raw = String(location.hash || '').replace(/^#\/?/, '');
+    if (!raw) return { tab: '', params: new URLSearchParams('') };
+    const qi = raw.indexOf('?');
+    return {
+      tab: qi < 0 ? raw : raw.slice(0, qi),
+      params: new URLSearchParams(qi < 0 ? '' : raw.slice(qi + 1))
+    };
+  } catch (e) { return { tab: '', params: new URLSearchParams('') }; }
+}
+
 /** 切到指定页签（供其它地方跳转用） */
-function switchTab(tab) {
-  if (typeof maybeTour === 'function') setTimeout(() => maybeTour(tab), 400);
-  const btn = $$('#nav button').find(b => b.dataset.tab === tab);
-  if (btn) { btn.click(); return; }
-  // 没有对应导航按钮（插件页已收进「更多」）时直接切页
+function switchTab(tab) { goTab(tab); }
+
+function goTab(tab, opts) {
+  opts = opts || {};
+  if (!PAGES[tab]) tab = 'home';
+  if (IS_MOBILE && (tab === 'chest' || tab === 'chat')) { toast('手机端不开放该功能'); return; }
   current = tab;
-  $$('#nav button').forEach(x => x.classList.remove('on'));
+  const btn = $$('#nav button').find(x => x.dataset.tab === tab);
+  $$('#nav button').forEach(x => x.classList.toggle('on', x === btn));
   $$('.page').forEach(p => p.classList.remove('on'));
   const pg = $('#page-' + tab);
   if (pg) pg.classList.add('on');
-  if (tab === 'box') closeBoxTool();
-  if (tab === 'mod') { renderBuiltinPlugins(); loadModules(); }
+  const t = document.querySelector('.shTitle');
+  if (t) t.textContent = PAGES[tab].title;
+  // 单页入口失败只影响本页（以前一处抛异常会带走后面所有绑定）
+  if (PAGES[tab].enter) {
+    try { PAGES[tab].enter(); PAGE_LOAD_AT[tab] = Date.now(); }
+    catch (e) { console.error('[page] ' + tab, e); toast('「' + PAGES[tab].title + '」加载失败：' + e.message); }
+  }
   routeSide();
   moveNavPill();
+  if (!opts.noHash) setTabHash(tab);
+  if (tab === 'chest') setTimeout(tryOpenPendingChest, 300);
+}
+
+/** 从一个坐标打开箱子（命令面板 / 深链 / 浮窗共用） */
+function openChestCoord(coord) {
+  if (!coord) return;
+  pendingChest = { coord: coord, slot: 0 };
+  switchTab('chest');
+  setTimeout(tryOpenPendingChest, 200);
+}
+function tryOpenPendingChest() {
+  if (!pendingChest || current !== 'chest') return;
+  const p = pendingChest;
+  let ch = null;
+  try { ch = (chestList || []).find(x => x.coord === p.coord); } catch (e) {}
+  if (!ch) { setTimeout(tryOpenPendingChest, 500); return; }
+  pendingChest = null;
+  try {
+    curChest = ch;
+    switchChestView('one');
+    renderChestSide();
+    loadChestItems();
+    if (p.slot) setTimeout(() => {
+      try {
+        const el = document.querySelector('[data-slot="' + p.slot + '"]');
+        if (el) el.scrollIntoView({ block: 'center' });
+      } catch (e) {}
+    }, 600);
+  } catch (e) { console.warn('[chest] deep link', e); }
+}
+function applyHashParams(params) {
+  if (!params) return;
+  const c = params.get('c');
+  if (c) { pendingChest = { coord: c, slot: Number(params.get('s') || 0) }; tryOpenPendingChest(); }
+}
+/** init 结束后调用：按 URL 的 #/tab 定位，没有就留在总览 */
+function applyLocation() {
+  _booted = true;
+  const h = parseHash();
+  if (h.tab && PAGES[h.tab] && h.tab !== current) {
+    _applyingHash = true;
+    try { goTab(h.tab, { noHash: true }); } finally { _applyingHash = false; }
+  }
+  applyHashParams(h.params);
 }
 
 /** 选中药丸跟着页签走：位置用浏览器的 offsetTop，过冲靠 CSS 的 spring 曲线 */
@@ -3350,23 +4448,6 @@ function moveNavPill() {
   pill.style.transform = 'translateY(' + btn.offsetTop + 'px)';
 }
 
-function goTab(tab) {
-  $$('#nav button').forEach(x => x.classList.remove('on'));
-  const btn = $$('#nav button').find(x => x.dataset.tab === tab);
-  if (btn) btn.classList.add('on');
-  current = tab;
-  if (typeof maybeTour === 'function') setTimeout(() => maybeTour(current), 400);
-  $$('.page').forEach(p => p.classList.remove('on'));
-  const pg = $('#page-' + current);
-  if (pg) pg.classList.add('on');
-  if (current === 'box') closeBoxTool();
-  if (current === 'mod') { renderBuiltinPlugins(); loadModules(); }
-  if (current === 'clicker') { loadClicker(); }
-  if (current === 'shelf') { loadShelves(); }   // v0.18.0
-  routeSide();
-  moveNavPill();
-}
-
 $$('#nav button').forEach(b => {
   const tab = b.dataset.tab;
   // v4.16：手机端把「箱子内容」「聊天分析」置灰不可点（需要电脑抓包）
@@ -3378,6 +4459,18 @@ $$('#nav button').forEach(b => {
   }
   b.onclick = () => goTab(tab);
 });
+
+/* v0.23.00：hash 路由（#/chest?c=坐标&s=槽位），刷新、深链、浮窗跳转都能定位 */
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('hashchange', function () {
+    if (!_booted) return;
+    const h = parseHash();
+    if (!h.tab || !PAGES[h.tab] || h.tab === current) return;
+    _applyingHash = true;
+    try { goTab(h.tab, { noHash: true }); applyHashParams(h.params); }
+    finally { _applyingHash = false; }
+  });
+}
 
 /* 选中药丸首次定位：字体/布局稳定后再量一次，窗口变化时跟随
    （Node 里的 UI 自检没有 rAF / window，这里做兜底） */
@@ -3436,7 +4529,7 @@ function renderChestSide() {
   const shelfAll = [];
   // v3.57：最近开过的排最上面（后端已按 lastSeen 倒序，这里再兜一次）
   const rows = chestList
-    .filter(c => !kw || (c.label || '').indexOf(kw) >= 0 || (c.coord || '').indexOf(kw) >= 0)
+    .filter(c => !kw || (c.label || '').indexOf(kw) >= 0 || (c.coord || '').indexOf(kw) >= 0 || dispCoord(c.coord).indexOf(kw) >= 0)
     .sort((a, b) => (b.lastSeenMs || 0) - (a.lastSeenMs || 0));
   const editBtn = $('#btnChestEdit');
   if (editBtn) {
@@ -3449,7 +4542,8 @@ function renderChestSide() {
   const shelfTip = '';
   if (cnt) cnt.textContent = (selChests.size ? ('已选 ' + selChests.size + ' 个 · 点箱子可取消') : '点箱子选中，再点取消') + (shelfTip ? ' · ' + shelfTip : '');
 
-  $('#sideList').innerHTML = rows.length ? rows.map(c => {
+  const filtered = rows;
+  const rowHtml = c => {
     const picked = selChests.has(c.coord);
     const cls = 'li' + (picked ? ' selPicked' : (curChest && curChest.coord === c.coord ? ' on' : ''));
     return '<div class="' + cls + '" data-c="' + esc(c.coord) + '">' +
@@ -3457,10 +4551,14 @@ function renderChestSide() {
       '<div class="t"><span>' + (c.color ? '<i class="cdot" style="background:' + esc(c.color) + '"></i>' : '') +
       esc(c.label || '（无标签）') + (c.shelf ? '<span class="tag gray" style="font-size:11px;margin-left:4px">货架</span>' : '') +
       '</span><span class="mono">' + c.itemEntries + '</span></div>' +
-      '<div class="s">' + esc(c.coord) + ' · ' + c.slotCount + ' 格 · ' +
+      '<div class="s">' + esc(dispCoord(c.coord)) + ' · ' + c.slotCount + ' 格 · ' +
         (c.lastSeenMs ? agoText(c.lastSeenMs) : esc(c.lastSeen || '')) + '</div>' +
     '</div>';
-  }).join('') : '<div class="empty"><div class="ic">∅</div>没有箱子</div>';
+  };
+  let listHtml = '';
+  // v0.23.07：去掉仓库区域分组，平铺全部箱子
+  listHtml = filtered.map(rowHtml).join('');
+  $('#sideList').innerHTML = listHtml || '<div class="empty"><div class="ic">∅</div>没有箱子</div>';
 
   $$('#sideList .li').forEach(li => li.onclick = () => {
     const coord = li.dataset.c;
@@ -3674,7 +4772,7 @@ async function itemSearch(kw) {
       '<div class="isMain"><div class="isName">' + esc(r.name || r.itemId || '未知道具') + ' ' + tag + '</div>' +
       (why ? '<div class="isWhy">' + esc(why) + '</div>' : '') +
       '<div class="isWhere">' + esc(r.chestLabel || '（无标签）') + ' @ <span class="mono">' +
-        esc(r.coord) + '</span> · 槽 ' + r.slot + ' · ×' + nf(r.count) + '</div></div>' +
+        esc(dispCoord(r.coord)) + '</span> · 槽 ' + r.slot + ' · ×' + nf(r.count) + '</div></div>' +
       '<span class="isGo">查看 ›</span></div>';
   }).join('');
   box.querySelectorAll('.isRow').forEach(el => {
@@ -3767,7 +4865,7 @@ function showItemModal(itemId, hits) {
       '<div class="ccHead" data-i="' + ci + '" style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:9px 10px;' +
       'background:rgba(0,0,0,.16);border:1px solid rgba(255,255,255,.08);border-radius:8px">' +
         '<span style="flex:1;font-weight:700;color:var(--text)">' + esc(h.chest.label || '（无标签）') + '</span>' +
-        '<span class="mono" style="font-size:11px;color:var(--text-3)">' + esc(h.chest.coord) + '</span>' +
+        '<span class="mono" style="font-size:11px;color:var(--text-3)">' + esc(dispCoord(h.chest.coord)) + '</span>' +
         '<span class="tag">' + h.items.length + ' 格</span>' +
         '<span class="tag g">' + nf(t) + ' 件</span>' +
         (stk > 0 ? '<span class="tag y">' + stk + '/组</span>' : '') +
@@ -3927,7 +5025,7 @@ async function loadAccounts() {
     const be = tr.querySelector('[data-act=edit]'), bd = tr.querySelector('[data-act=del]');
     if (be) be.onclick = () => openAccEditor(acc);
     if (bd) bd.onclick = async () => {
-      if (!confirm('删除账号「' + acc.name + '」？')) return;
+      if (!(await nkConfirm('删除账号「' + acc.name + '」？'))) return;
       try {
         const r = await post('/api/accounts/delete', { name: acc.name, group: acc.group });
         toast(r.message); loadAccounts();
@@ -4003,9 +5101,15 @@ function openGroupMgr() {
       const n = counts[orig] || 0;
       let withAcc = false;
       if (n > 0) {
-        const t = prompt('分组「' + orig + '」有 ' + n + ' 个账号。\n1 = 连账号一起删\n2 = 移到未分组\n其它 = 取消', '2');
-        if (t === '1') withAcc = true;
-        else if (t !== '2') return;
+        const t = await nkAsk({
+          title: '删除分组',
+          msg: '分组「' + orig + '」有 ' + n + ' 个账号。\n输入 1 = 连账号一起删；2 = 移到未分组；其它 = 取消',
+          input: true, value: '2'
+        });
+        if (t == null) return;
+        const v = String(t).trim();
+        if (v === '1') withAcc = true;
+        else if (v !== '2') return;
       }
       try {
         const r = await post('/api/accounts/group/delete', { group: orig, withAccounts: withAcc });
@@ -4068,7 +5172,7 @@ function switchChestView(v) {
     sub.textContent = n ? ('共 ' + n + ' 条 · 点条目跳到所在箱子') : '在上方搜索框输入物品 / 宝石 / 附魔名';
   } else {
     title.textContent = '单箱视图';
-    sub.textContent = curChest ? ('当前：' + (curChest.label || '') + ' @ ' + curChest.coord) : '左侧选择箱子';
+    sub.textContent = curChest ? ('当前：' + (curChest.label || '') + ' @ ' + dispCoord(curChest.coord)) : '左侧选择箱子';
     if (curChest) loadChestItems();
   }
 }
@@ -4150,8 +5254,8 @@ async function loadChestItems() {
   const coord = curChest.coord;
   const seq = ++_itemsSeq;
   renderChestChange();
-  if ($('#chEditName')) $('#chEditName').textContent = (curChest.label || '（无标签）') + ' @ ' + coord;
-  $('#chestSub').textContent = '当前：' + (curChest.label || '') + ' @ ' + coord;
+  if ($('#chEditName')) $('#chEditName').textContent = (curChest.label || '（无标签）') + ' @ ' + dispCoord(coord);
+  $('#chestSub').textContent = '当前：' + (curChest.label || '') + ' @ ' + dispCoord(coord);
   let rows = [];
   try { rows = await api('/api/chest/items?coord=' + encodeURIComponent(coord)); } catch(e) { rows = []; }
   // 途中换了箱子 / 又发起了更新的加载 → 丢弃这次结果，避免旧数据盖掉新数据
@@ -4289,19 +5393,18 @@ function bindChestEdit() {
     const n = selChests.size;
     if (!n) { toast('先在左侧点选箱子'); return; }
     const first = chestList.find(c => c.coord === chestSelList()[0]) || {};
-    const v = prompt('给选中的 ' + n + ' 个箱子改名（留空则清除）\n单箱可单独改：' + (first.label || first.coord || ''), first.label || '');
+    const v = await nkPrompt('给选中的 ' + n + ' 个箱子改名（留空则清除）\n单箱可单独改：' + (first.label || first.coord || ''), first.label || '');
     if (v === null) return;
     await chestBatch(coords => Promise.all(coords.map(c =>
       post('/api/chest/update', { coord: c, label: String(v).trim() }))), '改名');
     toast('已改名 ' + n + ' 个');
   };
-  const scl = $('#btnSelColor');
-  if (scl) scl.onclick = async () => {
+  const scl = $('#btnSelColor');  if (scl) scl.onclick = async () => {
     const n = selChests.size;
     if (!n) { toast('先在左侧点选箱子'); return; }
     const tip = '给选中的 ' + n + ' 个箱子标记颜色，输入序号：\n' +
       CHEST_COLOR_NAMES.map((nm, i) => (i + 1) + ' = ' + nm).join('   ');
-    const v = prompt(tip, '1');
+    const v = await nkPrompt(tip, '1');
     if (v === null) return;
     const idx = Number(v) - 1;
     if (!(idx >= 0 && idx < CHEST_COLORS.length)) { toast('序号不对'); return; }
@@ -4314,7 +5417,7 @@ function bindChestEdit() {
   if (sdl) sdl.onclick = async () => {
     const n = selChests.size;
     if (!n) { toast('先在左侧点选箱子'); return; }
-    if (!confirm('删除选中的 ' + n + ' 个箱子及其物品记录？\n\n（只删箱子内容页的数据，不动抓包缓存）')) return;
+    if (!await nkConfirm('删除选中的 ' + n + ' 个箱子及其物品记录？\n\n（只删箱子内容页的数据，不动抓包缓存）', '删除')) return;
     try {
       const r = await post('/api/chest/delete-batch', { coords: chestSelList() });
       toast(r.message || '已删除');
@@ -4326,7 +5429,7 @@ function bindChestEdit() {
   const del = $('#btnChestDelete');
   if (del) del.onclick = async () => {
     if (!curChest) { toast('先在左侧选一个箱子'); return; }
-    if (!confirm('删除箱子「' + (curChest.label || curChest.coord) + '」及其 ' + curChest.itemEntries + ' 条物品？\n\n（只删箱子内容页的数据，不动抓包缓存）')) return;
+    if (!await nkConfirm('删除箱子「' + (curChest.label || curChest.coord) + '」及其 ' + curChest.itemEntries + ' 条物品？\n\n（只删箱子内容页的数据，不动抓包缓存）', '删除')) return;
     try {
       const r = await post('/api/chest/delete', { coord: curChest.coord });
       toast(r.message || '已删除');
@@ -4765,10 +5868,10 @@ function renderPhrases() {
   box.querySelectorAll('button[data-copy]').forEach(b => b.onclick = () => {
     copyText(loadPhrases()[Number(b.dataset.copy)], '词组');
   });
-  box.querySelectorAll('button[data-edit]').forEach(b => b.onclick = () => {
+  box.querySelectorAll('button[data-edit]').forEach(b => b.onclick = async () => {
     const list2 = loadPhrases();
     const i = Number(b.dataset.edit);
-    const v = prompt('修改词组', list2[i] || '');
+    const v = await nkAsk({ title: '修改词组', msg: '编辑这一条常用词组', input: true, value: list2[i] || '' });
     if (v === null) return;
     list2[i] = v.trim();
     if (!list2[i]) list2.splice(i, 1);
@@ -4870,7 +5973,7 @@ async function loadModules() {
     b.onclick = async () => {
       const id = b.dataset.id, act = b.dataset.act;
       if (act === 'panel') { openModulePanel(id); return; }
-      if (act === 'uninstall' && !confirm('卸载插件「' + id + '」？会删除它的整个文件夹。')) return;
+      if (act === 'uninstall' && !(await nkConfirm('卸载插件「' + id + '」？会删除它的整个文件夹。'))) return;
       b.disabled = true;
       try {
         const r = await post('/api/modules/' + encodeURIComponent(id) + '/' + act, {});
@@ -4896,6 +5999,132 @@ function bindModules() {
   if (rf) rf.onclick = loadModules;
   const cl = $('#btnModPanelClose');
   if (cl) cl.onclick = () => { const w = $('#modPanelWrap'); if (w) w.style.display = 'none'; };
+  // v0.23.00：zip 安装（module.json + entry exe）
+  const inst = $('#btnModInstall'), file = $('#modZipFile');
+  if (inst && file) {
+    inst.onclick = () => file.click();
+    file.onchange = async () => {
+      const f = file.files && file.files[0];
+      file.value = '';
+      if (!f) return;
+      try {
+        const data = await fileToBase64(f);
+        const r = await post('/api/modules/install', { name: f.name, data: data });
+        toast((r && r.message) || '已处理');
+        loadModules();
+      } catch (e) { toast('安装失败：' + e.message); }
+    };
+  }
+}
+
+/* ==================== v0.23.00：界面插件（JS 沙箱） ==================== */
+// 面板跑在 sandbox iframe（没有 allow-same-origin），只能通过 postMessage 要数据；
+// 宿主只放行下面这些只读接口，账号/密码类接口永远不给。
+const UI_PLUGIN_ALLOW = [
+  '/api/overview', '/api/rank', '/api/chests', '/api/chest/items',
+  '/api/item/search', '/api/shelves', '/api/worldmap', '/api/capture/status'
+];
+let uiPlugRows = [];
+let uiPlugBridge = false;
+
+async function loadUiPlugins() {
+  try {
+    const r = await api('/api/plugins/ui');
+    uiPlugRows = (r && r.rows) || [];
+  } catch (e) { uiPlugRows = []; }
+  renderUiPlugins();
+}
+
+function renderUiPlugins() {
+  const tb = $('#tUiPlug tbody');
+  if (!tb) return;
+  if (!uiPlugRows.length) {
+    tb.innerHTML = '<tr><td colspan="4"><div class="empty" style="padding:18px 0">还没有界面插件<br>' +
+      '<span style="font-size:11px;color:var(--text-3)">点「安装插件包」选一个 zip，或把文件夹放进 plugins\\&lt;id&gt;</span></div></td></tr>';
+    return;
+  }
+  tb.innerHTML = uiPlugRows.map(p => '<tr>' +
+    '<td><b>' + esc(p.name || p.id) + '</b><div class="mono" style="font-size:11px;color:var(--text-3)">' + esc(p.id) + '</div></td>' +
+    '<td class="mono">' + esc(p.version || '-') + '</td>' +
+    '<td>' + esc(p.description || '') + '</td>' +
+    '<td>' + (p.hasPanel
+      ? '<button class="btn mini primary" data-uip="' + esc(p.id) + '">打开面板</button>'
+      : '<span class="hint">缺少 panel.html</span>') + '</td></tr>').join('');
+  tb.querySelectorAll('button[data-uip]').forEach(b => b.onclick = () => openUiPlugin(b.dataset.uip));
+}
+
+function openUiPlugin(id) {
+  const p = uiPlugRows.find(x => x.id === id);
+  const m = $('#uiPlugModal');
+  if (!m) return;
+  const t = $('#uiPlugTitle');
+  if (t) t.textContent = '界面插件 · ' + ((p && p.name) || id);
+  const f = $('#uiPlugFrame');
+  if (f) f.src = '/api/plugins/ui/' + encodeURIComponent(id) + '/panel.html';
+  m.classList.add('on');
+}
+
+async function installUiPlugin(file) {
+  if (!file) return;
+  try {
+    const data = await fileToBase64(file);
+    const r = await post('/api/plugins/ui/install', { name: file.name, data: data });
+    toast((r && r.message) || '已处理');
+    loadUiPlugins();
+  } catch (e) { toast('安装失败：' + e.message); }
+}
+
+function uiPlugAllowed(url) {
+  if (!url) return false;
+  const u = String(url);
+  return UI_PLUGIN_ALLOW.some(p => u === p || u.indexOf(p + '?') === 0);
+}
+
+function setupUiPluginBridge() {
+  if (uiPlugBridge) return;
+  uiPlugBridge = true;
+  window.addEventListener('message', function (e) {
+    const d = e.data;
+    if (!d || d.__nk !== 1) return;
+    const f = document.getElementById('uiPlugFrame');
+    if (!f || e.source !== f.contentWindow) return;
+    if (d.type !== 'get') return;
+    const reply = (obj) => { try { f.contentWindow.postMessage(obj, '*'); } catch (err) {} };
+    if (!uiPlugAllowed(d.url)) { reply({ __nk: 1, id: d.id, ok: false, error: '接口不在白名单' }); return; }
+    fetch(d.url).then(r => r.json()).then(data => {
+      reply({ __nk: 1, id: d.id, ok: true, data: data });
+    }).catch(err => {
+      reply({ __nk: 1, id: d.id, ok: false, error: String((err && err.message) || err) });
+    });
+  });
+}
+
+function bindUiPlugins() {
+  setupUiPluginBridge();
+  const inst = $('#btnUiPlugInstall'), file = $('#uiPlugFile');
+  if (inst && file) {
+    inst.onclick = () => file.click();
+    file.onchange = () => {
+      const f = file.files && file.files[0];
+      file.value = '';
+      installUiPlugin(f);
+    };
+  }
+  const rf = $('#btnUiPlugRefresh');
+  if (rf) rf.onclick = loadUiPlugins;
+  const od = $('#btnUiPlugOpenDir');
+  if (od) od.onclick = () => {
+    post('/api/plugins/ui/open', {}).then(r => toast((r && r.message) || '已打开目录'))
+      .catch(e => toast('打开失败：' + e.message));
+  };
+  const cl = $('#uiPlugClose');
+  if (cl) cl.onclick = () => {
+    const m = $('#uiPlugModal');
+    if (m) m.classList.remove('on');
+    const f = $('#uiPlugFrame');
+    if (f) f.src = 'about:blank';
+  };
+  loadUiPlugins();
 }
 
 /* ==================== 聊天刷新频率（滑块 = 开关 + 频率） ==================== */
@@ -5091,6 +6320,144 @@ function renderChat(d, sub) {
 /* ==================== 采集 ==================== */
 let capState = { running:false, chatOn:false, chestOn:false };
 
+/* ==================== v0.27：聊天雷达 ==================== */
+let radarRules = [];
+let radarTopic = '';
+let radarLastSeq = 0;
+let radarRecent = [];
+
+const RADAR_KIND_LABEL = { kw:'词', re:'正则', player:'玩家' };
+
+async function loadRadar() {
+  try {
+    const d = await api('/api/chat/radar?after=0');
+    radarRules = (d && Array.isArray(d.rules)) ? d.rules : [];
+    radarTopic = (d && d.topic) || '';
+    radarLastSeq = Number(d && d.seq) || 0;
+    radarRecent = (d && Array.isArray(d.hits)) ? d.hits.slice(-6).reverse() : [];
+  } catch(e) { radarRules = []; }
+  const tp = $('#radarTopic');
+  if (tp) tp.value = radarTopic;
+  renderRadar();
+  renderRadarHits();
+}
+
+function radarBtn(id, act, txt, on) {
+  return '<span data-rk="' + act + '" data-id="' + esc(id) + '" style="cursor:pointer;padding:0 3px;opacity:' +
+    (on ? 1 : .3) + '" title="' + (act === 'sound' ? '提示音' : act === 'voice' ? '语音播报' : '推送到手机') + '">' + txt + '</span>';
+}
+
+function renderRadar() {
+  const sub = $('#radarSub');
+  if (sub) sub.textContent = radarRules.length + ' 条规则';
+  const box = $('#radarList');
+  if (!box) return;
+  if (!radarRules.length) {
+    box.innerHTML = '<span class="hint" style="font-size:11px">还没有规则，加一个词试试（比如「唤潮奶3」）</span>';
+    return;
+  }
+  box.innerHTML = radarRules.map(r => {
+    const on = r.enabled !== false;
+    return '<div style="display:flex;align-items:center;gap:6px;font-size:11px;opacity:' + (on ? 1 : .45) + '">' +
+      '<span class="tag" data-rk="toggle" data-id="' + esc(r.id) + '" style="cursor:pointer" title="点击启用/停用">' +
+        esc(RADAR_KIND_LABEL[r.kind] || '词') + '·' + esc(r.pattern) + '</span>' +
+      '<span style="margin-left:auto;display:flex;gap:2px">' +
+        radarBtn(r.id, 'sound', '🔊', r.sound !== false) +
+        radarBtn(r.id, 'voice', '🗣', !!r.voice) +
+        radarBtn(r.id, 'push', '📲', !!r.push) +
+        '<span data-rk="del" data-id="' + esc(r.id) + '" style="cursor:pointer;padding:0 4px;color:var(--text-3)" title="删除">✕</span>' +
+      '</span></div>';
+  }).join('');
+  box.querySelectorAll('[data-rk]').forEach(el => {
+    el.onclick = () => {
+      const id = el.dataset.id;
+      const r = radarRules.find(x => x.id === id);
+      if (!r) return;
+      const act = el.dataset.rk;
+      if (act === 'del') radarRules = radarRules.filter(x => x.id !== id);
+      else if (act === 'toggle') r.enabled = r.enabled === false;
+      else if (act === 'sound') r.sound = r.sound === false;
+      else if (act === 'voice') r.voice = !r.voice;
+      else if (act === 'push') r.push = !r.push;
+      saveRadar();
+    };
+  });
+}
+
+function renderRadarHits() {
+  const box = $('#radarHits');
+  if (!box) return;
+  if (!radarRecent.length) { box.textContent = '还没有命中'; return; }
+  box.innerHTML = radarRecent.map((h, i) =>
+    '<div data-hit="' + i + '" title="点击搜索这条" style="cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
+    esc(h.t) + ' ' + esc(h.channel || '') + ' ' + esc(h.nick || '') + '：' + esc(h.content || '') + '</div>').join('');
+  box.querySelectorAll('[data-hit]').forEach(el => {
+    el.onclick = () => {
+      const h = radarRecent[Number(el.dataset.hit)];
+      if (!h) return;
+      const rule = radarRules.find(r => r.id === h.rule);
+      const q = (rule && rule.kind === 'player') ? (h.nick || '') : (h.pattern || '');
+      const inp = $('#chatQ');
+      if (inp) inp.value = q;
+      const ch = $('#chatChannel');
+      if (ch) ch.value = 'all';
+      loadChat();
+    };
+  });
+}
+
+function saveRadar() {
+  renderRadar();
+  post('/api/chat/radar/save', { topic: radarTopic, rules: radarRules })
+    .then(d => { if (d && d.message) toast(d.message); })
+    .catch(e => toast('雷达保存失败：' + e.message));
+}
+
+function addRadar() {
+  const el = $('#radarInput');
+  const kind = ($('#radarKind') || {}).value || 'kw';
+  if (!el) return;
+  const p = (el.value || '').trim();
+  if (!p) return;
+  if (radarRules.some(r => r.kind === kind && r.pattern === p)) { el.value = ''; return; }
+  radarRules.push({ id: 'r' + Date.now().toString(36), kind: kind, pattern: p, note: '',
+                    enabled: true, sound: true, voice: false, push: false, cooldown: 30 });
+  el.value = '';
+  saveRadar();
+}
+
+async function pollRadar() {
+  try {
+    const d = await api('/api/chat/radar?after=' + (radarLastSeq || 0));
+    if (!d || !Array.isArray(d.hits) || !d.hits.length) return;
+    d.hits.forEach(h => radarRecent.unshift(h));
+    radarRecent = radarRecent.slice(0, 6);
+    radarLastSeq = Number(d.seq) || radarLastSeq;
+    renderRadarHits();
+    const last = d.hits[d.hits.length - 1];
+    if (last) toast('雷达命中：' + (last.nick || '') + ' ' + String(last.content || '').slice(0, 20));
+  } catch(e) { }
+}
+
+function bindRadar() {
+  const add = $('#radarAdd');
+  if (add) add.onclick = addRadar;
+  const inp = $('#radarInput');
+  if (inp) inp.onkeydown = e => { if (e.key === 'Enter') addRadar(); };
+  const ts = $('#radarTopicSave');
+  if (ts) ts.onclick = () => {
+    radarTopic = (($('#radarTopic') || {}).value || '').trim();
+    saveRadar();
+  };
+  const tst = $('#radarTest');
+  if (tst) tst.onclick = async () => {
+    try { const r = await post('/api/chat/radar/test', {}); toast((r && r.message) || '已触发'); }
+    catch(e) { toast('测试失败：' + e.message); }
+  };
+  loadRadar();
+}
+
+
 async function pollCap() {
   try {
     const s = await api('/api/capture/status');
@@ -5242,11 +6609,27 @@ function sfRows(rows) {
   sfRenderCards();
 }
 
-/* 世界显示：报文里只有内部世界 ID；游戏里显示的世界号由用户登记一次后换算 */
+/* 世界显示：报文里只有内部世界 ID；登记值优先，其次候选名表推测（v0.21） */
 function sfWorldHtml(s) {
   const wno = Number(s.worldNo) || 0;
   const wid = Number(s.world) || 0;
+  const src = s.worldNoSrc || '';
+  const gname = String(s.worldName || '').trim();
+  if (wno > 0 && src === 'guess') {
+    /* 候选表推测：显示世界名，标一个虚线「表」，点它可核对/改成自己登记的值 */
+    return '<b>' + esc(gname || ('世界' + wno)) + '</b>' +
+      '<span class="sfWguess" data-sfworld="' + wid + '" data-sfguess="' + wno + '"' +
+      ' title="世界名表推测（ID ' + wid + ' → ' + esc(gname || ('世界' + wno)) + '）；和游戏里不一致就点这里改成正确世界号">表</span>';
+  }
   if (wno > 0) return '<b>世界' + esc(String(wno)) + '</b>';
+  if (wid > 0 && gname) {
+    /* 私域 / 试炼这类没有世界号的世界：只显示推测名，仍可登记 */
+    return '<b>' + esc(gname) + '</b>' +
+      '<span class="sfWguess" data-sfworld="' + wid + '" data-sfguess="0"' +
+      ' title="世界名表推测名；这类世界没有显示号，可只核对名称">表</span>' +
+      '<span class="sfWset" data-sfworld="' + wid +
+      '" title="报文里只有内部世界ID，点这里登记游戏里显示的世界号">登记世界号</span>';
+  }
   if (wid > 0) {
     return '<b>世界ID ' + esc(String(wid)) + '</b>' +
       '<span class="sfWset" data-sfworld="' + wid +
@@ -5255,14 +6638,22 @@ function sfWorldHtml(s) {
   return '<b>世界未知</b>';
 }
 
-function sfPromptWorld(wid) {
-  const v = prompt('这个货架在游戏里显示的世界号是几？\n（报文里只有内部世界ID ' + wid + '，登记一次即可）', '');
-  if (v == null) return;
-  const num = Number(String(v).replace(/[^\d]/g, ''));
-  if (!(num >= 1 && num <= 999)) { toast('世界号要填 1~999 的数字'); return; }
-  post('/api/worldmap/set', { worldId: Number(wid), number: num })
-    .then(r => { toast((r && r.message) || '已保存'); loadShelves(); })
-    .catch(e => toast('保存失败：' + e.message));
+function sfPromptWorld(wid, guessNo) {
+  const g = Number(guessNo) || 0;
+  nkAsk({
+    title: '登记世界号',
+    msg: '这个货架在游戏里显示的世界号是几？\n（报文里只有内部世界ID ' + wid +
+      (g > 0 ? '，世界名表推测是 ' + g + ' 号，核对后再确认' : '') + '）',
+    input: true,
+    value: g > 0 ? String(g) : ''
+  }).then(v => {
+    if (v == null) return;
+    const num = Number(String(v).replace(/[^\d]/g, ''));
+    if (!(num >= 1 && num <= 999)) { toast('世界号要填 1~999 的数字'); return; }
+    post('/api/worldmap/set', { worldId: Number(wid), number: num })
+      .then(r => { toast((r && r.message) || '已保存'); loadShelves(); })
+      .catch(e => toast('保存失败：' + e.message));
+  });
 }
 
 /* v0.20：具体属性（附魔 / 耐久 / 宝石），有就显示一行 */
@@ -5307,12 +6698,19 @@ function sfRenderCards() {
     return;
   }
   const top = box.scrollTop;   // 抓包时会自动刷新，别把人滚走的视线拽回顶部
-  box.innerHTML = '<div class="sfGrid">' + list.map(x => sfCardHtml(x.s, x.it)).join('') + '</div>';
+  box.innerHTML = '<div class="sfLedger"><div class="sfHead">' +
+      '<span>物品</span><span>商品</span><span class="h3">位置</span>' +
+      '<span class="h4">售价</span><span class="h5">状态</span>' +
+      '<span class="h6">属性</span><span class="h7">更新</span>' +
+    '</div>' + list.map(x => sfCardHtml(x.s, x.it)).join('') + '</div>';
   box.querySelectorAll('[data-sfdel]').forEach(b => {
     b.onclick = () => sfDeleteShelf(b.dataset.sfdel);
   });
   box.querySelectorAll('[data-sfworld]').forEach(b => {
-    b.onclick = (ev) => { ev.stopPropagation(); sfPromptWorld(b.dataset.sfworld); };
+    b.onclick = (ev) => {
+      ev.stopPropagation();
+      sfPromptWorld(b.dataset.sfworld, b.dataset.sfguess);
+    };
   });
   try { box.scrollTop = top; } catch (e) {}
 }
@@ -5325,26 +6723,23 @@ function sfCardHtml(s, it) {
   const pname = it.priceName || it.priceItem || '';
   const slot = (it.slot == null) ? '-' : String(it.slot);
   const price = pcount > 0
-    ? '<span class="sfPill price">' + ico(it.priceIcon || 'items_diamond.png', 14) +
-      '<span>' + nf(pcount) + ' ' + esc(pname) + '</span></span>'
-    : '<span class="sfPill price muted">价格未知</span>';
+    ? '<span class="sfPrice">' + ico(it.priceIcon || 'items_diamond.png', 14) +
+      '<span>' + nf(pcount) + '</span><span style="color:var(--ink-3)">' + esc(pname) + '</span></span>'
+    : '<span class="sfPrice muted">价格未知</span>';
   const loc = '<div class="sfLoc">' + SF_PIN + '<span class="sfTxt">' +
     sfWorldHtml(s) + ' · ' + esc(s.coord || '') + ' · 槽' + esc(slot) + '</span></div>';
-  return '<article class="sfCard' + (sold ? ' sold' : '') + '">' +
-    '<div class="sfTop">' +
-      '<div class="sfTile">' + ico(it.icon || 'no_icon.png', 46) +
-        '<span class="sfCnt">' + nf(cnt) + '</span></div>' +
-      '<div class="sfMain">' +
-        '<div class="sfName" title="' + esc(nm) + '">' + esc(nm) + '</div>' +
-        '<div class="sfPills">' +
-          '<span class="sfPill ' + (sold ? 'sold' : 'sale') + '">' + (sold ? '已售出' : '在售') + '</span>' +
-          price + '</div>' +
-      '</div>' +
-    '</div>' + loc + sfAttrHtml(it) +
-    '<div class="sfFoot"><span>' + (sold ? '售出于 ' : '更新于 ') + esc(s.lastText || '-') + '</span>' +
-      '<span class="sp"></span>' +
-      '<button data-sfdel="' + esc(s.coord || '') + '" title="删除这个摊位的货架记录">删除</button>' +
-    '</div></article>';
+  return '<div class="sfRow' + (sold ? ' sold' : '') + '">' +
+      '<span class="sfTile">' + ico(it.icon || 'no_icon.png', 32) +
+        '<span class="sfCnt">' + nf(cnt) + '</span></span>' +
+      '<div class="sfName" title="' + esc(nm) + '">' + esc(nm) + '</div>' +
+      loc + price +
+      '<span class="seal ' + (sold ? 'bad' : 'on') + '"><span class="dt"></span>' +
+        (sold ? 'sold' : 'sale') + '</span>' +
+      sfAttrHtml(it) +
+      '<div class="sfFoot"><span title="' + (sold ? '售出于 ' : '更新于 ') + esc(s.lastText || '-') + '">' +
+        esc(s.lastText || '-') + '</span>' +
+        '<button data-sfdel="' + esc(s.coord || '') + '" title="删除这个摊位的货架记录">删除</button>' +
+    '</div></div>';
 }
 
 async function loadShelves() {
@@ -5894,8 +7289,8 @@ async function saveGemCalc() {
   } catch(e) { toast('保存失败：' + e.message); }
 }
 
-function resetGemCalc() {
-  if (!confirm('清空所有已填的宝石点数？（列名与目标值保留）')) return;
+async function resetGemCalc() {
+  if (!(await nkConfirm('清空所有已填的宝石点数？（列名与目标值保留）'))) return;
   gcEnsure();
   gcCfg.slots = [];
   renderGemCalc();
@@ -6325,15 +7720,15 @@ async function saveGemInlay() {
   } catch(e) { toast('保存失败：' + e.message); }
 }
 
-function clearGiProd() {
-  if (!confirm('清空成品的 3 个属性位？')) return;
+async function clearGiProd() {
+  if (!(await nkConfirm('清空成品的 3 个属性位？'))) return;
   giState.product[0] = giEmptyGem();
   giState.swallow = -1;
   renderGemInlay();
 }
 
-function clearGiMat() {
-  if (!confirm('清空所有垫子？')) return;
+async function clearGiMat() {
+  if (!(await nkConfirm('清空所有垫子？'))) return;
   giState.mats = [giEmptyGem(), giEmptyGem(), giEmptyGem()];
   giState.swallow = -1;
   renderGemInlay();
@@ -6716,12 +8111,12 @@ function gsRemoveGem(id) {
   gsState.target = -1;
   gsSave(); gsRender();
 }
-function gsSetHoles(n) {
+async function gsSetHoles(n) {
   gsEnsure();
   if (n !== 2 && n !== 3) return;
   if (n === gsState.holes) return;
   if (n === 2 && gsState.slots[2]) {
-    if (!confirm('切到 2 孔会把孔 3 的宝石收进存放区（满了则丢弃），继续？')) return;
+    if (!(await nkConfirm('切到 2 孔会把孔 3 的宝石收进存放区（满了则丢弃），继续？'))) return;
     if (gsState.pool.length < GS_MAX_POOL) gsState.pool.push(gsState.slots[2]);
     else toast('存放区已满，孔 3 的宝石已丢弃');
     gsState.slots[2] = null;
@@ -6730,20 +8125,20 @@ function gsSetHoles(n) {
   gsState.target = -1;
   gsSave(); gsRender();
 }
-function gsFillEquip() {
+async function gsFillEquip() {
   gsEnsure();
-  if (!confirm('随机生成 ' + gsState.holes + ' 颗五角宝石覆盖当前装备宝石（原宝石不保留），继续？')) return;
+  if (!(await nkConfirm('随机生成 ' + gsState.holes + ' 颗五角宝石覆盖当前装备宝石（原宝石不保留），继续？'))) return;
   gsState.slots = [null, null, null];
   for (let i = 0; i < gsState.holes; i++) gsState.slots[i] = gsMake('penta', gsRoll('penta', 3));
   gsState.sel = null; gsState.target = -1;
   gsSave(); gsRender();
   toast('已随机生成装备宝石');
 }
-function gsClearEquip() {
+async function gsClearEquip() {
   gsEnsure();
   const n = gsState.slots.filter(Boolean).length;
   if (!n) { toast('装备上没有宝石'); return; }
-  if (!confirm('清空装备上的 ' + n + ' 颗宝石？会收进存放区（满了则丢弃）')) return;
+  if (!(await nkConfirm('清空装备上的 ' + n + ' 颗宝石？会收进存放区（满了则丢弃）'))) return;
   let dropped = 0;
   gsState.slots.forEach(g => {
     if (!g) return;
@@ -6864,9 +8259,9 @@ function gsBind() {
   const fill = $('#gsFillRand'); if (fill) fill.onclick = gsFillEquip;
   const clear = $('#gsClearEquip'); if (clear) clear.onclick = gsClearEquip;
   const clr = $('#gsClearLog');
-  if (clr) clr.onclick = () => {
+  if (clr) clr.onclick = async () => {
     if (!gsState.log.length) { toast('还没有记录'); return; }
-    if (!confirm('清空镶嵌记录？')) return;
+    if (!(await nkConfirm('清空镶嵌记录？'))) return;
     gsState.log = []; gsSave(); gsRender();
   };
   $$('#gsHoleSeg button').forEach(b => { b.onclick = () => gsSetHoles(Number(b.dataset.holes)); });
@@ -6946,6 +8341,89 @@ function bindTraySetting() {
   };
 }
 
+/* ==================== v0.27：全局快捷键设置 ==================== */
+let hkState = { hkMini:'Ctrl+Shift+S', hkSearch:'Ctrl+Shift+C', hkPalette:'Shift+Tab' };
+
+async function loadHotkeys() {
+  try {
+    const s = await api('/api/settings');
+    if (s) {
+      hkState.hkMini = s.hkMini || '';
+      hkState.hkSearch = s.hkSearch || '';
+      hkState.hkPalette = s.hkPalette || '';
+    }
+  } catch(e) {}
+  renderHotkeys();
+}
+
+function renderHotkeys() {
+  const set = (id, v) => { const el = $(id); if (el) el.value = v || ''; };
+  set('#hkMini', hkState.hkMini);
+  set('#hkSearch', hkState.hkSearch);
+  set('#hkPalette', hkState.hkPalette);
+}
+
+function hkCombo(ev) {
+  const mods = [];
+  if (ev.ctrlKey) mods.push('Ctrl');
+  if (ev.altKey) mods.push('Alt');
+  if (ev.shiftKey) mods.push('Shift');
+  if (ev.metaKey) mods.push('Win');
+  let k = ev.key;
+  if (k === 'Control' || k === 'Alt' || k === 'Shift' || k === 'Meta') return '';
+  const map = {
+    ' ': 'Space', 'Spacebar': 'Space', 'Escape': 'Esc', 'Tab': 'Tab', 'Enter': 'Enter',
+    'Backspace': 'Backspace', 'Delete': 'Delete', 'Insert': 'Insert',
+    'ArrowUp': 'Up', 'ArrowDown': 'Down', 'ArrowLeft': 'Left', 'ArrowRight': 'Right',
+    'PageUp': 'PageUp', 'PageDown': 'PageDown', 'Home': 'Home', 'End': 'End'
+  };
+  if (map[k]) k = map[k];
+  else if (k.length === 1) k = k.toUpperCase();
+  if (!mods.length && !/^F\d{1,2}$/.test(k)) return '';   // 必须带修饰键（F 键除外）
+  return mods.concat([k]).join('+');
+}
+
+function saveHotkeys() {
+  post('/api/settings/save', {
+    hkMini: hkState.hkMini, hkSearch: hkState.hkSearch, hkPalette: hkState.hkPalette
+  }).then(r => { if (r && r.message) toast(r.message); }).catch(e => toast('保存失败：' + e.message));
+}
+
+function bindHotkeys() {
+  const bindOne = (sel, key) => {
+    const el = $(sel);
+    if (!el) return;
+    el.onfocus = () => { el.value = ''; el.placeholder = '按下组合键…'; };
+    el.onblur = () => {
+      el.placeholder = '点这里再按组合键';
+      if (!el.value) el.value = hkState[key] || '';
+    };
+    el.onkeydown = (ev) => {
+      ev.preventDefault();
+      if (ev.key === 'Escape') { el.value = hkState[key] || ''; el.blur(); return; }
+      if (ev.key === 'Backspace' || ev.key === 'Delete') {
+        hkState[key] = ''; el.value = ''; el.blur(); saveHotkeys(); return;
+      }
+      const combo = hkCombo(ev);
+      if (!combo) return;             // 只按了修饰键，继续等
+      hkState[key] = combo;
+      el.value = combo;
+      el.blur();
+      saveHotkeys();
+    };
+  };
+  bindOne('#hkPalette', 'hkPalette');
+  bindOne('#hkMini', 'hkMini');
+  bindOne('#hkSearch', 'hkSearch');
+  const rs = $('#hkReset');
+  if (rs) rs.onclick = () => {
+    hkState = { hkMini: 'Ctrl+Shift+S', hkSearch: 'Ctrl+Shift+C', hkPalette: 'Shift+Tab' };
+    renderHotkeys();
+    saveHotkeys();
+  };
+  loadHotkeys();
+}
+
 /* ==================== 在线功能（v3.35）：更新 / 物品库 / 反馈回传 ==================== */
 // 全部可选：地址留空即完全不联网；出站只允许 https（本机 127.0.0.1 用于联调）
 let onlineState = { version: '3.35', updateBase: '', feedbackUrl: '', pending: 0, autoCheck: true };
@@ -6961,8 +8439,7 @@ async function loadOnlineIntro() {
   if (av) av.textContent = 'v' + (onlineState.version || '3.35');
   const nv = $('#noticeVer');
   if (nv) nv.textContent = 'v' + (onlineState.version || '3.35');
-  const ub = $('#setUpdateBase');
-  if (ub) ub.value = onlineState.updateBase || '';
+  // v0.21.5：更新源入口已移除（只用本地版本库）
 }
 
 async function saveOnlineField(patch) {
@@ -6977,20 +8454,18 @@ async function saveOnlineField(patch) {
 let pendingUpdate = null;
 
 async function checkUpdate(manual) {
-  if (!onlineState.updateBase) { if (manual) toast('先在设置里填「更新源」地址'); return; }
-  const ck = $('#btnCheckUpdate');
-  if (ck) { ck.disabled = true; ck.textContent = '检查中…'; }
+  // v0.21.5：更新源入口已移除，这里只在旧配置里还有地址时才走（保留了自动更新横幅的能力）
+  if (!onlineState.updateBase) { if (manual) toast('更新源已移除，请用「版本管理」里的本地备份回滚'); return; }
   try {
     const r = await post('/api/online/check', {});
     if (!r.ok) { if (manual) toast(r.message); return; }
     if (!r.hasUpdate) { if (manual) toast(r.message); return; }
     if (!manual) { showUpdateBanner(r); return; }   // 后台检查：只挂横幅，不打断
-    const go = confirm('发现新版本 v' + r.latest + '（当前 v' + r.current + '）\n\n' +
+    const go = await nkConfirm('发现新版本 v' + r.latest + '（当前 v' + r.current + '）\n\n' +
       (r.notes || '') + '\n\n现在自动更新？\n下载 → 校验 → 重启替换，大约 1 分钟。');
     if (!go) return;
     await doUpdate(r);
   } catch(e) { if (manual) toast('检查失败：' + e.message); }
-  finally { if (ck) { ck.disabled = false; ck.textContent = '检查更新'; } }
 }
 
 function showUpdateBanner(r) {
@@ -7029,46 +8504,10 @@ async function pushFeedback() {
   await loadOnlineIntro();
 }
 
-function bindOnlineSettings() {
-  loadOnlineIntro();
-  const ub = $('#setUpdateBase');
-  if (ub) ub.onchange = () => saveOnlineField({ updateBase: ub.value.trim() });
-  const ck = $('#btnCheckUpdate');
-  if (ck) ck.onclick = () => checkUpdate(true);
-  const bp = $('#btnBgPick');
-  if (bp) bp.onclick = async () => {
-    bp.disabled = true; bp.textContent = '选择中…';
-    try {
-      const r = await post('/api/bg/pick', {});
-      if (!r.ok) { toast(r.message || '没有选择图片'); }
-      else openBgCropper(r.dataUrl);
-    } catch(e) { toast('选择失败：' + e.message); }
-    bp.disabled = false; bp.textContent = '更换背景图';
-  };
-  const br = $('#btnBgReset');
-  if (br) br.onclick = async () => {
-    try {
-      const r = await post('/api/bg/reset', {});
-      toast(r.message || '已恢复');
-      document.body.style.backgroundImage = 'url("/bg?t=' + Date.now() + '")';
-    } catch(e) { toast('失败：' + e.message); }
-  };
-  const pa = $('#setPanelAlpha');
-  if (pa) {
-    pa.value = Number(getSetting('panelAlpha', 88));
-    const applyAlpha = (v) => {
-      document.documentElement.style.setProperty('--palpha', (v / 100).toFixed(2));
-      const t = $('#panelAlphaTip');
-      if (t) t.textContent = '面板背景不透明度 ' + v + '%（越低越能看见背景图）';
-    };
-    applyAlpha(pa.value);
-    pa.oninput = () => { applyAlpha(pa.value); setSetting('panelAlpha', pa.value); };
-  }
-  const tr = $('#btnTourReset');
-  if (tr) tr.onclick = () => {
-    ['acc', 'chest', 'chat'].forEach(t => { try { localStorage.removeItem('nk_tour_' + t); } catch(e) {} });
-    toast('已重置，切到账号/箱子/聊天即可看到引导');
-  };
+function bindOnlineSettings() {  loadOnlineIntro();
+  // v0.21.5：更新源 / 检查更新 入口已移除
+  // 方案 D：自定义背景图 / 列表不透明度 已下线（界面只有纯色底），
+  // 更换背景图 / 恢复默认 / 不透明度滑块 / 提示文字 四个控件一并移除
   const dg = $('#btnDiagnose');
   if (dg) dg.onclick = async () => {
     dg.disabled = true; dg.textContent = '生成中…';
@@ -7156,25 +8595,45 @@ function isBlocked(row) {
 async function loadServerStats() {
   const box = $('#srvRows');
   if (!box) return;
-  if (!box.dataset.ready) box.innerHTML = '<div class="hint">正在获取各服在线人数…</div>';
+  const head = box.querySelector('#srvHead');
+  const empty = (msg) => {
+    box.innerHTML = '';
+    if (head) box.appendChild(head);
+    const tip = document.createElement('div');
+    tip.className = 'srvEmpty';
+    tip.textContent = msg;
+    box.appendChild(tip);
+  };
+  if (!box.dataset.ready) empty('正在获取各服在线人数…');
   let d = null;
   try { d = await api('/api/servers/status'); } catch(e) { d = null; }
-  if (!d || !d.ok) { box.innerHTML = '<div class="hint">获取失败，稍后重试</div>'; return; }
+  if (!d || !d.ok) { empty('本次没有取到区服数据，稍后重试'); return; }
   const rows = (d.rows || []).filter(x => x.name && x.name !== '区服0');
   const max = rows.reduce((m, r) => Math.max(m, r.online || 0), 1);
   const upd = $('#srvUpd');
   if (upd) upd.textContent = '更新于 ' + (d.updated || '-') + '，共 ' + rows.length + ' 个区服';
   box.dataset.ready = '1';
-  box.innerHTML = rows.map(r => {
-    const pct = Math.max(1.5, Math.round((r.online || 0) * 100 / max));
+  if (!rows.length) { empty('本次没有区服数据'); return; }
+  box.innerHTML = '';
+  if (head) box.appendChild(head);
+  const list = document.createElement('div');
+  list.className = 'srvList';
+  list.innerHTML = rows.map((r, i) => {
+    const online = r.online || 0;
+    const pct = Math.max(1.5, Math.round(online * 100 / max));
+    const share = max > 0 ? (online * 100 / max) : 0;
     const on = r.onlineFlag;
-    return '<div class="srvRow">' +
-      '<div class="srvDot' + (on ? ' on' : '') + '" title="' + (on ? '在线' : '离线') + '"></div>' +
-      '<div class="srvName">' + esc(r.name) + '</div>' +
+    const idx = String(i + 1).padStart(2, '0');
+    return '<div class="srvRow"' + (on ? '' : ' data-off="1"') + '>' +
+      '<span class="srvIdx">' + idx + '</span>' +
+      '<span class="seal ' + (on ? 'on' : 'off') + '"><span class="dt"></span>' + (on ? 'online' : 'offline') + '</span>' +
+      '<div class="srvName" title="' + esc(r.name) + '">' + esc(r.name) + '</div>' +
       '<div class="srvBar"><i style="width:' + pct + '%"' + (on ? '' : ' class="off"') + '></i></div>' +
-      '<div class="srvNum">' + nf(r.online || 0) + '</div>' +
+      '<span class="srvPct">' + share.toFixed(1) + '%</span>' +
+      '<div class="srvNum">' + nf(online) + '</div>' +
     '</div>';
   }).join('');
+  box.appendChild(list);
 }
 
 /* ==================== v4.10 聊天右侧栏 ==================== */
@@ -7221,57 +8680,6 @@ async function histSearch() {
     const cl = document.getElementById('histClose');
     if (cl) cl.onclick = () => { box.innerHTML = ''; };
   } catch(e) { box.textContent = '搜索失败：' + e.message; }
-}
-
-/* ==================== v4.07 首次引导 ==================== */
-const TOUR = {
-  acc: ['① 点上方「编辑模式」可以添加/修改账号',
-        '② 导入 Excel：更多 → 导入账号表',
-        '③ 关闭编辑模式后，点「登录账号」或「密码」即可复制',
-        '④ 装了「一键上号」插件后，每行会出现「上号」按钮'],
-  chest: ['① 抓包已自动开启，去游戏里打开箱子即可自动记录',
-          '② 左侧点箱子查看内容；上方数字是箱数/种类/件数',
-          '③ 点物品名可查看详情（耐久/宝石/附魔，有就显示）',
-          '④ 侧栏勾选多个箱子可一键删除'],
-  chat: ['① 公屏与附近都会自动汇总（附近走聊天服务器）',
-         '② 右侧「新消息提醒」控制多久刷新一次',
-         '③ 数据源默认用应用内采集；也可切到日志文件',
-         '④ 频道/关键词可在上方筛选']
-};
-
-function maybeTour(tab) {
-  if (!TOUR[tab]) return;
-  try { if (localStorage.getItem('nk_tour_' + tab)) return; } catch(e) { return; }
-  if (document.querySelector('#tourBox')) return;
-  const steps = TOUR[tab];
-  let idx = 0;
-  const box = document.createElement('div');
-  box.id = 'tourBox';
-  box.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9998;width:360px;' +
-    'background:linear-gradient(180deg,#2b303c,#20242c);border:1px solid rgba(233,201,124,.45);' +
-    'border-radius:12px;padding:14px 16px;box-shadow:0 12px 34px rgba(0,0,0,.55);font-size:12px;line-height:1.75';
-  const render = () => {
-    box.innerHTML =
-      '<div style="color:var(--gold);font-weight:700;margin-bottom:8px">新手引导</div>' +
-      '<div style="color:var(--text-2);min-height:52px">' + steps[idx] + '</div>' +
-      '<div style="display:flex;align-items:center;gap:8px;margin-top:12px">' +
-        '<span style="color:var(--text-3);font-size:11px">' + (idx + 1) + '/' + steps.length + '</span>' +
-        '<button class="btn mini" id="tourSkip" style="width:auto;margin-left:auto">跳过</button>' +
-        '<button class="btn mini primary" id="tourNext" style="width:auto">' +
-          (idx === steps.length - 1 ? '完成' : '下一步') + '</button>' +
-      '</div>';
-    box.querySelector('#tourSkip').onclick = () => finish();
-    box.querySelector('#tourNext').onclick = () => {
-      if (idx >= steps.length - 1) { finish(); return; }
-      idx++; render();
-    };
-  };
-  const finish = () => {
-    try { localStorage.setItem('nk_tour_' + tab, '1'); } catch(e) {}
-    box.remove();
-  };
-  document.body.appendChild(box);
-  render();
 }
 
 /* ==================== 更多菜单 ==================== */
@@ -7515,307 +8923,466 @@ $('#gcExport').onclick = exportGemCalc;
 
 if ($('#setIconSeg')) applyIconSize(Number(getSetting('iconSize', 40)));
 
-/* ==================== 连点（v0.17.0） ==================== */
-// 键盘可选按键：虚拟键码 → 显示名。游戏常用的是 F 键、数字键和方向键
-const CK_KEYS = [
-  [0x44,'D'],[0x46,'F'],[0x47,'G'],[0x48,'H'],[0x4A,'J'],[0x4B,'K'],[0x4C,'L'],[0x51,'Q'],[0x52,'R'],[0x53,'S'],
-  [0x54,'T'],[0x55,'U'],[0x56,'V'],[0x57,'W'],[0x58,'X'],[0x59,'Y'],[0x5A,'Z'],[0x41,'A'],[0x42,'B'],[0x43,'C'],
-  [0x45,'E'],[0x49,'I'],[0x4D,'M'],[0x4E,'N'],[0x4F,'O'],[0x50,'P'],
-  [0x30,'0'],[0x31,'1'],[0x32,'2'],[0x33,'3'],[0x34,'4'],[0x35,'5'],[0x36,'6'],[0x37,'7'],[0x38,'8'],[0x39,'9'],
-  [0x70,'F1'],[0x71,'F2'],[0x72,'F3'],[0x73,'F4'],[0x74,'F5'],[0x75,'F6'],[0x76,'F7'],[0x77,'F8'],[0x78,'F9'],
-  [0x79,'F10'],[0x7A,'F11'],[0x7B,'F12'],
-  [0x20,'空格'],[0x0D,'回车'],[0x1B,'Esc'],[0x09,'Tab'],[0x25,'←'],[0x26,'↑'],[0x27,'→'],[0x28,'↓'],
-  [0x10,'Shift'],[0x11,'Ctrl'],[0x12,'Alt'],[0xA0,'左Shift'],[0xA2,'左Ctrl'],[0xA4,'左Alt']
-];
-const CK_KEYNAME = {};
-CK_KEYS.forEach(([vk, nm]) => { CK_KEYNAME[String(vk)] = nm; });
-CK_KEYNAME['lbutton'] = '鼠标左键'; CK_KEYNAME['rbutton'] = '鼠标右键'; CK_KEYNAME['mbutton'] = '鼠标中键';
-const CK_KEY_ORDER = ['lbutton','rbutton','mbutton'].concat(CK_KEYS.map(k => String(k[0])));
+/* ==================== 风险层（v0.21.22）：全秒补丁 ==================== */
+let dbPoll = null, dbAgreed = false;
 
-let ckPoll = null;
-let ckShot = null;         // 取点弹窗里点中的比例
-let ckShotOrigin = null;   // 本次截图最初的坐标（取消时还原）
-
-function ckKeyLabel(k) { return CK_KEYNAME[String(k)] || ('VK ' + k); }
-
-function ckClamp(v, lo, hi) { return Math.min(hi, Math.max(lo, Number(v) || 0)); }
-
-function ckPaintSpeed() {
-  const ms = ckClamp($('#ckMs').value || 100, 10, 5000);
-  const rng = $('#ckInterval');
-  if (rng) rng.value = Math.min(2000, Math.max(10, ms));
-  const cps = (1000 / ms);
-  const t = $('#ckIntervalTxt');
-  if (t) t.textContent = '每 ' + ms + ' ms 一次（' + (cps >= 10 ? cps.toFixed(1) : cps.toFixed(2)) + ' 次/秒）';
-}
-
-function ckPaintRandom() {
-  const on = $('#ckRandom').checked;
-  const pct = ckClamp($('#ckRandPct').value || 30, 1, 100);
-  const ms = ckClamp($('#ckMs').value || 100, 10, 5000);
-  const lo = Math.max(1, Math.round(ms * (1 - pct / 100)));
-  const hi = Math.max(lo, Math.round(ms * (1 + pct / 100)));
-  const t = $('#ckRandTxt');
-  if (t) t.textContent = on ? ('±' + pct + '% → ' + lo + '–' + hi + ' ms') : '未开启';
-  const rp = $('#ckRandPct');
-  if (rp) rp.disabled = !on;
-}
-
-function ckPaintHold() {
-  const h = ckClamp($('#ckHold').value || 50, 10, 500);
-  const t = $('#ckHoldTxt');
-  if (t) t.textContent = h + ' ms';
-  const row = $('#ckMode') ? $('#ckMode').value : 'click';
-  const sl = $('#ckHold');
-  if (sl) sl.disabled = (row !== 'click');
-}
-
-/** 收集界面上的配置 */
-function ckForm(extra) {
-  const pid = Number(($('#ckPid') || {}).value || 0);
-  const o = {
-    key: ($('#ckKey') || {}).value || 'lbutton',
-    mode: ($('#ckMode') || {}).value || 'click',
-    intervalMs: ckClamp(($('#ckMs') || {}).value || 100, 10, 5000),
-    random: !!($('#ckRandom') || {}).checked,
-    randomPercent: ckClamp(($('#ckRandPct') || {}).value || 30, 1, 100),
-    holdMs: ckClamp(($('#ckHold') || {}).value || 50, 10, 500)
-  };
-  if (pid > 0) o.pid = pid; else o.pid = 0;   // 显式回 0，「自动」才能真正切回去
-  return Object.assign(o, extra || {});
-}
-
-/** 渲染一次状态（轮询） */
-function ckRender(s) {
-  if (!s) return;
-  $('#ckState').textContent = s.running ? '运行中' : '未运行';
-  $('#ckState').style.color = s.running ? '#6ee7a8' : '';
-  $('#ckStateSub').textContent = s.running
-    ? ('正在连点：' + ckKeyLabel(s.key) + (s.mode === 'hold' ? '（按住中）' : ''))
-    : (s.stopReason || '按「开始连点」启动');
-  $('#ckRate').textContent = s.running ? (s.cps || 0) : '—';
-  $('#ckRateSub').textContent = '目标 ' + (Math.round(1000 / (s.intervalMs || 100) * 10) / 10) + ' 次/秒'
-    + (s.random ? '（随机 ±' + s.randomPercent + '%）' : '');
-  $('#ckClicks').textContent = nf(s.clicks || 0);
-  $('#ckRunFor').textContent = s.running ? '运行中' : (s.clicks ? '已停止' : '—');
-  $('#ckWin').textContent = s.windowAlive ? '已连接' : (s.pid ? '未找到' : '自动');
-  $('#ckWinSub').textContent = s.pid ? ('PID ' + s.pid) : '自动选择开着的奶块';
-  $('#ckPos').textContent = (s.fx >= 0 && s.fy >= 0)
-    ? ('窗口 ' + (s.fx * 100).toFixed(1) + '% , ' + (s.fy * 100).toFixed(1) + '%') : '未设置（跟随鼠标位置）';
-  // 下拉只在用户没动的时候同步，避免抢走焦点
-  const sel = $('#ckPid');
-  if (sel && sel.options.length > 0 && !sel.dataset.touched) sel.value = String(s.pid || 0);
-  const ar = $('#ckAutoRun');
-  if (ar && !ar.dataset.touched) ar.checked = !!s.autoRun;
-  $('#ckStart').disabled = !!s.running;
-  $('#ckStop').disabled = !s.running;
-}
-
-async function loadClicker() {
+async function dbRefreshStatus() {
   try {
-    const s = await api('/api/clicker/status');
+    const s = await api('/api/digboost/status');
     if (!s || !s.ok) return;
-    // 首次进入：把后端配置回填到控件
-    if (!$('#page-clicker').dataset.filled) {
-      $('#ckKey').value = String(s.key || 'lbutton');
-      $('#ckMode').value = s.mode || 'click';
-      $('#ckMs').value = s.intervalMs || 100;
-      $('#ckRandom').checked = !!s.random;
-      $('#ckRandPct').value = s.randomPercent || 30;
-      $('#ckHold').value = s.holdMs || 50;
-      $('#ckAutoRun').checked = !!s.autoRun;
-      $('#page-clicker').dataset.filled = '1';
-    }
-    ckRenderInstances(s.instances || []);
-    ckPaintSpeed(); ckPaintRandom(); ckPaintHold();
-    ckRender(s);
-  } catch(e) { toast('读取连点状态失败：' + e.message); }
+    const on = !!s.enabled;
+    $('#dbState').textContent = on ? '全秒中' : '未开启';
+    $('#dbState').style.color = on ? '#7fd18b' : '';
+    $('#dbStateSub').textContent = on ? '补丁已写入游戏进程' : '按「开启全秒」启动';
+    $('#dbPid').textContent = s.pid ? ('#' + s.pid) : '—';
+    $('#dbPidSub').textContent = s.windowTitle || s.message || '未找到奶块窗口';
+    const sites = s.sites || [];
+    const n = sites.filter(function (x) { return x.fast; }).length;
+    $('#dbSites').textContent = n + '/' + sites.length;
+    $('#dbSitesSub').textContent = (sites.length && n === sites.length) ? '全部生效' : '未全部生效';
+    $('#dbList').innerHTML = sites.length
+      ? sites.map(function (x) {
+          return (x.fast ? '✔ ' : '✘ ') + esc(x.name) + '：' + esc(x.value);
+        }).join('<br>')
+      : '—';
+    if (s.message) $('#dbTip').textContent = s.message;
+  } catch (e) {}
 }
 
-function ckRenderInstances(list) {
-  const sel = $('#ckPid');
-  if (!sel) return;
-  const cur = sel.value;
-  const opts = ['<option value="0">自动（找第一个开着的奶块）</option>'];
-  list.forEach(it => {
-    const size = it.width && it.height ? (it.width + '×' + it.height) : '未知尺寸';
-    opts.push('<option value="' + it.pid + '">PID ' + it.pid + ' · ' + size + (it.title ? (' · ' + esc(it.title)) : '') + '</option>');
-  });
-  sel.innerHTML = opts.join('');
-  if (cur && sel.querySelector('option[value="' + cur + '"]')) sel.value = cur;
+function dbPollStart() {
+  if (dbPoll) return;
+  dbPoll = setInterval(async function () {
+    if (current !== 'digboost') { clearInterval(dbPoll); dbPoll = null; return; }
+    await dbRefreshStatus();
+  }, 1500);
 }
 
-async function ckSave(extra, quiet) {
+/** v0.21.23：每次点开「风险层」都重新走一遍风险确认 */
+async function loadDigBoost() {
+  dbAgreed = false;
+  if (dbPoll) { clearInterval(dbPoll); dbPoll = null; }
+  const agree = $('#dbAgree'), go = $('#dbContinue');
+  if (agree) agree.checked = false;
+  if (go) go.disabled = true;
+  $('#dbGate').style.display = '';
+  $('#dbMain').style.display = 'none';
+}
+
+async function dbSet(on) {
   try {
-    const r = await post('/api/clicker/config', ckForm(extra));
-    if (!r.ok) { toast(r.message || '保存失败'); return false; }
-    if (!quiet) toast('已保存');
-    return true;
-  } catch(e) { toast('保存失败：' + e.message); return false; }
-}
-
-async function ckStart() {
-  try {
-    const r = await post('/api/clicker/start', ckForm({}));
-    toast(r.message || (r.ok ? '已开始' : '启动失败'));
-    await loadClicker();
-    ckPollStart();
-  } catch(e) { toast('启动失败：' + e.message); }
-}
-
-async function ckStop() {
-  try {
-    const r = await post('/api/clicker/stop', {});
-    toast(r.message || '已停止');
-    await loadClicker();
-  } catch(e) { toast('停止失败：' + e.message); }
-}
-
-function ckPollStart() {
-  if (ckPoll) return;
-  ckPoll = setInterval(async () => {
-    if (current !== 'clicker') { clearInterval(ckPoll); ckPoll = null; return; }
-    try { const s = await api('/api/clicker/status'); if (s && s.ok) ckRender(s); } catch(e) {}
-  }, 1000);
-}
-
-async function ckPollOnce() {
-  try { const s = await api('/api/clicker/status'); if (s && s.ok) ckRender(s); } catch(e) {}
-  ckPollStart();
-}
-
-/* ---- 取点弹窗 ---- */
-async function ckOpenPick() {
-  const m = $('#ckPickModal');
-  if (!m) return;
-  m.classList.add('on');
-  await ckShotTake();
-}
-
-async function ckShotTake() {
-  const sub = $('#ckPickSub'), info = $('#ckPickInfo');
-  if (sub) sub.textContent = '正在截图…';
-  ckShot = null;
-  const cross = $('#ckCross');
-  if (cross) cross.style.display = 'none';
-  try {
-    const r = await post('/api/clicker/shot', {});
-    if (!r.ok) { if (sub) sub.textContent = r.message || '截图失败'; if (info) info.textContent = ''; return; }
-    const img = $('#ckShot');
-    img.src = '/api/clicker/shot.jpg?t=' + Date.now();
-    if (sub) sub.textContent = '在画面上点一下要连点的位置';
-    if (info) info.textContent = '';
-  } catch(e) { if (sub) sub.textContent = '截图失败：' + e.message; }
-}
-
-function ckPickOnImage(ev) {
-  const img = $('#ckShot');
-  if (!img || !img.naturalWidth) return;
-  const rc = img.getBoundingClientRect();
-  if (rc.width <= 0 || rc.height <= 0) return;
-  const fx = Math.min(1, Math.max(0, (ev.clientX - rc.left) / rc.width));
-  const fy = Math.min(1, Math.max(0, (ev.clientY - rc.top) / rc.height));
-  ckShot = { fx: fx, fy: fy };
-  const cross = $('#ckCross');
-  if (cross) {
-    cross.style.display = 'block';
-    cross.style.left = (fx * rc.width) + 'px';
-    cross.style.top = (fy * rc.height) + 'px';
+    const r = await post(on ? '/api/digboost/enable' : '/api/digboost/disable', {});
+    if (!r || !r.ok) { toast((r && r.message) || '操作失败'); return; }
+    toast(on ? '已开启全秒' : '已还原原版');
+    await dbRefreshStatus();
+  } catch (e) {
+    toast('操作失败：' + e.message);
   }
-  const info = $('#ckPickInfo');
-  if (info) info.textContent = '选了窗口 ' + (fx * 100).toFixed(1) + '% , ' + (fy * 100).toFixed(1) + '%'
-    + '（绿色十字处）。确认无误点「用这个位置」。';
 }
 
-async function ckPickApply() {
-  if (!ckShot) { toast('先在画面上点一下位置'); return; }
-  const ok = await ckSave({ fx: ckShot.fx, fy: ckShot.fy }, true);
-  if (ok) toast('位置已保存：' + (ckShot.fx * 100).toFixed(1) + '% , ' + (ckShot.fy * 100).toFixed(1) + '%');
-  ckClosePick();
-  await loadClicker();
-}
+(function () {
+  const agree = $('#dbAgree'), go = $('#dbContinue');
+  if (!agree || !go) return;
+  agree.addEventListener('change', function () { go.disabled = !agree.checked; });
+  go.addEventListener('click', function () {
+    dbAgreed = true;
+    $('#dbGate').style.display = 'none';
+    $('#dbMain').style.display = '';
+    dbRefreshStatus();
+    dbPollStart();
+  });
+  $('#dbCancel').addEventListener('click', function () {
+    dbAgreed = false;
+    $('#dbGate').style.display = '';
+    $('#dbMain').style.display = 'none';
+    try { switchTab('home'); } catch (e) {}
+  });
+  $('#dbOn').addEventListener('click', function () { dbSet(true); });
+  $('#dbOff').addEventListener('click', function () { dbSet(false); });
+  $('#dbRefresh').addEventListener('click', dbRefreshStatus);
+})();
 
-function ckClosePick() {
-  const m = $('#ckPickModal');
+/* ==================== 方案 D：黑白底 + 擦除 ==================== */
+(function () {
+  const KEY = 'nk_theme';
+  let cur = 'light';
+  function read() { try { return localStorage.getItem(KEY) === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; } }
+  function segPaint(t) {
+    const s = document.getElementById('nkThemeSeg');
+    if (!s) return;
+    Array.prototype.forEach.call(s.children, b => b.classList.toggle('on', b.getAttribute('data-th') === t));
+  }
+  function apply(t) {
+    const de = document.documentElement;
+    if (de && de.dataset) de.dataset.theme = t;
+    cur = t; segPaint(t);
+    try { localStorage.setItem(KEY, t); } catch (e) {}
+  }
+  function swap(t) {
+    if (t === cur) return;
+    const w = document.getElementById('nkWipe');
+    if (!w) { apply(t); return; }
+    w.style.transition = 'none';
+    w.classList.remove('in', 'out');
+    w.style.background = t === 'dark' ? '#0E0E0E' : '#FFFFFF';
+    w.style.transform = 'translateX(101%)';
+    void w.offsetWidth;
+    w.style.transition = 'transform .18s cubic-bezier(.7,0,.3,1)';
+    w.style.transform = 'translateX(0)';
+    setTimeout(() => {
+      apply(t);
+      w.style.transform = 'translateX(-101%)';
+      setTimeout(() => { w.style.transition = 'none'; w.style.transform = 'translateX(101%)'; }, 200);
+    }, 185);
+  }
+  apply(read());
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#nkThemeSeg button');
+    if (b) swap(b.getAttribute('data-th'));
+  });
+  // 「更多 → 界面 → 宝石高亮」转给页头那个按钮
+  document.addEventListener('click', e => {
+    const mi = e.target.closest('#moreMenu .mi[data-act="gemhi"]');
+    if (!mi) return;
+    const h = document.getElementById('btnGemHi');
+    if (h) h.click();
+  });
+})();
+
+/* ==================== 自绘对话框：替代 prompt / confirm ==================== */
+let _nkAskResolve = null, _nkAskInput = false;
+function nkFinish(val) {
+  const m = document.getElementById('nkAsk');
   if (m) m.classList.remove('on');
-  ckShot = null;
+  const r = _nkAskResolve;
+  _nkAskResolve = null;
+  if (r) r(val);
 }
-
-function bindClicker() {
-  const keyG = $('#ckKeyG');
-  if (keyG && !keyG.innerHTML) {
-    keyG.innerHTML = CK_KEYS.map(([vk, nm]) => '<option value="' + vk + '">' + nm + '</option>').join('');
-  }
-  const on = (id, ev, fn) => { const el = $('#' + id); if (el) el.addEventListener(ev, fn); };
-
-  on('ckKey', 'change', () => ckSave({}));
-  on('ckMode', 'change', () => { ckPaintHold(); ckSave({}); });
-  on('ckInterval', 'input', () => { $('#ckMs').value = $('#ckInterval').value; ckPaintSpeed(); ckPaintRandom(); });
-  on('ckInterval', 'change', () => ckSave({}));
-  on('ckMs', 'change', () => { ckPaintSpeed(); ckPaintRandom(); ckSave({}); });
-  on('ckRandom', 'change', () => { ckPaintRandom(); ckSave({}); });
-  on('ckRandPct', 'input', ckPaintRandom);
-  on('ckRandPct', 'change', () => ckSave({}));
-  on('ckHold', 'input', ckPaintHold);
-  on('ckHold', 'change', () => ckSave({}));
-
-  const sel = $('#ckPid');
-  if (sel) {
-    sel.addEventListener('change', () => { sel.dataset.touched = '1'; ckSave({}); });
-  }
-  on('ckPidRefresh', 'click', loadClicker);
-  on('ckAutoRun', 'change', () => {
-    const ar = $('#ckAutoRun'); ar.dataset.touched = '1';
-    ckSave({ autoRun: ar.checked }).then(() => {
-      toast(ar.checked ? '已开启：启动后自动开始' : '已关闭：每次手动开始');
-    });
+function nkAsk(opts) {
+  return new Promise(resolve => {
+    const m = document.getElementById('nkAsk');
+    if (!m) { resolve(opts.input ? null : false); return; }
+    _nkAskResolve = resolve;
+    _nkAskInput = !!opts.input;
+    document.getElementById('nkAskTitle').textContent = opts.title || '提示';
+    document.getElementById('nkAskMsg').textContent = opts.msg || '';
+    const inp = document.getElementById('nkAskInput');
+    if (opts.input) { inp.style.display = ''; inp.value = opts.value || ''; }
+    else { inp.style.display = 'none'; inp.value = ''; }
+    document.getElementById('nkAskOk').textContent = opts.ok || '确定';
+    m.classList.add('on');
+    if (opts.input) setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) {} }, 40);
   });
-  on('ckBind', 'click', async () => {
-    await loadClicker();
-    const s = $('#ckPid');
-    if (s && s.options.length <= 1) { toast('没找到开着的奶块窗口，先把游戏打开'); return; }
-    const first = s && s.querySelector('option[value]:not([value="0"])');
-    if (first) {
-      s.value = first.value; s.dataset.touched = '1';
-      await ckSave({});
-      toast('已绑定 ' + first.textContent);
-    }
-  });
-  on('ckPosClear', 'click', async () => {
-    const ok = await ckSave({ fx: -1, fy: -1 }, true);
-    if (ok) toast('坐标已清空，点击将落在鼠标当前位置');
-    await loadClicker();
-  });
-  on('ckPick', 'click', ckOpenPick);
-  on('ckStart', 'click', ckStart);
-  on('ckStop', 'click', ckStop);
-
-  // 取点弹窗
-  const img = $('#ckShot');
-  if (img) img.addEventListener('click', ckPickOnImage);
-  on('ckShot', 'load', () => {});
-  on('ckPickClose', 'click', ckClosePick);
-  on('ckPickRefresh', 'click', ckShotTake);
-  on('ckPickOk', 'click', ckPickApply);
-
-  if (current === 'clicker') { loadClicker(); ckPollStart(); }
-  // 脚本在页面首次渲染时就把「运行中」补上（比如开机自动跑了），免得看不到状态
-  ckPollOnce();
 }
-
+function nkPrompt(msg, def) { return nkAsk({ title: '输入', msg: msg, input: true, value: def }); }
+function nkConfirm(msg, okText) { return nkAsk({ title: '确认', msg: msg, input: false, ok: okText || '确定' }); }
+document.addEventListener('DOMContentLoaded', () => {
+  const ok = document.getElementById('nkAskOk');
+  const no = document.getElementById('nkAskCancel');
+  const x = document.getElementById('nkAskClose');
+  const inp = document.getElementById('nkAskInput');
+  if (ok) ok.onclick = () => nkFinish(_nkAskInput ? inp.value : true);
+  if (no) no.onclick = () => nkFinish(_nkAskInput ? null : false);
+  if (x) x.onclick = () => nkFinish(_nkAskInput ? null : false);
+  if (inp) inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); nkFinish(inp.value); }
+  });
+  document.addEventListener('keydown', e => {
+    const m = document.getElementById('nkAsk');
+    if (!m || !m.classList.contains('on')) return;
+    if (e.key === 'Escape') nkFinish(_nkAskInput ? null : false);
+  });
+});
 /* ==================== 初始化 ==================== */
-async function init() {
-  let step = 'start';
+/* ==================== v0.21：浮窗精简页（D 项） ====================
+   ?mini=1 时只渲染 #miniRoot：一个搜索框 + 结果列表。主程序用置顶无边框窗加载这个地址，
+   全局热键 Ctrl+Shift+S 开/关、Ctrl+Shift+C 聚焦。条目点击通过 WebView2 消息通知主程序跳转。 */
+async function miniInit() {
+  const q = $('#miniQ'), list = $('#miniList'), dot = $('#miniDot'), cnt = $('#miniCount');
+  if (!q || !list) return;
+  let seq = 0, timer = 0;
+
+  async function run() {
+    const kw = String(q.value || '').trim();
+    if (!kw) { loadAll(); return; }
+    const mine = ++seq;
+    list.innerHTML = '<div class="miniEmpty">搜索中…</div>';
+    let rows = [];
+    try {
+      rows = await api('/api/item/search?q=' + encodeURIComponent(kw) + '&limit=80');
+    } catch (e) {
+      if (mine === seq) list.innerHTML = '<div class="miniEmpty">搜索失败：' + esc(e.message) + '</div>';
+      return;
+    }
+    if (mine !== seq) return;
+    if (!Array.isArray(rows)) rows = [];
+    if (cnt) cnt.textContent = rows.length ? (rows.length + ' 条') : '';
+    if (!rows.length) {
+      list.innerHTML = '<div class="miniEmpty">没有匹配「' + esc(kw) + '」</div>';
+      return;
+    }
+    list.innerHTML = rows.map((r, i) =>
+      '<div class="miniRow" data-i="' + i + '">' +
+        '<div><div class="nm">' + esc(r.name || r.itemId || '未知道具') + '</div>' +
+        '<div class="wh">' + esc(r.chestLabel || '（无标签）') + ' · ' + esc(dispCoord(r.coord)) +
+        ' · 槽' + r.slot + ' · ×' + nf(r.count) + '</div></div>' +
+      '</div>').join('');
+    list.querySelectorAll('.miniRow').forEach(el => {
+      el.onclick = () => {
+        const r = rows[Number(el.dataset.i)];
+        if (!r) return;
+        try {
+          window.chrome.webview.postMessage(JSON.stringify({ type: 'jump', coord: r.coord, slot: r.slot }));
+        } catch (e) { /* 普通浏览器里打开时没有宿主，忽略 */ }
+      };
+    });
+  }
+
+  q.oninput = () => { clearTimeout(timer); timer = setTimeout(run, 280); };
+  q.onkeydown = e => {
+    if (e.key === 'Enter') { clearTimeout(timer); run(); }
+    else if (e.key === 'Escape') {
+      try { window.chrome.webview.postMessage(JSON.stringify({ type: 'hide' })); } catch (err) { }
+    }
+  };
+
+
+  async function status() {
+    try {
+      const s = await api('/api/capture/status');
+      if (dot) dot.classList.toggle('on', !!(s && s.running));
+    } catch (e) { }
+  }
+  // v0.21.5：没有关键词时列出「全部物品」（按数量排序），点条目回主窗口检索
+  async function loadAll() {
+    const mine = ++seq;
+    if (cnt) cnt.textContent = '';
+    list.innerHTML = '<div class="miniEmpty">加载全部物品…</div>';
+    let rows = [];
+    try { rows = await api('/api/rank?limit=150'); } catch (e) {
+      if (mine === seq) list.innerHTML = '<div class="miniEmpty">读取失败：' + esc(e.message) + '</div>';
+      return;
+    }
+    if (mine !== seq) return;
+    if (!Array.isArray(rows) || !rows.length) {
+      list.innerHTML = '<div class="miniEmpty">还没有箱子数据<br>先去抓包开几个箱子</div>';
+      return;
+    }
+    if (cnt) cnt.textContent = rows.length + ' 种';
+    list.innerHTML = rows.map(r =>
+      '<div class="miniRow" data-id="' + esc(r.itemId) + '">' +
+        ico(r.icon, 22) +
+        '<div><div class="nm">' + esc(r.name || r.itemId) + '</div>' +
+        '<div class="wh">×' + nf(r.total) + ' · ' + r.chests + ' 个箱子 · ' + r.slots + ' 格</div></div>' +
+      '</div>').join('');
+    list.querySelectorAll('.miniRow').forEach(el => {
+      el.onclick = () => {
+        try { window.chrome.webview.postMessage(JSON.stringify({ type: 'item', itemId: el.dataset.id })); }
+        catch (e) { }
+      };
+    });
+  }
+
+  setInterval(status, 5000);
+  status();
+  try { q.focus(); } catch (e) { }
+  // v0.21：支持 ?q=关键词 预填（深链 / 排查用）
   try {
-    step = 'gemhi'; loadGemHi();
-    step = 'legend'; ensureLegend(); ensureSummon(); ensureJobBase();   // v4.19~4.21：传说装备、戒指技能、魔灵、职业数值
-    step = 'freq'; loadFreqSetting(); bindFreqCard();
+    const pre = new URLSearchParams(location.search).get('q');
+    if (pre) q.value = pre;
+  } catch (e) { }
+  run();
+}
+
+/* ==================== v0.21.2/0.21.5：版本管理（本地备份 + 可选远程清单） ==================== */
+function verSize(n) {
+  n = Number(n) || 0;
+  if (n >= 1024 * 1024 * 1024) return (n / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+  if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB';
+  if (n >= 1024) return Math.round(n / 1024) + ' KB';
+  return n + ' B';
+}
+
+function verMsg(t) {
+  const el = $('#verMsg');
+  if (el) el.textContent = t || '';
+}
+
+let verRows = [];
+let verSel = '';
+
+function renderVerList() {
+  const box = $('#verList'), act = $('#verAct');
+  if (!box) return;
+  if (!verRows.length) {
+    box.innerHTML = '<div class="empty" style="padding:26px"><div class="ic">∅</div>还没有版本<br>' +
+      '<span style="font-size:11px;color:var(--text-3)">启动后会自动备份当前版本，也可以点「备份当前版本」</span></div>';
+    if (act) { act.disabled = true; act.textContent = '回滚所选版本'; }
+    return;
+  }
+  box.innerHTML = verRows.map(v => {
+    const id = v.file || ('remote:' + v.version);
+    const on = id === verSel;
+    return '<div class="verRow' + (on ? ' on' : '') + '" data-id="' + esc(id) + '" style="display:flex;align-items:center;gap:10px;' +
+      'padding:9px 16px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.05);' +
+      (on ? 'background:rgba(120,108,200,.28);' : '') + '">' +
+      '<span style="font:600 12px/1.4 Consolas,monospace;color:var(--text)">' +
+      (on ? '★ ' : '') + 'v' + esc(v.version || '') + '</span>' +
+      (v.current ? '<span class="tag gray" style="font-size:10px">当前</span>' : '') +
+      (v.file ? '' : '<span class="tag blue" style="font-size:10px">远程</span>') +
+      '<span style="margin-left:auto;font-size:11px;color:var(--text-3)">' + esc(v.time || '') + '</span>' +
+      '<span style="width:78px;text-align:right;font-size:11px;color:var(--text-3)">' + (v.size ? verSize(v.size) : '-') + '</span>' +
+      '</div>';
+  }).join('');
+  box.querySelectorAll('.verRow').forEach(el => el.onclick = () => {
+    verSel = el.dataset.id;
+    renderVerList();
+  });
+  const sel = verRows.find(v => (v.file || ('remote:' + v.version)) === verSel);
+  if (act) {
+    act.disabled = !sel;
+    act.textContent = sel && !sel.file ? '下载所选版本' : '回滚所选版本';
+  }
+}
+
+async function loadVersions() {
+  if ($('#verList')) $('#verList').innerHTML = '<div class="empty" style="padding:26px">读取中…</div>';
+  verRows = [];
+  try {
+    const r = await api('/api/versions');
+    $('#verNow').textContent = '当前 v' + (r.current || '-');
+    $('#verDirH').textContent = '本地目录 ' + (r.dir || '');
+    (r.rows || []).forEach(v => verRows.push(v));
+  } catch (e) { verMsg('读取失败：' + e.message); }
+  // 远程清单是可选的：有 versions.json 就合并进来
+  try {
+    const r2 = await api('/api/versions/remote');
+    if (r2 && r2.ok && Array.isArray(r2.rows)) {
+      r2.rows.forEach(v => {
+        if (!v || !v.version || !v.url) return;
+        if (verRows.some(x => x.version === v.version)) return;
+        verRows.push({ version: v.version, size: v.size, time: v.time || '', notes: v.notes || '', url: v.url, current: false });
+      });
+    }
+  } catch (e) { }
+  verRows.sort((a, b) => verCmp(b.version, a.version));
+  renderVerList();
+}
+
+function verCmp(a, b) {
+  const x = String(a || '').replace(/^v/i, '').split('.').map(Number);
+  const y = String(b || '').replace(/^v/i, '').split('.').map(Number);
+  const n = Math.max(x.length, y.length);
+  for (let i = 0; i < n; i++) {
+    const xi = x[i] || 0, yi = y[i] || 0;
+    if (xi !== yi) return xi > yi ? 1 : -1;
+  }
+  return 0;
+}
+
+async function verAct() {
+  const sel = verRows.find(v => (v.file || ('remote:' + v.version)) === verSel);
+  if (!sel) return;
+  if (!sel.file) {
+    verMsg('正在下载 v' + sel.version + ' …');
+    try {
+      const r = await post('/api/versions/download', { url: sel.url, version: sel.version });
+      verMsg((r && r.message) || '已下载');
+      loadVersions();
+    } catch (e) { verMsg('下载失败：' + e.message); }
+    return;
+  }
+  if (!(await nkConfirm('回滚到 v' + sel.version + ' ？\n\n程序会退出，用这个备份覆盖当前 exe，然后自动重启。'))) return;
+  try {
+    const r = await post('/api/versions/restore', { file: sel.file });
+    verMsg((r && r.message) || '正在回滚…');
+  } catch (e) { verMsg('回滚失败：' + e.message); }
+}
+
+async function backupVersion() {
+  try {
+    const r = await post('/api/versions/backup', {});
+    verMsg((r && r.message) || '已备份');
+    loadVersions();
+  } catch (e) { verMsg('备份失败：' + e.message); }
+}
+
+function closeVersions() { $('#verModal').classList.remove('on'); }
+
+function bindVersions() {
+  const b = $('#btnVersions');
+  if (b) b.onclick = () => { $('#verModal').classList.add('on'); verSel = ''; verMsg(''); loadVersions(); };
+  const c = $('#verClose'); if (c) c.onclick = closeVersions;
+  const d = $('#verDone'); if (d) d.onclick = closeVersions;
+  const r = $('#verRefresh'); if (r) r.onclick = loadVersions;
+  const bk = $('#verBackup'); if (bk) bk.onclick = backupVersion;
+  const act = $('#verAct'); if (act) act.onclick = verAct;
+}
+
+/* ==================== 启动阶段（原生启动画面 → 页面启动画面共用一套说法） ====================
+   2026-11-29：启动画面改成「跟着真实初始化走」。
+   进度只在 init() 真正走到哪一步时推进；全部完成后才加 .ready 播放揭露动画、收掉画面。
+   原生 SplashForm 负责「进程起来到网页首帧」，这里的 #splash 接住「页面初始化到可操作」。 */
+const BOOT_STEPS = [
+  ['start', '启动'],
+  ['gemhi', '载入宝石词条'],
+  ['legend', '载入传说装备'],
+  ['freq', '读取聊天设置'],
+  ['bind', '绑定界面事件'],
+  ['online', '检查在线功能'],
+  ['gate', '应用聊天屏蔽'],
+  ['iconsize', '应用界面设置'],
+  ['overview', '载入总览'],
+  ['groups', '载入账号分组'],
+  ['accounts', '载入账号'],
+  ['rank', '统计物品排行'],
+  ['chests', '载入箱子'],
+  ['chat', '载入聊天记录'],
+  ['cap', '读取采集状态'],
+  ['side', '渲染侧栏'],
+  ['chatdiag', '诊断信息'],
+  ['srvstat', '服务器状态'],
+  ['route', '恢复上次页面'],
+  ['done', '完成']
+];
+let bootPct = 0;
+/** 推进启动阶段：更新 #splash 的百分比与文案，并返回阶段名（init 里的 step 用它记错误点） */
+function bootStage(key) {
+  const i = BOOT_STEPS.findIndex(s => s[0] === key);
+  if (i >= 0) {
+    const pct = Math.max(bootPct, Math.round(i * 96 / (BOOT_STEPS.length - 1)));
+    bootPct = pct;
+    const sp = $('#splash');
+    if (sp) {
+      const c = sp.querySelector('.spCount');
+      if (c) c.textContent = String(pct);
+      const st = sp.querySelector('.spStage');
+      if (st) st.textContent = BOOT_STEPS[i][1] + (key === 'done' ? '' : '…');
+    }
+  }
+  return key;
+}
+
+async function init() {
+  // v0.21：浮窗模式只渲染精简页，跳过其它初始化（不拉聊天、不开 SSE）
+  if (/[?&]mini=1\b/.test(location.search)) {
+    document.documentElement.classList.add('mini');
+    try { await miniInit(); } catch (e) { console.error('[mini]', e); }
+    return;
+  }
+  let step = bootStage('start');
+  try {
+    step = bootStage('gemhi'); loadGemHi();
+    step = bootStage('legend'); ensureLegend(); ensureSummon(); ensureJobBase();   // v4.19~4.21：传说装备、戒指技能、魔灵、职业数值
+    step = bootStage('freq'); loadFreqSetting(); bindFreqCard();
+    step = bootStage('bind');
   bindNotice(); bindAbout(); bindImport(); bindTraySetting(); bindOnlineSettings();
   // v4.25：逐个绑定并各自兜错 —— 之前 bindChestEdit() 抛异常会把后面所有绑定一起带走
   // （编辑按钮、村庄查询按钮全部失效，就是这一条引发的）
   [['chestEdit', bindChestEdit], ['misc', bindMiscSettings], ['modules', bindModules],
    ['update', bindUpdateBanner], ['pluginGate', applyPluginGate], ['phrases', bindPhrases],
-   ['village', bindVillageTool], ['events', setupEvents], ['clicker', bindClicker]
+   ['village', bindVillageTool], ['events', setupEvents],
+   ['versions', bindVersions],
+   ['cmdk', bindCmdk], ['uiplugins', bindUiPlugins], ['hotkeys', bindHotkeys]
   ].forEach(([nm, fn]) => { try { fn(); } catch(e) { console.error('[bind] ' + nm + ' 失败', e); } });
   const ba = $('#blkAdd');
   if (ba) ba.onclick = addBlockWord;
@@ -7824,6 +9391,7 @@ async function init() {
   const bc = $('#blkClear');
   if (bc) bc.onclick = () => { blockWords = []; saveBlockWords(); };
   loadBlockWords();
+  try { bindRadar(); } catch(e) { console.error('[bind] radar 失败', e); }
   const sr = $('#srvRefresh');
   if (sr) sr.onclick = () => loadServerStats();
   const hs = $('#histSearch');
@@ -7832,48 +9400,73 @@ async function init() {
   if (hq) hq.onkeydown = (e) => { if (e.key === 'Enter') histSearch(); };
   // loadChatDiag 放到 init 末尾再调，避免打断启动流程
   setInterval(() => { if (current === 'chat') loadChatDiag(); }, 8000);
-    step = 'online'; await loadOnlineIntro();
+    step = bootStage('online'); await loadOnlineIntro();
     // 只有配了更新源才检查更新；失败静默（不能因为断网卡启动）
     if (onlineState.autoCheck && onlineState.updateBase) setTimeout(function () { checkUpdate(false); }, 4000);
-    step = 'gate'; applyChatGate();
-    step = 'iconsize'; applyIconSize(Number(getSetting('iconSize', 40)));
+    step = bootStage('gate'); applyChatGate();
+    step = bootStage('iconsize'); applyIconSize(Number(getSetting('iconSize', 40)));
     document.documentElement.style.setProperty('--palpha',
       (Number(getSetting('panelAlpha', 88)) / 100).toFixed(2));
-    step = 'overview'; await loadOverview();
-    step = 'groups'; await loadAccGroups();
-    step = 'accounts'; await loadAccounts();
-    step = 'rank'; await loadRank();
-    step = 'chests'; await loadChests();
-    step = 'chat'; await loadChat();
-    step = 'cap'; await pollCap();
-    step = 'side'; routeSide();
-    step = 'chatdiag'; loadChatDiag();
-    step = 'srvstat'; loadServerStats();
-    step = 'done';
+    step = bootStage('overview'); await loadOverview();
+    step = bootStage('groups'); await loadAccGroups();
+    step = bootStage('accounts'); await loadAccounts();
+    step = bootStage('rank'); await loadRank();
+    step = bootStage('chests'); await loadChests();
+    step = bootStage('chat'); await loadChat();
+    step = bootStage('cap'); await pollCap();
+    step = bootStage('side'); routeSide();
+    step = bootStage('chatdiag'); loadChatDiag();
+    step = bootStage('srvstat'); loadServerStats();
+    step = bootStage('route'); try { applyLocation(); } catch (e) { console.warn('[route]', e); }
+    step = bootStage('done');
   } catch(e) {
     console.error('[init] ' + step, e);
     toast('初始化失败（' + step + '）：' + e.message);
     setSrv(false);
   }
 }
-init();
-/* 启动：先放启动画面，再等数据就绪后决定是否弹公告 */
+// 2026-11-29：init() 的 Promise 交给 boot 用 —— 启动画面等它真的跑完才收
+const initReady = init();
+/* v0.23.03：版本自愈——后端版本变了，旧页面自动重载一次，
+   避免“程序更新了但界面还是旧 JS，看着像不刷新”。只在版本真的变了时 reload，不会循环。 */
+(function versionGuard() {
+  try {
+    fetch('/api/overview').then(r => r.json()).then(o => {
+      const v = String((o && o.version) || '');
+      if (!v) return;
+      let old = '';
+      try { old = localStorage.getItem('nk_ui_ver') || ''; } catch (e) {}
+      try { localStorage.setItem('nk_ui_ver', v); } catch (e) {}
+      if (old && old !== v) { try { location.reload(); } catch (e) {} }
+    }).catch(() => {});
+  } catch (e) {}
+})();
+/* 启动：init 真跑完（最多等 8 秒）才收启动画面，再弹公告；
+   浮窗模式（?mini=1）没有启动画面，直接跳过。 */
 (async function boot() {
-  showSplash();
-  // 等 init 的异步任务跑完（最多 4 秒）
-  const t0 = Date.now();
-  while (Date.now() - t0 < 4000) {
-    if (typeof capState !== 'undefined' && document.querySelector('#splash')) await new Promise(r => setTimeout(r, 120));
-    else break;
+  if (/[?&]mini=1\b/.test(location.search)) {
+    const s = $('#splash'); if (s) { try { s.remove(); } catch (e) {} }
+    return;
   }
-  // 启动画面淡出后再弹公告，避免两层遮罩叠加
-  setTimeout(() => { try { openNotice(false); } catch(e) {} }, 2300);
+  const sp = showSplash();
+  const t0 = performance.now();
+  await Promise.race([
+    initReady.catch(function () {}),
+    new Promise(function (r) { setTimeout(r, 8000); })
+  ]);
+  // 最少展示 550ms，避免一闪而过
+  const wait = Math.max(0, 550 - (performance.now() - t0));
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  sp.finish();
+  // 启动画面收完（900ms 揭露 + 320ms 淡出）再弹公告，避免两层遮罩叠在一起
+  setTimeout(function () { try { openNotice(false); } catch (e) {} }, sp.skipped ? 300 : 1250);
 })();
 setInterval(() => {
     if (capState.running) pollCap();
     // v0.14.0：应用内采集不会自己刷新，发完消息看不到自己 → 聊天页每 3 秒拉一次
     try {
       if (current === 'chat' && ($('#chatSource') || {}).value === 'live') loadChatLive();
+      if (current === 'chat') pollRadar();
     } catch(e) {}
     // v3.60 兜底：SSE 断了才在箱子页每 3 秒同步一次列表
     // v0.12.5：SSE 在线时不再空转全量重拉（原来 3 秒拉一次 /api/chests + 明细，白白打断增量更新）
@@ -7890,14 +9483,40 @@ setInterval(() => {
 }, 6000);
 
 /* ==================== 启动画面 ==================== */
+const SPLASH_AT_KEY = 'nk_boot_at';
+function splashSkipFast() {
+  try {
+    const last = Number(localStorage.getItem(SPLASH_AT_KEY) || 0);
+    localStorage.setItem(SPLASH_AT_KEY, String(Date.now()));
+    // v0.23.00：30 分钟内二次启动直接跳过 1.9s 开场，常用场景更快进入
+    return last > 0 && (Date.now() - last) < 30 * 60 * 1000;
+  } catch (e) { return false; }
+}
+/* 启动画面：返回 { skipped, finish }。
+   - 30 分钟内二次启动直接跳过（和原来一样）
+   - finish() 才会播放「黑带揭露 → NKHUB → 扫线 → 淡出」，时长由 CSS 决定（约 940ms）
+   - 点画面也能立刻结束 */
 function showSplash() {
   const sp = $('#splash');
-  if (!sp) return;
-  // 2.2s 后淡出（WebView2 首次渲染需要时间，留足展示）
-  setTimeout(() => {
-    sp.classList.add('hide');
-    setTimeout(() => { try { sp.remove(); } catch(e) {} }, 600);
-  }, 2200);
+  if (!sp) return { skipped: true, finish: function () {} };
+  if (splashSkipFast()) { try { sp.remove(); } catch (e) {} return { skipped: true, finish: function () {} }; }
+  let done = false;
+  const finish = function () {
+    if (done) return;
+    done = true;
+    try {
+      const c = sp.querySelector('.spCount'); if (c) c.textContent = '100';
+      const st = sp.querySelector('.spStage'); if (st) st.textContent = '完成';
+      sp.classList.add('ready');
+      setTimeout(function () {
+        sp.classList.add('hide');
+        setTimeout(function () { try { sp.remove(); } catch (e) {} }, 320);
+      }, 900);
+    } catch (e) {}
+  };
+  // 点一下也能跳过
+  sp.onclick = finish;
+  return { skipped: false, finish: finish };
 }
 
 /* ==================== 启动公告 ==================== */
@@ -7930,7 +9549,7 @@ async function refreshItems(full) {
       '需要游戏正在运行，约 10-30 秒。\n\n结果写入 modules\\data\\items_meta.json，可随时删除还原。\n\n继续？'
     : '【只刷新名字】\n\n只按现有 id 重读游戏本地化文件 netcraft.mo，不扫内存、不需要游戏运行。\n' +
       '适合游戏更新了翻译的情况。\n\n结果写入 modules\\data\\items_meta.json，可随时删除还原。\n\n继续？';
-  if (!confirm(msg)) return;
+  if (!(await nkConfirm(msg))) return;
   toast(full ? '正在扫描游戏内存，约需 10-30 秒…' : '正在刷新名字…');
   try {
     const r = await post('/api/items/refresh', { full: !!full });
@@ -8111,7 +9730,7 @@ function fileToBase64(file) {
 async function commitImport() {
   if (!impParsed || !impParsed.length) { toast('没有可导入的账号'); return; }
   if (impMode === 'replace') {
-    if (!confirm('替换模式会清空当前全部账号，确定继续？\n（建议先用「导出 Excel」备份）')) return;
+    if (!(await nkConfirm('替换模式会清空当前全部账号，确定继续？\n（建议先用「导出 Excel」备份）'))) return;
   }
   const btn = $('#impOk');
   btn.disabled = true;
@@ -8133,5 +9752,6 @@ async function commitImport() {
 
 
 </script>
+<div id="nkWipe"></div>
 </body>
 </html>

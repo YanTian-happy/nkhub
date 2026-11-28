@@ -7,6 +7,13 @@ $failed = $false
 $ranNode = $false
 $ranPy = $false
 
+# 0) 前端源码一致性：ui\src 必须能拼出当前的 ui\index.html（改源码忘了生成会在这里拦下）
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\build-ui.ps1') -Root $root -Check
+if ($LASTEXITCODE -ne 0) {
+    Write-Host '  [x] ui\src 与 ui\index.html 不一致：跑 tools\build-ui.ps1 重新生成'
+    $failed = $true
+}
+
 # 1) Node 检查（能测真实事件绑定）
 $nodeCandidates = @()
 $cmd = Get-Command node -ErrorAction SilentlyContinue
