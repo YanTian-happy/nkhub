@@ -58,12 +58,13 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | **v0.26.0**（常量在 `src\30-net.cs` 的 `Online.Version`） |
+| 版本 | **v0.27.0**（常量在 `src\30-net.cs` 的 `Online.Version`） |
 | 版本规则 | MAJOR.MINOR.PATCH.SUB：小更新 `.00.01`、大更新 `.01.00`、大版本 `+1.00.00`（v4.37 之前的四段版本为历史记录，不再沿用） |
-| 本地 exe | `F:\奶块中枢\build\nkhub.exe`（**94.05 MB**，2026-11-27 构建，net8 自包含 + 图标去重；csc 链约 63.9 MB，只用于回退） |
-| 发布 exe | `docs/nkhub.exe` **仍是 12.33 MB 的 v0.10.01（2026-11-09）**，未随本地更新；发版前必须重跑 `tools\publish.ps1` |
-| 手机 APK | `docs/nkhub-mobile.apk`（11.14 MB，独立版） |
-| GitHub | `YanTian-happy/NKhub`（网络状态未核实，以 `git log` 为准） |
+| 本地 exe | `F:\奶块中枢\build\nkhub.exe`（**94.1 MB**，2026-11-29 构建，net8 自包含 + 图标去重；csc 链约 63.9 MB，只用于回退） |
+| 发布 exe | `docs/nkhub.exe` 已更新为 **v0.27.0，98,645,903 字节**（= `dist\nkhub.exe`，SHA256 `914c588…`）；`docs/latest.json` 同步；本机已提交 `release: v0.27.0` |
+| 远端发布 | **未推送**：`git ls-remote` 报 `Repository not found`（`YanTian-happy/nkhub` 仓库不可见/被删）。要真正对外发包，需要先恢复或改 GitHub remote，再 `git push` |
+| 手机 APK | `docs/nkhub-mobile.apk`（11.14 MB，独立版，未随本版更新） |
+| GitHub | `YanTian-happy/NKhub`：仓库 404（API 与 git 均取不到），账号可能仍处于之前的风控状态 |
 | Gitee 镜像 | `YanT114514/nkhub` 历史记录是 3.45，是否同步未核实 |
 | 运行中的实例 | 通常是从 `build\nkhub.exe` 启动的，改动后要先杀进程再编译 |
 
