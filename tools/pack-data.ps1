@@ -20,17 +20,42 @@ New-Item -ItemType Directory -Path $stage -Force | Out-Null
 $allowRootJson = @(
     "items_meta.json", "items_manual.json", "items_extra.json", "items_seen.json", "elf_suits.json", "enchant_desc.json", "gem_effects.json",
     "enchant_map.json", "gem_names.json", "gem_effect_names.json", "equip_meta.json", "gem_inlay.json", "enchant_num.json", "legendary.json", "summon.json",
-    "jobbase.json", "catalog_rules.json", "items_zh.json"
+    "jobbase.json", "catalog_rules.json", "items_zh.json", "world_names.json"
 )
 
 $copied = 0
 $skipped = 0
 
-# 1) 图标：整个 icons 目录都要
+# 1) 图标：整个 icons 目录都要；内容完全相同的只存一份，
+#    另写 _icon_dedup.json（别名 → 正本文件名），运行时按映射找。
 $iconsSrc = Join-Path $data "icons"
+$iconCount = 0
+$dupCount = 0
 if (Test-Path $iconsSrc) {
-    Copy-Item $iconsSrc (Join-Path $stage "icons") -Recurse -Force
-    $copied += (Get-ChildItem (Join-Path $stage "icons") -Recurse -File).Count
+    $stageIcons = Join-Path $stage "icons"
+    New-Item -ItemType Directory -Path $stageIcons -Force | Out-Null
+    $byHash = @{}
+    $dedup = @{}
+    foreach ($f in Get-ChildItem $iconsSrc -File) {
+        $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash
+        if ($byHash.ContainsKey($hash)) {
+            $dedup[$f.Name] = $byHash[$hash]
+            $dupCount++
+        } else {
+            $byHash[$hash] = $f.Name
+            Copy-Item $f.FullName (Join-Path $stageIcons $f.Name) -Force
+            $iconCount++
+        }
+    }
+    if ($dedup.Count -gt 0) {
+        $json = ConvertTo-Json $dedup -Compress
+        [System.IO.File]::WriteAllText((Join-Path $stage "_icon_dedup.json"), $json,
+            (New-Object System.Text.UTF8Encoding $false))
+    }
+    $copied += $iconCount
+    if ($dupCount -gt 0) {
+        Write-Host ("  icons dedup: {0} unique / {1} duplicate" -f $iconCount, $dupCount)
+    }
 }
 
 # 2) 根级静态 json：白名单

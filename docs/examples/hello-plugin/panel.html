@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>你好面板</title>
+<style>
+  body{font:13px/1.7 "Segoe UI","Microsoft YaHei UI",sans-serif;margin:18px;color:#111;background:#fff}
+  h2{margin:0 0 10px;font-size:15px;letter-spacing:.04em}
+  .n{font:700 30px/1.1 Consolas,monospace}
+  .row{display:flex;gap:26px;margin-top:14px}
+  .hint{color:#767676;font-size:11px;margin-top:14px}
+</style>
+<h2 id="title">读取中…</h2>
+<div class="row">
+  <div>箱子<b class="n" id="chests">-</b></div>
+  <div>物品<b class="n" id="items">-</b></div>
+  <div>账号<b class="n" id="accounts">-</b></div>
+</div>
+<div class="hint">这个面板只能通过白名单接口取只读数据；账号密码类接口被宿主拒绝。</div>
+<script>
+  let seq = 0;
+  const waiting = {};
+  function get(url) {
+    return new Promise(function (resolve, reject) {
+      const id = ++seq;
+      waiting[id] = { resolve: resolve, reject: reject };
+      parent.postMessage({ __nk: 1, id: id, type: 'get', url: url }, '*');
+    });
+  }
+  addEventListener('message', function (e) {
+    const d = e.data;
+    if (!d || d.__nk !== 1 || !waiting[d.id]) return;
+    const w = waiting[d.id];
+    delete waiting[d.id];
+    if (d.ok) w.resolve(d.data); else w.reject(new Error(d.error || '请求失败'));
+  });
+  get('/api/overview').then(function (o) {
+    document.getElementById('title').textContent = 'NkHub v' + (o.version || '?');
+    document.getElementById('chests').textContent = (o.chests != null ? o.chests : '-');
+    document.getElementById('items').textContent = (o.items != null ? o.items : '-');
+    document.getElementById('accounts').textContent = (o.accounts != null ? o.accounts : '-');
+  }).catch(function (err) {
+    document.getElementById('title').textContent = '读取失败：' + err.message;
+  });
+</script>

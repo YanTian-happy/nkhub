@@ -5068,3 +5068,817 @@ GET /api/chat/poll?after=<上次刷新时间>&need=<阈值>&timeout=20
   - 版本号 `0.16.1 → 0.17.0`（`Version` 常量、README 顶部、启动公告）；启动公告本次更新整段换成连点 5 条。
 - **实测**：`tools\check-build.ps1` 通过（前端自检 329 函数 / 342 id）；`build\build.bat` 出正式 exe。另写了独立测试程序（`build-test\cktest\`：造一个类名 `CIrrDeviceWin32`、进程名 netcraft.exe 的窗口，直接调 `AutoClick`）实测——窗口全程不在前台，仍收到 28 组 WM_LBUTTONDOWN/UP；键盘 F 收到 12 组 WM_KEYDOWN/UP；固定间隔 100ms 跑 3 秒共 30 次（= 10 次/秒，点击间隔中位 102ms）；随机 ±40% 生效；窗口最小化后 `running=False`、`stopReason=游戏窗口最小化了`，自动停成立。
 - **风险**：连点属模拟输入，可能被官方判定为挂机工具，风险由使用者自负（界面已加警示）；`PostMessage` 投递的点击部分引擎会走不同分支，若奶块不认需改用 `SendInput`（但会抢光标，与后台不打扰冲突）；间隔低于 20ms 可能刷爆游戏主循环，已限制下限 10ms 并在按住/切换模式强制 ≥20ms。
+### v0.18.0 定版：货架页 —— 商品/售价 + 坐标 + 村庄名（2026-11-15）
+
+- **需求**：要能识别货架上的物品和售价，并额外显示货架坐标、所在村庄位置与名字。
+- **现状（改前）**：v4.31/4.32 按当时的用户要求把货架整段丢弃 —— `FlushStream` 认出货架直接 `return`、`EmitContainer` 也不写 `captured.json`，界面上没有任何货架入口；价格字段（field15）只在 dump 里验证过，没有落地。
+- **改动**：
+  - `src\NkHub.cs`：新增数据类 `ShelfItemRec` / `ShelfRec` / `VillageRec`，以及 `Store.Shelves`（`shelves.json`）、`Store.Villages`（`villages.json`）与 `LoadShelves/SaveShelves/LoadVillages/SaveVillages`；`ScheduleSaveShelves()` 合并写盘（800ms 内只写一次）。
+  - `src\NkHub.cs`：`ParseOneItem` 解析商品记录内部的 field15（售价物品）与 field16（售价数量），暂存到 `LastPriceItem/LastPriceCnt`；`StreamBuf.ShelfItems` 按槽位收商品+售价。
+  - `src\NkHub.cs`：`FlushStream` 认出货架后改走新增的 `EmitShelf()`（按坐标合并、整体刷新），货架**不进箱子列表**、也不写 `captured.json`；`EmitContainer` 仍拒绝货架（双保险）。抓包诊断 `/api/capture/status` 新增 `shelfEmitted`。
+  - `src\NkHub.cs`：新增 `Store.MatchVillage(x,z)` 按水平距离就近匹配（超半径不算）；新增路由 `/api/shelves`（列表+关键词/村庄筛选+统计）、`/api/shelves/delete`、`/api/villages`、`/api/villages/import`（吃官方村庄查询的 `name/worldid/position`）、`/api/villages/delete`、`/api/villages/update`（改半径）。
+  - `ui\index.html`：导航新增「货架」页（含 SVG 图标）；页面四张统计卡 + 商品搜索 + 村庄筛选 + 商品表（槽位/商品/数量/售价/坐标/村庄/世界/最近发现/删除）+ 本地村庄表（可改半径、可删、可按 UID+区服一键导入）；`goTab` 与 6 秒轮询接入。
+  - 版本号 `0.17.0 → 0.18.0`（`Version` 常量、`NkHub.csproj`、README 顶部、启动公告 `#noticeVer` 与「本次更新」）；README 功能表新增「3.5 货架」。
+- **实测**：
+  - 离线解析（`build-test\shelftest`，反射调用 `Capture.ScanStreamItems/FlushStream`，喂 3 段真实 dump 报文）：3 个货架 / 23 件商品 / 23 件带售价 / **0 件无售价**，坐标含 `2421,31,7534`（与 HANDOFF 记录的已知货架一致），箱子数始终 0 —— 货架没有混进箱子。
+  - 售价样本：`× 1 蓝钻`、`× 99 蓝钻块`、`× 57 蓝钻`、`× 3 蓝钻` 等，与报文 `80 01 63` / `80 01 39` 对得上。
+  - 村庄匹配：中心 `2451,31,7574` 对货架 `2421,31,7534` 命中「测试·货架村（世界 7）」，距离 50 格；远处坐标 `9000,9000` 不命中；`villages.json` 中文序列化正常。
+  - 新 exe 实跑（127.0.0.1:18800）：`/api/shelves` 返回 `rows:[]` + `stats{shelves:0,items:0,villages:0,knownVillages:0}`；`/api/villages/import` 用官方接口真实数据（uid=103015 / nkg1）导入 3 条 → `added:3`，`villages.json` 里村庄名/世界/坐标/区服正确；`/api/villages` 读回 3 条；验证后已把测试村庄清空。
+  - 界面（Edge 无头 + 打桩 `/api`，1440×950）：5 行商品、2 行村庄、统计 2/5/1/2，无 JS 错误；截图 `build-test\shelf-ui4.png`。
+  - `tools\check-build.ps1` 通过（凭据闸门 PASS + 前端自检 + csc 沙盒 + dotnet 8 编译）；两条链都出过包：csc 链 66,856,960 字节，net8 链 `build\publish.ps1` 出 `dist\nkhub.exe` 132,837,775 字节并回填 `build\nkhub.exe`（本地主线用 net8 包，冒烟通过：`/api/shelves` 正常、界面含「货架」页与 v0.18.0）。
+- **风险**：
+  - **售价语义**：field16 从报文里只能确定是一个数量，究竟是「整格总价」还是「每件单价」要真机开一次货架对照游戏界面确认；若语义不同，界面文案要跟着改。
+  - **世界/区服缺失**：货架报文只带 x/y/z，没有世界号与区服；村庄名靠本地村庄表就近匹配（半径默认 300，可改），没登记村庄就显示「未知村庄」。
+  - **坐标归属**：货架与箱子共用同一套字节流坐标扫描，个别报文可能把坐标归到相邻字段（测试样本 `3794,3,5718` 与 HANDOFF 旧记录 `3795,3,5718` 差 1 格）。
+  - **历史数据**：v4.31 之前丢弃的货架没有留盘，无法补录，只能从本版之后开始记录。
+
+### v0.19.0 定版：货架页卡片化 + 已售出识别（2026-11-15）
+- **改动**：
+  - `src\NkHub.cs`：`ShelfItemRec` / `ShelfRaw` 增加 `state`（货物记录 field13）；`ParseOneItem` 解析 `fld==13`；`EmitShelf` 落库带上 `state`；`/api/shelves` 新增 `merge=1`（相邻方块合并成摊位）、`sold`（`state==2`）、`zone`。
+  - `ui\index.html`：货架页 9 列表格 → 卡片网格（56px 图标磁贴 + 数量角标、在售绿/已售出红、价格胶囊、摊位分组头、状态筛选、整排合并滑块默认关）；位置行（世界·村庄·坐标·槽位）只在搜索时出现，不搜索不占高度；统计条与「本地村庄表」面板未动。
+  - 版本号 `0.18.0 → 0.19.0`（`Version` 常量、`NkHub.csproj`、README 顶部、启动公告 `#noticeVer` 与「本次更新」）。
+- **实测**：
+  - 报文对比（`%APPDATA%\NkHub\data\parse.log`，raw 开关）：已售出摊位 `2407,30,7533` 的 8 格货物 `f13=2`；在售摊位 `2405,31,7532` 的货物 `f13=1` → 确认 `f13` 就是售卖状态（1 在售 / 2 已售出）。
+  - `tools\check-build.ps1` 通过：凭据闸门 PASS / 前端自检（349 函数、361 id）/ csc 与 dotnet 8 两条链 0 错误。
+  - 真实 `shelves.json`（5 摊位 37 件商品）渲染出图 `build-test\real-shelf-cdp.png`。
+- **风险**：
+  - 旧 `shelves.json` 的货物没有 `state`（缺省 0），升级后要重开一次货架才会标成已售出。
+  - 卡片上的「删除」删的是整条摊位记录（后端只有按 coord 删除的接口）。
+  - 村庄仍靠本地村庄表就近匹配；全量内置村庄表（16 区服）尚未做，用户仍需手动导入一次。
+
+### v0.20.0 定版：货架页改平铺卡片 + 世界号自动识别 + 实时刷新（2026-11-15）
+
+- **需求**：货架页不要本地村庄表、不显示村庄；去掉「整排合并」；每个商品显示世界 / 坐标 / 售价 / 是否售出 / 具体属性；和箱子内容一样实时刷新。
+- **改动**：
+  - `src\NkHub.cs`：`ShelfItemRec` 增加 `durable / enchants / gems`（复用箱子的 `ApplyEnchants / ApplyGems`，抓包时按槽位对齐）；`ShelfRec` 增加 `world`；`FlushStream` 把货架分支已有的 dur/gem/ench 快照传进 `EmitShelf`。
+  - `src\NkHub.cs`：新增世界号识别 `Capture.ScanWorld()`（在 `Feed()` 的累积流里扫两个下行明文报文：`0x0202 s2c_server_ready` field4、`0x0215 s2c_block_data_batch` field2），写入 `Capture.CurrentWorldId`，`EmitShelf` 落库时带上；`/api/capture/status` 增加 `worldId / worldHits / lastWorldAt / lastWorldSrc` 诊断字段。
+  - `src\NkHub.cs`：`/api/shelves` 去掉村庄匹配 / 村庄筛选 / merge 参数，改输出 `world` 与附魔/耐久/宝石字段（与 `/api/chest/items` 同形），统计换成 `shelves / items / sale / sold`；整段删除本地村庄表（`VillageRec`、`Store.Villages`、`LoadVillages/SaveVillages/MatchVillage`、`/api/villages*` 路由），`/api/village`（官方玩家村庄查询）保留。
+  - `ui\index.html`：货架页去掉村庄筛选、村庄表面板、整排合并开关；商品改平铺卡片（每个商品一张），位置行常显「世界-XX · 坐标 · 槽位」，新增附魔/耐久/宝石属性行；统计改成 货架数量 / 商品条数 / 在售 / 已售出；SSE 新增 `shelf_sync` 监听，货架落库立刻刷新（6 秒轮询留作断线兜底）。
+  - 版本号 `0.19.0 → 0.20.0`（`Version` 常量、`NkHub.csproj`、README 顶部、启动公告 `#noticeVer` 与「本次更新」）；README 3.5 货架表、HANDOFF 货架段同步改写。
+- **实测**：
+  - `tools\check-build.ps1` 通过：凭据闸门 PASS、前端自检 341 函数 / 353 id、csc 与 dotnet 8 两条链 0 错误。
+  - 世界号离线验证（`build-test\shelftest`，反射调 `Capture.Feed`，喂 dump `capture_20261115_073009.log` 里抽出的真实帧）：`0x0202` → 14 / 27 / 53，`0x0215` → 14 / 24，**5/5 与 dump 时间线一致**；货架样本仍解析出 3 摊位 23 商品、23 件带售价，落库货架带 `world=27`，`shelves.json` 序列化正常。
+  - 新界面用真实 `shelves.json`（37 货架 / 274 商品）渲染出图 `build-test\shots-v020\00-shelf.png`：平铺卡片、世界-XX、在售/已售出、售价、附魔标签、四张统计卡均正常。
+- **风险**：
+  - 世界号靠 msgid `0x0202/0x0215` 硬编码，游戏更新后可能变；已加 status 诊断字段，变了可重新定位（`0x0202` 的 body 结构 `08 1D 10 <seed> 1D <float> 20 <world>` 可作兜底签名）。
+  - 抓包在「已经进世界之后」才启动时，要等一次区块批次或切世界才有世界号；期间货架记 `world=0` 显示「世界未知」且**不回填**。
+  - 去掉整排合并后，同一排货架被相邻方块重复上报的重复记录会重新出现。
+  - 老 `shelves.json` 里的货架没有属性字段，要重新开一次货架才会带上附魔/耐久/宝石。
+  - 已删除 `/api/villages*` 路由，若还有别的页面或外部脚本调用会 404；`villages.json` 数据文件保留未删。- **补充（同日）**：
+  - 兼容修复：老 `shelves.json` 里的 `world` 是 `null` / `""`（早期 string 字段），新版把 `world` 改成 int 后整份 `ConvertToType` 会抛异常，导致启动后一条货架都读不出来（实测 rows=0）；`LoadShelves` 已改成逐条转换、非法 `world` 先删除（下次开该货架会按抓包世界号重写）。修完正式包读回 37 货架 / 274 商品。
+  - 正式包：`build\build.bat`（csc 链）BUILD OK，`build\nkhub.exe` 66,853,888 字节（v0.20.0）；冒烟 `/api/shelves` 37 行、`stats{shelves:37,items:274,sale:164,sold:110}`、每行有 `world`、商品带 `durable/gems/gemList/enchants`；`/api/villages` 已 404；`/api/capture/status` 带 `worldId/worldHits/lastWorldAt/lastWorldSrc`。
+  - 真机界面截图（正式包 + 真实数据）：`build-test\shots-v020-real\00-shelf.png`。老数据 `world=0` 所以显示「世界未知」，重开一次货架即带上世界号。
+  - net8 链 `build.bat net8` 卡在 NuGet 锁（`.build\tmp\NuGetScratch\lock` 访问被拒），属本机环境问题，未出 net8 包；当前 `build\nkhub.exe` 是 csc 链产物。
+### v0.20.1 修订：世界号改成「内部ID + 用户登记」对照（2026-11-15）
+
+- **问题**：v0.20.0 把报文里的内部 world_id（`0x0202` field4 / `0x0215` field2）直接当「世界号」显示，用户实测不符：内部 ID 14 显示成「世界14」，游戏里其实是 世界8；内部 ID 27 游戏里是 世界19（都在无尽之海 zone 8）。官方 `village_contribute` 返回的 `worldid` 也是这套内部 ID。
+- **排查**：把两次切世界前后的明文小包全部解出（0x0202 / 0x0215 / 0x0225 / 0x0246 / 0x0253 / 0x022e / 0x024f 等），除内部 ID 外**没有** 8/19 这类第二个编号；显示号很可能由世界列表（HTTPS/加密报文）带下来，抓包拿不到。
+- **改动**：
+  - `src\NkHub.cs`：新增 `WorldNoRec`（worldId → 游戏显示号）、`Store.WorldNos` + `worldmap.json` 的 Load/Save/查询；`/api/shelves` 每行新增 `worldNo`；新增 `GET /api/worldmap`（含抓包见过但未登记的 ID）、`POST /api/worldmap/set`。
+  - `ui\index.html`：卡片位置行优先显示登记过的「世界N」；未登记显示「世界ID 27 · 登记世界号」，点一下弹输入框填游戏显示号，存完自动刷新。
+  - 版本号 `0.20.0 → 0.20.1`（常量 / csproj / README / 启动公告）；README 3.5 与 HANDOFF 世界段同步。
+- **实测**：
+  - `tools\check-build.ps1` 通过（凭据闸门 / 前端自检 / csc + dotnet 8 双链）。
+  - 正式包 csc 链 BUILD OK；冒烟：`/api/worldmap/set` 登记 14→8、27→19 后，`/api/shelves` 对应货架显示 世界8 / 世界19。
+- **风险**：
+  - 对照表不分区服，跨区服同内部 ID 会串（当前按单区服使用）；要跨区服需按 zone 分组存。
+  - 旧记录 `world=0` 仍显示「世界未知」，要重开一次货架才带内部 ID。
+  - 显示号靠用户登记，填错就显示错，可在登记入口重填覆盖。
+### v0.20.2：货架卡片补上宝石词条属性（2026-11-15）
+
+- **问题**：货架卡片上的宝石只显示宝石名（如「命运·绿龙晶」），看不到「会心4 / 迅疾3 / 反馈4」这些词条点数；箱子详情页里是有的。
+- **根因**：后端 `/api/shelves` 早就把 `gemList[].effects`（id/level/name）返回了，是前端 `sfAttrHtml` 只取了 `gem.name`，没渲染 `effects`。
+- **改动**：
+  - `ui\index.html`：`sfAttrHtml` 改成「宝石名一枚 + 每个词条一枚（名称+等级）」，样式 `.sfAttr span.gemEff`；附魔 chip 加 `title`，悬停可看词条说明。
+  - 版本号 `0.20.1 → 0.20.2`（常量 / csproj / README / 启动公告）；启动公告第 2 条补「含宝石词条点数」。
+- **实测**：`tools\check-build.ps1` 通过；正式包 csc 链 BUILD OK；真实数据下「轮回软鞋」卡片显示「命运·蓝龙晶 触须6 炎爆3 / 命运·蓝龙晶 触须5 反馈5」与「坚固Ⅲ 护甲Ⅴ 抗性Ⅴ · 耐久 …」。
+- **风险**：宝石词条多时属性能占两三行（卡片会略高），暂无折叠；词条名称来自本地映射，个别新词条可能显示 #id。
+### v0.20.3 定版：总览改账目式排布 + 区服改表（2026-11-19）
+
+- **需求**：总览四格统计的标签在上、大数在左下，四列数字各自左对齐没有对位关系，看不出量级；「全服实时状态」是圆点加进度条，没有占比，区服一多就分不清；取不到区服数据时整块空白。
+- **改动**：
+  - `ui\index.html`（覆盖层）：`.stat` 由 `display:flex` 纵排改成两列网格——标签在第 1 行左侧、大数在第 1 行右侧右对齐，副说明在第 2 行并压一条虚线账目线；数字保持 Consolas 等宽与 `tabular-nums`。字号全部落在现有 9 档体系内（标签与副说明用 11px 档），不新增字号档位。
+  - `ui\index.html`（新增样式）：新增 `.seal` 状态印章（方角、1px 描边、等宽大写、`rotate(-1.5deg)`、左侧脉冲点，`on` / `off` / `bad` 三态）；新增 `#ckState` 专用字号（15px 正文字体），避免连点页「未运行」这类文字被当成数字按 26px 等宽渲染。
+  - `ui\index.html`（总览页 DOM）：`#srvRows` 内预置 `#srvHead` 表头，列为状态 / 区服 / 负荷 / 占比 / 在线。
+  - `ui\index.html`（`loadServerStats()`）：重写渲染，输出序号、印章、区服名、负荷条、占比、在线人数各自独立的列；取不到数据或没有区服时走空态（「本次没有取到区服数据，稍后重试」），不再空白一片。
+  - 版本号 `0.20.2 → 0.20.3`（`Version` 常量、README 顶部、启动公告 noticeVer 与「本次更新」标题）。
+- **实测**：`ui\index.html` 的 `<script>` 块语法检查通过（212,869 字符）；假数据注入 `file://` 预览渲染总览，印章三态、六列对齐、占比与在线右对齐均正常；空数据态显示空态文案。`tools\check-build.ps1` 结果见本轮构建记录。
+- **风险**：`.stat` 为多页共用，未覆盖到的非常规统计格仍可能错位；区服表列宽按 1440 宽调校，760px 窄屏不溢出但偏挤；区服表「更新时间」列尚未接后端 `updated` 字段，时间仍在面板标题；本次基于存在 5 个未提交改动（HANDOFF / NkHub.csproj / README / HISTORY / src\NkHub.cs 货架开发中）的工作区，回滚点见 `git tag wip-before-oilui-*`。
+### v0.20.4 定版：全站统一到账目式界面框架（2026-11-19）
+
+- **需求**：v0.20.3 只改了总览页，其余页面仍是旧框架——卡片圆角阴影、彩色胶囊、字号档位不齐，各页之间不像同一个程序。
+- **改动**：
+  - `ui\index.html`（货架页）：`.sfCard` 卡片网格改为 `.sfRow` 账目行，列 = 物品 / 商品 / 位置 / 售价 / 状态 / 属性 / 更新；状态由彩色胶囊改为 `.seal` 印章（在售绿 / 已售出红）；属性由彩色背景小标签改为纯色文字以 `·` 分隔；新增 980px 以下四段堆叠布局。`sfCardHtml()` 与 `sfRenderCards()` 同步重写。
+  - `ui\index.html`（百宝箱）：`.toolGrid` / `.toolCard` 由大卡片（min-height 340px）改为账目行（图标 / 名称 / 说明 / 标签），修掉外层 `padding:34px 40px` 与 `#boxHome .panel > div[style]{display:flex}` 冲突导致内容被挤空的问题。
+  - `ui\index.html`（表格）：表头、行线、hover、选中态统一；新增 `td.num` 右对齐与 `tabular-nums`；表格内 `.seal` 微调旋转角。
+  - `ui\index.html`（表单行）：`.setRow` 改虚线分隔、标签用 11px 等宽大写，连点设置与百宝箱子工具共用。
+  - `ui\index.html`（弹窗）：`.modalBox` 去圆角与大阴影、改用纸面色；标题前加金色栏头；页脚统一。`.toast` 同步。
+  - `ui\index.html`（字号）：清掉残留的 4 处 `9.5px`，归入 11px 档，补齐上一版字号收敛的遗漏。
+  - 版本号 `0.20.3 → 0.20.4`（`Version` 常量、README 顶部、启动公告 noticeVer 与「本次更新」）。
+- **实测**：`<script>` 块语法检查通过；总览（含假数据）、账号、箱子、货架（含假数据）、聊天、连点、百宝箱七页逐一截图核对；设置 / 关于 / 启动公告三个弹窗截图核对；`tools\check-build.ps1` 通过（csc 与 .NET 8 均 0 错误）。
+- **风险**：百宝箱与货架两处曾因规则冲突出现空白页，已定位为「覆盖层重复定义 + 旧 flex 居中继承」，修法为直接改既有规则而非叠加新规则；聊天与连点两页只核对了首屏，长列表与窄屏未逐项验证；`nkhub-net8` 目录仍留有一次误改（v0.17.1），与本版无关。
+
+### v0.21.0 定版：世界名自动映射 + 仓库区域 + 立方体视图 + 置顶浮窗（2026-11-21）
+
+- **需求**：对标《奶块仓库中枢》的仓库组织方式，把 NkHub 从"平铺箱子列表"升级成"按仓库看、按空间看、不切窗口就能查"，同时不引入内存注入。
+- **改动**：
+  - uild\data\world_names.json（新增，250 条）：内部世界 ID → 世界名/显示号，标注 _verified:false。来源是第三方工具内置表，只做推测；本机已登记的 14→8 / 21→13 / 24→16 / 27→19 与之 4/4 一致。
+  - src\NkHub.cs：WorldNameRec/WorldNameTable + LoadWorldNames() + WorldNumberOrGuess()/WorldLabelOf()；/api/shelves 补 worldName/worldNoSrc；/api/worldmap 补 guessNumber/guessName/guessCount；LoadStaticPack() 白名单加 world_names.json（原先会被当成用户数据落到 APPDATA）。
+  - src\NkHub.cs：Region/RegionTable + 
+egions.json（用户数据）+ RegionOf()（坐标归仓取体积最小区域）+ /api/regions、/api/regions/save（前端只传坐标，后端算包围盒）、/api/regions/delete；ChestSummary 每条箱子带 
+egionId/
+egionName。
+  - ui\index.html：货架世界列改三分支（已登记 / 表推测带虚线「表」/ 无条目）；箱子页加仓库下拉、按仓库分组的左侧列表、编辑栏「登记为仓库」；新增「仓库视图」页签（canvas 等距投影、按占用率着色、拖动旋转、滚轮缩放、悬浮明细、点击跳单箱、异常坐标过滤）。
+  - src\NkHub.cs：Hotkeys（RegisterHotKey Ctrl+Shift+S / Ctrl+Shift+C）+ MiniWindow（无边框置顶、标题条拖动、位置存 miniwin.json、WebView2 加载 ?mini=1）+ --mini 启动参数 + 托盘「浮窗」菜单 + 浮窗点条目 WebMessage → 主窗口 switchTab('chest') 并定位箱子。
+  - ui\index.html：#miniRoot 精简页（搜索框 / 结果 / 抓包状态灯 / Esc 收起），?q= 预填；关闭 ody::before 壁纸模糊层避免浮窗内容被糊。
+  - 	ools\pack-data.ps1 白名单加 world_names.json；F:\DSH工作区\tools\check-build.ps1 修沙盒不同步 uild\data、不重打 data.zip 的老问题。
+  - 版本号  .20.4 → 0.21.0（Version 常量、README 顶部、启动公告 noticeVer 与「本次更新」）。
+- **实测**：
+  - 	ools\check-build.ps1：凭据闸门 PASS、前端自检 368 函数 / 367 id、csc 与 .NET 8 均 0 错误。
+  - uild\nkhub.exe --selftest：候选表 250 条、四条世界登记与推测一致、区域单箱归入 1 箱、RESULT: OK。
+  - 真机 API：/api/regions 空态 0 行；选 4 箱登记 → 包围盒 8678..8682 / -5..-4 / 5191 → 自动归入 8 箱；中文名保存正常；删除后归仓数回 0。货架真实数据：world=82 → 私域、12 → 主世界·6（推测）、21 → 世界13（登记）。
+  - 浮窗：启动日志 热键已注册（Ctrl+Shift+S 浮窗 / Ctrl+Shift+C 搜索）；WM_HOTKEY 模拟两次 → 浮窗隐藏/恢复、miniwin.json 记住 1466,80,430,560；?mini=1&q=锋矢 真实数据出 22 条结果；抓 exe 内嵌页面确认 miniRoot / chestCubeView / rgHead / sfWguess / v0.21 均在。
+  - 仓库视图：真实 82 箱数据渲染 24 箱（1285/1680 格，隐藏 2 个异常坐标）。
+- **风险**：世界名表来自第三方工具，未逐条核对（界面只当推测，登记值优先）；浮窗「点结果跳主窗口」只验证到 WebMessage 代码路径，真人点击未实测（WebView2 不接收合成鼠标消息）；Ctrl+Shift+C 可能被其它软件占用，注册失败会写进 startup.log；仓库区域只做展示/筛选，不参与抓包入库；立方体视图暂无人物位置与 10.5 格覆盖球（抓包里拿不到稳定玩家坐标）。
+- **环境备注**：本机在受限沙箱下 dotnet publish 无法在项目目录新建文件（MSB1025 / NuGet 锁文件 Access denied），改用 uild\publish.ps1 -WorkRoot F:\DSH工作区\nkbuild -Only single 出包，产物回填 uild\nkhub.exe 132,910,479 字节；正常机器上直接 uild\build.bat net8 即可。
+
+### v0.21.1 定版：仓库视图修颜色、加镜像开关与整齐网格（2026-11-21）
+
+- **需求**：v0.21.0 实机反馈——立方体视图整屏一个蓝色（看不出占用率）、左右和别人工具镜像、排布对不上 9×9×6 的实体箱阵列。
+- **根因**：① 实时抓包拿不到容器容量（capacity 恒为 0），旧代码对未知容量统一给 0.25 的中间色，于是全是青蓝；② 投影默认朝向与游戏坐标系相反，看着镜像；③ 只有"真实坐标"一种排布，散点自然不像整齐的实体箱方阵。
+- **改动**：
+  - ui\index.html（cubeCapacityOf()）：容量缺失时按格数推算——slotCount ≤ 30 按普通箱 30、> 30 按海盗箱 150；悬浮提示写「已用 / 容量 格（容量按格数推算）」并标注推算来源。
+  - ui\index.html（cubeProjectUnit() / cubeFaceVisible()）：新增 CUBE.mirror，投影后对屏幕横轴取反、面法线同步翻转，避免只镜像几何不镜像朝向；工具条加「镜像」按钮，默认按游戏朝向镜像。
+  - ui\index.html（cubePos() / cubeDraw()）：新增 CUBE.layout，
+eal = 真实坐标（默认，保留空间关系），grid = 按 z→x→y 排序后码成 9×9 一层、逐层向上；工具条加「真实坐标 / 整齐网格」切换与「重置视角」。
+  - ui\index.html（统计条）：容量汇总改用推算容量，显示「94 箱 · 4,553 / 8,000 格」这类真实比例。
+  - 版本号  .21.0 → 0.21.1（Version 常量、README 顶部、启动公告 noticeVer 与「本次更新」）。
+- **实测**：用真实 chests.json（94 箱、容量字段为 0）喂模拟 /api，?mini=1 之外单独截了两张：真实坐标模式下 26 箱呈散点、颜色分档（青少 / 金半满 / 红满）；整齐网格模式下同一批箱子码成 9 行方阵、颜色分档正常；工具条四个按钮均在。	ools\check-build.ps1 双链 0 错误。uild\nkhub.exe 用 -WorkRoot F:\DSH工作区\nkbuild 重出，/api/overview 返回  .21.1。
+- **风险**：容量是**推算值**，普通箱里只放了几格的大箱子（slotCount ≤ 30 但实际是海盗箱）会被误判成"半满"，只能靠悬浮提示里的「容量按格数推算」提醒；镜像默认方向仍可能和个别视角习惯不一致，好在可一键切换；grid 模式会丢失真实空间关系，只能用来"看总量分布"；颜色分档是 4 段线性插值，未与实际游戏 UI 配色校对。
+
+### v0.21.2 定版：本地版本库（历史版本/下载/回滚）+ 仓库视图整块方阵（2026-11-21）
+
+- **需求**：① 参照《奶块仓库中枢》的版本管理，要「历史版本列表 + 任选下载/回滚」；② 立方体视图要排成整体方形，不要空一半。
+- **改动**：
+  - src\NkHub.cs（新增 Versions 类）：%APPDATA%\NkHub\data\versions\nkhub-<版本>.exe 本地版本库；启动后后台自动备份当前 exe（同版本同大小跳过）；/api/versions（列表）、/api/versions/backup（手动备份）、/api/versions/delete、/api/versions/restore（写临时 cmd：等 2 秒 → taskkill → copy 覆盖 exe → 重启 → 自删）、/api/versions/download（下载到版本库）、/api/versions/remote（读 {updateBase}/versions.json，可选文件，支持多个更新源依次尝试）。
+  - ui\index.html：设置页「版本」一行加「版本管理」；新增 #verModal（本地版本表：版本/大小/时间/回滚/删除 + 远程版本表：版本/大小/说明/下载 + 备份当前版本/刷新/拉清单）。
+  - ui\index.html（cubeGridDims()）：方阵尺寸由箱子数自动求解（在 1..12 的三维里挑 ×b×c ≥ n、空位最少、形状最方正的组合），默认排布改为 grid，统计条显示如 6×4×4。
+  - 版本号  .21.1 → 0.21.2（Version 常量、README 顶部、启动公告 noticeVer 与「本次更新」）。
+- **实测**：	ools\check-build.ps1 通过（凭据闸门 PASS、前端自检 382 函数/383 id、双链 0 错误）；net8 出包后 /api/versions 返回当前版本与本地备份行、/api/versions/remote 在未配置更新源时返回提示文案；方阵尺寸用真实 94 箱数据算得 6×4×4（96 格，空 2 格），截图见 F:\DSH工作区\analyze-naiku\cube_grid_layout.png。
+- **风险**：回滚依赖 	askkill + 覆盖 exe，若 exe 被占用/无写权限会失败（面板会显示 cmd 窗口刷过去，失败后仍停在旧版本，需手动重开）；版本备份每个约 126 MB，多版本会占空间，面板提供删除；ersions.json 是自定义约定文件，更新源没放就只有本地版本可用；方阵模式丢失真实坐标关系。
+
+### v0.21.3 定版：背包页（只读抓包快照）（2026-11-21）
+
+- **需求**：对标《奶块仓库中枢》的背包页，先做只读展示，不做内存读写。
+- **改动**：
+  - src\NkHub.cs：新增 BagSlot 模型与 Store.Bag/BagAt/BagHits，ag.json 落盘；Store.UpdateBag() 把「玩家面板 / 背包」容器报文转成背包快照（槽位、物品 ID、中文名、数量、耐久）。
+  - src\NkHub.cs（EmitContainer）：在丢弃玩家面板之前先判 LooksLikePlayerPanel(...) || (ContainerType == 0 && !hasCoord && slots.Count >= 8)，命中则写背包快照再 return；不写游戏、不发任何报文。
+  - src\NkHub.cs：GET /api/bag 返回件数/种类/最近时间/槽位明细。
+  - ui\index.html：导航新增「背包」页，loadBag()/renderBag() 渲染物品卡片（图标/名称/数量/槽位），支持按名称或 ID 过滤。
+  - 版本号  .21.2 → 0.21.3（Version、README、启动公告）。
+- **实测**：	ools\check-build.ps1 通过（前端自检 385 函数 / 390 id，双链 0 错误）；net8 出包后 /api/bag 返回空列表（本机未开面板，符合预期），/api/versions 返回当前版本与备份。
+- **风险**：判据是启发式（绑定精灵装备 / 无坐标且 ≥8 格），玩家面板以外的容器可能被误记成背包；只有打开角色面板/背包时才会刷新，不实时；只读，不代表游戏内真实库存（丢弃/存箱后要再开一次面板）。
+
+### v0.21.4：方阵贴合（视觉修正）（2026-11-21）
+
+- **需求**：v0.21.3 的整齐方阵块与块之间留 1.35 格空隙，看着还是一堆浮块，不满足"整体方形"。
+- **改动**：ui\index.html（cubePos()）gap = 1.35 → 1.02，方块几乎贴合，排成一整块；统计条仍显示 ×b×c 尺寸。版本号  .21.3 → 0.21.4。
+- **实测**：真实 26 箱数据在 3×3×3 方阵下排成一整块、颜色分档清晰（青少 / 金半满 / 红满），截图 F:\DSH工作区\analyze-naiku\cube_grid_tight.png；	ools\check-build.ps1 通过。
+- **风险**：贴合后内部方块只露顶/两个侧面，密集时靠颜色区分；大仓库（上百箱）方阵层数变多，需要拖拽旋转看背面。
+
+### v0.21.5 定版：背包兜底与诊断、浮窗全部物品、版本列表、方阵补齐（2026-11-21）
+
+- **需求**：实机反馈——背包页一直空（识别不到）、浮窗只有搜索没有全部物品、版本列表要和同类工具一致、方阵还有缺口、更新源已失效可删。
+- **根因**：① 背包判据依赖「绑定精灵装备 / 无坐标且 ≥8 格」，实际抓到的背包报文可能既不满足也没坐标，导致整段被丢且不留痕；② 浮窗 ?mini=1 空输入只显示提示；③ 版本面板是两张表 + 每行按钮，和"选版本再下载"的交互不一致；④ 方阵 ×b×c 大于箱子数，空格没画，看起来缺角。
+- **改动**：
+  - src\NkHub.cs（Capture）：新增 LastSlots/LastDur/LastAt/LastType/LastHasCoord/LastCoord 与 ContainerSamples（最近 30 条），在 EmitContainer 入口记录；新增 POST /api/bag/capture-last（用最近一次容器刷新背包）与 GET /api/diag/containers（容器诊断）。
+  - ui\index.html（背包页）：加「用最近一次容器更新」按钮与诊断行（时间/类型/有无坐标/格数/样本）。
+  - ui\index.html（浮窗）：空关键词时 loadAll() 拉 /api/rank?limit=150 列出全部物品（图标/名称/数量/箱子数/格数），点条目经 postMessage({type:'item'}) → 主窗口 switchTab('chest') 并 itemSearch()；NkHub.cs 加 Program.JumpToItemFromMini()。
+  - ui\index.html（版本管理）：改成单列可选中的版本表（版本/当前标记/时间/大小），底部「回滚所选版本 / 下载所选版本」按钮；loadVersions() 合并本地备份与可选远程 ersions.json。
+  - ui\index.html（设置）：移除「更新源」输入与「检查更新」按钮，checkUpdate() 去掉对已删按钮的引用（保留旧配置兼容）。
+  - ui\index.html（立方体）：方阵不足部分画暗色占位（ghost），命中/悬停跳过占位；统计条显示 补齐 N 空位。
+  - 版本号  .21.4 → 0.21.5。
+- **实测**：	ools\check-build.ps1 通过（前端自检 387 函数 / 393 id、双链 0 错误）；net8 出包后 /api/overview=0.21.5、/api/diag/containers 返回空表（本机未开容器）、/api/bag/capture-last 返回「还没抓到任何容器」的提示；?mini=1 无关键词时走 /api/rank 列表（真实 82 箱数据可用）。
+- **风险**：背包仍是「最近一次容器」口径，若最近开的是箱子，点按钮会把箱子当背包（诊断行会显示类型/坐标，可据此判断）；浮窗全部物品是箱子聚合结果，不代表身上背包；版本列表的远程部分依赖更新源里的 ersions.json（现已默认不配置）；方阵暗色占位会占用绘制数量，超大仓库（>500 箱）注意性能。
+
+### v0.21.6 定版：仓库视图改成外表面渲染（六面完整）（2026-11-21）
+
+- **需求**：方阵虽然补齐了空格，但右侧仍有"面片戳出来"、边角像被挖掉，六面看着不完整。
+- **根因**：逐方块画 + 按方块中心深度排序的画家算法，在方块紧贴的实心方阵上不成立——后层方块的面会被画到前层上面，形成外溢面片；而且内部面也画了，浪费且容易穿帮。
+- **改动**：ui\index.html（cubeDraw()）grid 排布改为**只画整个长方体的外表面**：把 a×b×c 的格子（真实箱 + 灰位补齐）当成实心体，逐格检查 6 个邻居，只有邻居为空的面向外才绘制；背对相机的面跳过。因为外表面属于凸多面体，不再需要深度排序，六面必然连续完整。空位颜色由 
+gb(58,64,78) 提亮到 
+gb(74,80,96)，与外表面齐平（是"空槽"不是"洞"）。
+eal 真实坐标模式仍保留逐方块画家算法。
+- **实测**：真实 26 箱（3×3×3、补齐 1 空位）渲染为完整长方体，顶面/正面/右侧面各 3×3 连续，无外溢面片；截图 F:\DSH工作区\analyze-naiku\cube_solid2.png；	ools\check-build.ps1 通过。
+- **风险**：外表面渲染下内部方块看不见（只影响观感，统计与悬浮提示仍按全部箱子算）；空位是"格子存在但没有箱子"，如果范围里箱子远多于/少于方阵，仍会出现灰块；
+eal 模式仍有稀疏与遮挡误差。
+
+### v0.21.7 定版：浮窗对齐同类工具（尺寸 + 半透明）（2026-11-21）
+
+- **需求**：浮窗要和同类工具"几乎一样的大小和透明度"——对方约 300 宽、半透（能看见后面的游戏），我方是 430×560 不透。
+- **改动**：
+  - src\NkHub.cs（MiniWindow）：默认尺寸 430×560 → 300×430、最小 260×320；标题条 30 → 26 高、标题字号 8.5pt、关闭按钮 26 宽；Opacity = 0.9（整窗 alpha，WebView2 内容一起透出游戏）。
+  - src\NkHub.cs（LoadBounds/SaveBounds）：miniwin.json 加 :2；旧版 430×560 的存档不再沿用尺寸（只作废尺寸、位置重置到屏幕右下），避免升级后还是老大小。
+  - src\NkHub.cs（WebMessageReceived）：新增 	ype=expand → 显示主窗口（注意此处在 MiniWindow 内，Capture 是 Control.Capture 属性，必须写 NkHub.Capture）。
+  - ui\index.html（mini 模式）：搜索框 30px、行高/内边距整体收紧，底栏改为「Esc 收起 · Ctrl+Shift+S」+「展开」按钮。
+  - 版本号  .21.6 → 0.21.7。
+- **实测**：	ools\check-build.ps1 通过（前端自检 387 函数 / 394 id、双链 0 错误）；net8 出包后启动 /api/overview=0.21.7，--mini 启动后浮窗实际尺寸 300×430、半透明可见背后窗口，底栏「展开」可把主窗口拉出来（截图见 F:\DSH工作区\analyze-naiku\mini_v217.png）。
+- **风险**：Form.Opacity 是整窗均匀透明，文字也会一起变淡（0.9 下仍可读，后续可加设置项）；半透明窗口在高 DPI 多屏下偶尔有重绘残影；固定尺寸不提供拖拽缩放（对方也没有）。
+
+### v0.21.8 定版：背包抓包修复 + 内存桥（默认关，只读探测）（2026-11-21）
+
+- **需求**：背包页一直空；内存注入要"默认关"。
+- **背包根因**：FlushStream() 里 if (!hp) return;——没有坐标的容器在进入 EmitContainer 之前就被丢掉了，而玩家面板/背包正是"没坐标"的那类报文，所以 0.21.5 那段兜底逻辑永远收不到数据。
+- **背包改动**：src\NkHub.cs（FlushStream）无坐标分支改为：RememberContainer(...) 记快照 + Store.UpdateBag(snapshot, dur) 直接当背包（≥3 格）；EmitContainer 里的重复记录块抽成 RememberContainer() 复用。
+- **内存桥（新）**：src\NkHub.cs 新增 MemProbe（OpenProcess/ReadProcessMemory/CloseHandle）：找 
+etcraft.exe、读模块基址/大小、按 4 MB 分块扫 . ?AVClient@@ 判断 RTTI 是否还在；**不读任何游戏数据**。设置项 memBridge 默认 alse，/api/settings、/api/settings/save、/api/memprobe/status 全套接通；设置里加「内存桥」开关（开启要确认风险）+「检测进程 / 模块」。
+- **核对结论**：《奶块仓库中枢 v1.5.19》解包（RC4 同密钥）后 gent.py 仍写死 SUPPORTED_EXE_SIG = '83000512:1793258726' # 8.9.1.1，RVA 表也没变；本机游戏是 83959304:1795097123（8.10），**版本对不上**，所以内存读取无法照搬，必须先标定 8.10。
+- **实测**：	ools\check-build.ps1 通过；出包后 /api/overview=0.21.8；打开内存桥后 /api/memprobe/status 找到 12 个 
+etcraft.exe，模块基址  x7FF630100000、大小 86.5 MB、RTTI Client = True、known=False；测完已把开关复位为关闭。
+- **风险**：内存桥即便只读也属于读进程内存，可能触发反作弊；背包自动识别依赖"没坐标"这一特征，若某段解析异常也可能被当成背包；内存读取仍是空白（缺 8.10 偏移）。
+
+### v0.21.9：内存桥定位 Client vtable；背包抓包自检通过（2026-11-21）
+
+- **需求**：内存桥从"只找到 RTTI 类名"推进到能量出客户端版本差多少；背包修复要有可复现的实测而不是"打开试试"。
+- **改动**：
+  - src\NkHub.cs（MemProbe）：新增 FindClientVtable()——模块内只读解析 MSVC RTTI：找 . ?AVClient@@ → 类型描述符（字符串前 16 字节）→ 在模块里找引用该 RVA 的 CompleteObjectLocator（校验 +20 处的自引用）→ 找指向 locator 的 vtable（+8）。返回 **Client vtable 的 RVA**，用于和 8.9.1.1 的  x193AF58 比对；只读模块内存，不读任何游戏数据、不调用游戏函数。为避免 12 开时每进程都扫 86 MB，只对第一个可读进程做完整定位。
+  - src\NkHub.cs（背包）：无坐标容器写背包的门槛 >= 3 → >= 2 格。
+  - src\NkHub.cs（SelfTest）：新增 ag-test——构造 StreamBuf（无坐标、2 条物品），反射调用私有 FlushStream()，走真实分支后断言 Store.Bag 有条目；测完把原背包还原并 SaveBag()，不污染用户数据。
+  - 版本号  .21.8 → 0.21.9。
+- **实测**：
+  - 	ools\check-build.ps1 通过（前端自检 391 函数 / 397 id、双链 0 错误）。
+  - uild\nkhub.exe --selftest → ag-test: 无坐标容器 → 背包 2 条 default:stone×64 OK、RESULT: OK。
+  - 真机（游戏 12 开）：打开内存桥后 /api/memprobe/status 报 Client vtable RVA = 0x19A0D28，而 8.9.1.1 是  x193AF58（差 0x65DD0）；known=false；测完开关已复位为关闭。
+- **风险**：vtable RVA 只是"位置差多少"的量化，不代表能直接推出 getInventory 等函数地址（函数表顺序未标定），所以仍不读游戏数据；背包自检是构造数据走真实函数，能证明分支正确，但真实报文若在更早的解析阶段就被丢弃仍可能抓不到（需要用户开一次背包配合诊断确认）。
+
+### v0.21.10：背包改判据（T0）+ 一键存取（实验）（2026-11-21）
+
+- **需求**：背包仍然读不到；要一键存取。
+- **背包根因（实测诊断）**：抓到的玩家面板/背包报文是 T0（ContainerType=0）但**带坐标**——箱子白名单只认 7/8/28，T0 会漏过去被当成箱子记进列表（所以箱子数从 82 涨到 111），我上一版的两个判据（绑定精灵装备 / 无坐标）都不命中。改：EmitContainer 里 ContainerType == 0 && slots.Count >= 2 判为背包；Store.UpdateBag 增加 10 秒内**按槽位合并**（背包分多段到达：装备栏 + 背包格）。
+- **一键存取（新）**：QuickMove（SendInput）：/api/quickmove/pos（取当前光标做标定）、/run（按 起点+间距+行列 逐格 Shift+点击）、/stop、/status；连点页新增「一键存取」面板：拾取背包/箱子起点、列/行/横距/纵距/间隔、一键存（背包→箱子）/ 一键取（箱子→背包）/ 停止。
+- **实测**：	ools\check-build.ps1 通过（前端自检 396 函数 / 410 id、双链 0 错误）；出包后 /api/overview=0.21.10、/api/quickmove/pos 返回光标 1508,694、/api/quickmove/status 正常；/api/bag 返回 count=5 total=85（之前那次打开的背包已落库）。
+- **风险**：① 一键存取是**真实鼠标输入**（SendInput），执行时接管鼠标 3 秒起，标定错会点错格，建议先用小网格/单行试；② 背包合并窗口 10 秒，若两段间隔过长只留最后一段；③ 历史被误记为箱子的 T0 条目仍留在箱子列表里（新增的不会再进），需要手动多选删除或后续做一次性清理；④ 内存读背包仍需 8.10 偏移。
+
+### v0.21.11：背包分片合并、浮窗去展开、上号小步轮询（2026-11-22）
+
+- **需求**：背包识别错误；浮窗「展开」是多余设计；一键上号对加载/显示慢的机型不友好。
+- **背包**：诊断显示玩家面板/背包报文是 T0 + 带坐标，且一次打开会来 **5 片左右**（每片 11~52 格）。原实现按槽号合并 → 分片互相覆盖。改为「10 秒窗口内**追加** + 重新连续编号」，多片合成一份完整背包；自检新增 ag-merge（两片 → 3 条 OK）。
+- **浮窗**：去掉底部「展开」按钮（点了只弹主窗口、浮窗不隐藏、无过渡，属于多余交互），底栏保留 Esc 收起 · Ctrl+Shift+S · Ctrl+Shift+C 搜索。
+- **上号**：加载页轮询 800→200ms、公告关闭 250→120ms、等登录框 300→120ms、切账号密码标签 450×3→150×12 且检测到就跳出、填账号/密码等待 200/500/400/300→100/200/150/120ms、登录后轮询 700→250ms。
+- **实测**：	ools\check-build.ps1 通过（396 函数 / 409 id、双链 0 错误）；--selftest → ag-test OK、ag-merge OK、RESULT: OK；出包回填 132,979,601 字节。
+- **风险**：背包分片合并只看 10 秒窗口，若两片间隔超过会只留后一片；上号提速后极端慢机型仍可能第一次没点到，但会立刻进入下一次轮询（不再整拍等待）；内存级「不开箱任意存取」仍未实现（缺 8.10 偏移）。
+
+### v0.21.13：内存桥读出背包（8.10 上验证成功）（2026-11-22）
+
+- **需求**：对方「立刻检测到」的本质是读内存；背包抓包分片不可靠。
+- **拆包结论（v1.5.23）**：_require_compat() 已是空实现（不再卡签名），BASE_RVA 与 gent.js 结构偏移未变；本机 8.10 的 exe 变大主要是资源，**Client 结构偏移仍然可用**，只是 vtable RVA 从 0x193AF58 变成 0x19A0D28——而对方本来就用 RTTI 动态定位 Client，所以照样能读。
+- **实现**（MemProbe，纯只读、不调用游戏函数、不写内存）：
+  - FindClientInstance()：先解析 RTTI 得到 Client vtable，再在可读内存里找指向该 vtable 的对象；
+  - ReadBag()：从 Client 逐 8 字节（0..0x2000）找背包容器指针 → ParseInv() 解析 
+ame/slots/begin/end/stride → 逐格读 itemId（std::string）与数量；
+  - 偏移缓存：第一次扫到后记住 Client 与背包偏移，后续读取 **0 秒**（实测 2.3s → 0s）；
+  - /api/membag 接口 + 背包页「从内存读取」按钮；内存桥开着时，打开背包页**自动走内存读取**。
+- **实测**：开启内存桥后 /api/membag 返回 ok=true, slots=80, items=23，读到的物品含「传说之戟Ⅳ阶 / 能量法杖 / 粉钻 ×98」等；三次调用耗时 2.3s / 0s / 0s；/api/bag 同时保留抓包合并结果（184 条）。
+- **风险**：内存读取虽然只读，但仍属读取进程内存，可能触发反作弊；偏移来自 8.9.1.1 标定，游戏代码段一变就可能读错（表现为读不到/物品名乱码，不会崩）；一键存取的**写入**（IMoveAction）尚未实现——那需要远程调用游戏函数，风险更高。
+
+### v0.21.18：内存一键取/存打通（8.10 实测可用）（2026-11-22）
+
+- **需求**：要像同类工具那样不开箱子、直接指定存取。
+- **根因（上一版崩溃）**：对方的版本判断是看**安装路径是否含 
+etcraft_m4399**，你的客户端装在 D:\4399奶块，被误判成官服 → 用了官服的发送函数地址  x3BA450 → 调进无关代码 → 客户端崩溃（已从 Windows 事件日志确认 netcraft.exe 8:21 崩溃；另外 8:04 的 frida-agent.dll 崩溃是对方工具自己）。
+- **离线核对**：写脚本直接解析 
+etcraft.exe 的 PE + MSVC RTTI 链，算出 Client vtable RVA =  x19A0D28（与运行时实测完全一致，验证算法），IMoveAction vtable RVA = ** x46CE828**——正好是对方 4399 分支的常量，说明本机是 4399 版。
+- **修复**：MemProbe.Move() 改为**按 RTTI 实测的 IMoveAction vtable 判断版本**（0x46CE828 → 4399 → send=0x3B9050；0x444FA00 → 官服 → 0x3BA450），不再按路径猜。
+- **实现**：远程调用（VirtualAllocEx + 写入 IMoveAction 0x140 结构 + shellcode 调 sendInventoryAction(controller, obj, 4) + CreateRemoteThread 等结果），返回 1 = 服务端受理；新增 AutoTake/AutoStore（自动找背包空槽 / 箱子空槽）与 /api/auto/take、/api/auto/store；背包页新增「一键取 / 一键存（内存）」面板（选箱子、槽位、数量）。
+- **实测**：槽0 传说之戟Ⅳ阶 → 槽40 返回 
+et=1，游戏存活，再读背包确认槽0 已空、槽40 有物品；反向 槽40 → 槽0 同样成功；/api/auto/take 返回 	oSlot=23 且动作受理。
+- **风险**：远程调用仍属注入行为，可能触发反作弊；参数/偏移错会崩客户端（写入开关默认关，需手动打开并二次确认）；自动找空格依赖抓包数据（箱子内容要先抓过一次）；物品移动由服务端校验距离，离箱子太远会被拒。
+
+### v0.21.19：一键取指定物品 / 自动存（内存动作批量版）（2026-11-22）
+
+- **需求**：继续把「不开箱存取」做顺手——按物品名取、背包一键存。
+- **改动**：
+  - MemProbe 抽出 ReadBagCore()（带 Client/背包偏移缓存），ReadBag() 与新增的 FreeBagSlot()、批量动作都复用它；FreeBagSlot() 从"只用缓存偏移"改成"缓存失效时自动重扫"。
+  - TakeItem(q, max)：按名字/ID 在箱子记录里匹配 → 逐堆 Move(count, ft=3 箱子坐标+槽, tt=1 背包空槽)，默认最多 5 组；返回每组的来源/目标槽/返回值。
+  - StoreAll(max)：遍历内存背包 → 优先存进**已有同类物品**的箱子（找空槽），没有再退到任意有空槽的箱子；默认最多 10 组，并在内存里维护已占槽避免重复。
+  - 接口：/api/auto/take-item、/api/auto/store-all；背包页「一键取/一键存」面板加「按物品」一行：关键词输入 + 「从箱子取出该物品」+「背包全部存入」。
+  - 版本号  .21.18 → 0.21.19。
+- **实测**：出包后 ersion=0.21.19、/api/membag 仍返回 23 格；/api/auto/take-item 用不存在的物品名测试 → 正确返回「箱子记录里没有匹配…」，游戏存活（未发送动作）。
+- **风险**：批量动作会连续发多条，服务端可能因频率/距离拒绝；StoreAll 的"同类箱子"依据是抓包记录，箱子内容过期会存错箱；自动找空槽用的容量来自箱子记录（抓不到容量时按格数估）。
+
+### v0.21.20：人物坐标/距离校验、取整箱、禁存标记（2026-11-22）
+
+- **需求**：继续对齐同类工具——安全（太远拒绝）、整箱取、标记"什么不该存"。
+- **改动**：
+  - MemProbe.ReadPlayerPos()：读 Client+0x668/0x66a/0x66c（s16），/api/mempos 暴露；ReachProblem() 在 AutoTake/AutoStore/TakeAll 前做距离校验（>12 格直接拒绝并提示，读不到坐标时不拦）。
+  - TakeAll(cx,cy,cz,max) + /api/auto/take-all：按箱子记录逐槽移到背包空槽（自动找空槽、最多 40 组）。
+  - 禁存标记：Store.NoAuto（
+oauto.json）+ /api/noauto、/api/noauto/toggle；StoreAll 自动跳过；背包页「整箱/禁存」行可填物品 ID 切换。
+  - 背包页「一键取/一键存」面板补「取整箱」「物品 ID + 切换不自动存」。
+  - 版本号  .21.19 → 0.21.20。
+- **实测**：
+  - /api/mempos → ok=true x=8680 y=-6 z=5194；
+  - /api/auto/take-all 对箱子 8686,-5,5191：2 个「雨之信戒指」从箱子槽 0/1 → 背包槽 23/24，两次都 
+et=1，游戏存活；再读背包确认槽 23/24 确实是这两枚戒指（背包 23 → 25 格）；
+  - /api/noauto/toggle 标记/取消 default:red_diamond 正常，StoreAll 会跳过。
+- **风险**：距离读的是客户端坐标（若偏移变可能读错，读不到时不拦截）；取整箱一次最多 40 组，连续动作可能被服务端限频；禁存只影响"自动存"，手动存不受限。
+
+### v0.21.21：取消「一键存取」（2026-11-22）
+
+- **需求**：用户认为一键存取做得太低下，要求取消。
+- **改动**：
+  - 前端：背包页「一键取 / 一键存（内存）」面板、连点页「一键存取」面板都设为 display:none（保留 id 避免前端自检报缺 id）；设置里的「允许内存写入」开关删除。
+  - 后端：MemProbe.WriteCancelled = true，Move/AutoTake/AutoStore/TakeItem/StoreAll/TakeAll 全部**首行短路**，返回 {cancelled:true, message:"一键存取已取消（v0.21.21）..."}；代码保留但不可达业务。
+  - 保留：内存**只读**读背包（/api/membag、背包页「从内存读取」）、人物坐标、抓包等全部读取能力。
+  - 版本号  .21.20 → 0.21.21。
+- **实测**：/api/invmove、/api/auto/take、/api/auto/store、/api/auto/take-item、/api/auto/store-all、/api/auto/take-all 六个接口全部返回 cancelled:true；出包页面里两个面板为 display:none，setMemWrite 已不存在；/api/overview = 0.21.21。
+- **风险**：代码里仍保留远程调用实现（仅短路，不执行）；如后续要彻底删代码可再做一次清理。
+### v0.21.22 定版：连点页下线，新增「风险层」全秒补丁（2026-11-25）
+
+- **需求**：用户要求把「连点」页彻底换成奶块全秒（内存补丁），页签改名「风险层」，打开先过风险确认。
+- **改动**：
+  - 前端：连点页（页面 / 取点弹窗 / 全部 ck* 逻辑）删除；新增 `#page-digboost`：风险确认面板（勾选后「已了解，继续」才可点）+ 功能面板（状态、进程、补丁项命中、开启/还原、实时刷新）。
+  - 后端：删除 `AutoClick` 类、`/api/clicker/*` 全部路由、settings 里的 clicker* 读写；新增 `DigBoost`（OpenProcess/EnumProcessModulesEx/Read·WriteProcessMemory/VirtualProtectEx）与 `/api/digboost/status|enable|disable`。
+  - 补丁：`0x4b6cc2` 分支 6 字节改 NOP + `0x1b7401c`、`0x44cd4d0`、`0x44cd4d8` 三处 0.3f → 0.0005f。
+  - 版本号 0.21.21 → 0.21.22。
+- **实测**：见交付说明（check-build.ps1 + 沙盒编译）。
+- **风险**：全秒为明显异常速率，服务端可能检测封号；仅内存改动，关游戏即恢复；NkHub 需保持管理员权限。
+
+### v0.21.23 定版：风险层每次进入都要重新确认（2026-11-25）
+
+- **需求**：用户要求风险确认不能只在首次出现，每次点开「风险层」都要提示。
+- **改动**：
+  - 前端：`loadDigBoost()` 改为每次进入都重置状态——取消勾选、禁用「已了解，继续」、显示风险面板、隐藏功能面板，并停掉状态轮询；确认后才恢复。
+  - 版本号 0.21.22 → 0.21.23。
+- **实测**：切到风险层 → 风险面板；勾选并继续 → 功能面板；切走再切回 → 又是风险面板且按钮为灰。
+- **风险**：无（纯前端交互）。
+
+### v0.21.24 定版：前端源码拆分 + 构建一致性门禁（2026-11-25）
+
+- **需求**：前端一直是 460KB 单文件、一个 `<script>` 近 6400 行，改一处要在里面翻半天；拆开但产物必须还是单文件（编译时内嵌 exe）。
+- **过程**：同批做过两版外壳改造（v0.21.24 窗口记忆/暗色标题栏/打开方式、v0.21.25 页签单开窗口/托盘挂机看板/共用 WebView2 环境），实测后判定对使用帮助不大，**整体撤销**，只保留下面这版前端拆分；外壳维持 v0.21.23 行为。
+- **改动**：
+  - `ui\src\skeleton.html`：HTML 骨架，脚本位置留 `@@NK_JS@@` 占位符。
+  - `ui\src\js\`：按原有 `/* ===== 分区 ===== */` 标记切成 13 个模块——`00-prelude` / `10-core` / `20-shell` / `30-search` / `40-account` / `50-chest` / `60-misc-settings` / `70-plugin` / `80-chat` / `90-box` / `91-settings` / `92-ui` / `99-init`。
+  - `tools\build-ui.ps1`：按文件名排序拼接、替换占位符，写出 `ui\index.html`；`-Check` 只比对不出包。纯 PowerShell，不引入 node，保住「无构建工具链」。
+  - `tools\ui-gate.ps1` 新增第 0 步一致性检查；`F:\DSH工作区\tools\check-build.ps1` 同步加同一道检查。
+  - `README.md` / `AGENTS.md` / `HANDOFF.md`：目录说明与「禁止手改 ui\index.html」。
+  - **修复**：`ui\index.html` 开头多出一段 25 行的旧「版本管理」弹窗结构（`DOCTYPE` 之前，`id="verModal"` 重复），已删除；正文里同名的旧表格版（v0.21.2，JS 已不引用）替换成现行列表版，弹窗 id 不再重复。
+  - 版本号 0.21.23 → 0.21.24。
+- **实测**：拆分后 `tools\build-ui.ps1` 重新生成与拆分前逐字节一致（458,622 字节）；`check-build.ps1` 双链 0 错误，前端自检通过；`build.bat net8` 出包后 `/api/overview` 返回 0.21.24，主界面、箱子页渲染无回归。门禁负向测试：往 `30-search.js` 末尾加一行后 `build-ui -Check` 退出码 1，还原后 0。
+- **风险**：`ui\index.html` 现在是生成物，手改会在下次 `build-ui` 时被覆盖（门禁会先拦住）；模块按分区切、未改逻辑，但后续新增代码若跨模块引用顶层 `const`，要注意文件名排序即拼接顺序。
+
+### v0.22.00 定版：整套换成瑞士格栅视觉，设置与更多重新分组
+
+- **视觉**：白底 / 黑字 / 信号红 / 灰，四色一套；字号 11 / 13 / 17 / 44 四档；去圆角、去阴影、去渐变。
+- **骨架**：左侧 176px 工作栏保留，页签改编号 01–08；主区页头换成 44px 大标题，随页签切换。
+- **底色**：新增纯黑底，入口只有一个——设置 → 外观 → 界面底；切换用整屏擦入/擦出（0.36s），存 localStorage。
+- **启动动画**：四条黑白带错峰退场 + 红色计数器 0→100 + 字标 + 1px 细线扫过，约 1.9s。
+- **全仓物品聚合**：卡片改成 1px 线格，hover 左侧红条。
+- **设置**：十行平铺 → 外观 / 运行 / 数据 / 其他四组，右侧 480px 整高面板。
+- **更多**：13 项平铺 → 数据 / 工具 / 界面 / 帮助四组，编号 01–13；宝石高亮从页头按钮挂进「界面」组。
+- **移除**：自定义背景图、列表不透明度（对应前端事件一并删除；后端 settings 字段保留，未删）。
+- **验证**：tools\check-build.ps1 全过（前端一致 / 凭据闸门 / 前端自检 392 函数 397 id / csc + net8 双链）。
+
+### v0.22.01 定版：修摘要数字粘线与窄窗适配
+
+- **修复**：`.stat` 左右内边距为 0，号码右端压在竖分隔线上、与下一列标签粘连；补 `18px` 内边距。
+- **修复**：摘要号码原来固定 44px（页头标题的尺寸），窄窗互相顶；改 `clamp(20px,1.75vw,28px)`，页头标题改 `clamp(26px,2.6vw,44px)`。
+- **修复**：窄窗不重排；新增 `≤1180px` 两列、`≤900px` 一列，页头 `flex-wrap`。
+- **修复**：白底数据色过浅（附魔 #e6c98a / 宝石 #9ec9f5 / 精灵 #f0a94c / 徽章 #bfdcfa），白底单独加深一档；二级文字 74%→82%，三级文字 #767676→#5F5F5F。
+- **修复**：「最近一次变动」原为 `rgba(0,0,0,.16)` 深色块，白底上是一块脏灰；改为左侧 2px 红条 + 细线，去底去边框。
+- **验证**：`check-build.ps1` 全过；`build.bat net8 F:\DSH工作区\nkbuild` 出包 `BUILD OK v0.22.01`。
+
+### v0.22.02 定版：账号编辑改右拉抽屉，原生控件跟随主题
+
+- **账号编辑**：`#accEditor` 从居中弹窗改右侧 560px 抽屉（复用设置面板的滑入与遮罩），字段两列，取消/保存固定在底部。
+- **原生控件渲染**：`html[data-theme]` 加 `color-scheme`，让 `<select>` 展开列表、`<datalist>` 联想层、滚动条跟随黑白底，不再固定为系统深色。
+- **下拉触发框**：去系统外观（`appearance:none`）+ 细下划线 + 自绘小三角，不再是灰底控件的观感。
+- **待办**：10 个原生 `<select>` 换成自绘下拉、22 处 `prompt/confirm` 换成自绘对话框——动的是业务控制流，单独一轮做。
+
+### v0.22.03 定版：箱子页原生输入框换成自绘对话框
+
+- 新增 `#nkAsk` 对话框 + `nkPrompt()` / `nkConfirm()` / `nkAsk()`，支持多行提示、预填、回车确认、Esc 取消。
+- 箱子页 5 处 `prompt/confirm` 全部替换：批量改名、登记仓库、标记颜色、批量删除、单箱删除。
+- 删除类确认按钮文案改为「删除」，避免和「确定」混淆。
+- 待办：`40-account.js` 2 处、`90-box.js` 8 处、`99-init.js` 4 处、`70-plugin.js` 2 处、`91-settings.js` 1 处尚未替换。
+
+### v0.22.04 定版：风险层按钮与说明排版
+
+- 风险层确认页两个按钮被全局 `width:100%` 撑成两条满宽横条 → `#dbGate .btn{width:auto;flex:0 0 auto;min-width:132px}`，回到左一个右一个。
+- 风险说明正文字号提到 `--d-fs3`（17px）、行距 1.85、列表缩进重排。
+- 红框标题在浅色底 2.24:1 不达标 → 浅色 `#A8000B`、深色 `#FF9A9A`，深色底框透明度降到 10%。
+
+### v0.22.05 定版：风险层两个按钮统一尺寸
+
+- `#dbContinue` 上内联的 `padding:0 22px` 把垂直内边距吃成 0，比左边矮 8px；已移除。
+- `#dbGate .btn` 固定 `156×40`、`inline-flex` 居中，两边不再一个宽一个窄。
+- 禁用态从「灰底黑字」改成淡墨底 + 灰字，和启用态只差填充深浅。
+
+### v0.22.06 定版：移除开发期调试钩子
+
+- 删掉 `92-ui.js` 里通过地址栏 hash 触发的 5 个排查入口（自动打开设置面板、切黑底、开账号抽屉、弹对话框、跳风险层）。
+- 界面与功能无变化；这版只为把调试代码从发布包里清掉。
+
+
+### v0.23.00 定版：数据止血 + 启动瘦身 + 命令面板 + 插件体系（2026-11-26）
+
+**需求**：v0.22 把界面收干净后，用户问「还能优化什么手感」——体检发现数据目录 4.57GB、启动全量解压 1 万张图标、抓包线程同步写日志、页面初始化链脆弱。
+
+**改动**：
+- 数据保留：`Versions.Prune(5)`（70-tools.cs）；dump 启动前按 ≤200MB / ≤10 份清理（50-capture.cs `PruneDumps`）；诊断包保留 3 个（40-store.cs）。
+- 原子写：`Store.AtomicWrite`（tmp → `File.Replace` + `.bak`，失败回退复制）+ `ReadJsonSafe`（坏文件隔离到 `quarantine\`、回退 `.bak`），替换 8 处 delete+move；settings / blockwords / phrases / noauto / feedback 同步。
+- 抓包：`_dump` 改有界队列 + 后台线程 `DumpLoop`（AutoFlush=false，200 行 flush）；十六进制明细只写给候选 / 定向 / 4001 / 5222 帧；`Loop` 外层 try/catch 并计数 `frameErrors`；IO 失败自动关日志；`/api/capture/status` 暴露 `dumpDropped / dumpError / frameErrors`。
+- 启动：`LoadStaticPack` 不再全量解压图标，只建 `_iconIndex` + `_iconAlias`；`IconGet` 按需解压 + 800 张 FIFO；`PackHas` 供存在性判断；`pack-data.ps1` 按 SHA256 去重并写 `_icon_dedup.json`（10,266 → 4,890 个文件，data.zip 64.9MB → 30.5MB）。
+- 构建闸门：exe 体积下限 100MB → 80MB（build.bat / publish.ps1 / README / AGENTS）。
+- 前端：`PAGES` 页面注册表 + goTab 统一 + 单页异常隔离；`#/tab?c=坐标&s=槽位` hash 路由与 `applyLocation`；命令面板（`15-palette.js`，Ctrl+K / 头部「搜索」/ `/` 聚焦 / Alt+1~8）；30 分钟内二次启动跳过开场；17 处原生 prompt/confirm 全部换 `nkAsk/nkConfirm`；`.aggCard / .catItem / #sideList .li` 加 `content-visibility`。
+- 扩展性：模块 zip 安装（20MB 上限、路径穿越校验、id 校验）；`events` 权限 + `PublishEvent` 后台转发；`UiPlugins`（`%APPDATA%\NkHub\plugins\<id>\`，sandbox iframe + postMessage 白名单 8 个只读接口）；`tools/gen-api-doc.ps1` 生成 `docs/API.md`（122 个接口）+ `docs/PLUGINS.md` + `docs/examples/hello-plugin`。
+
+**实测**：
+- `tools\check-build.ps1` 双链 0 错误；前端自检 426 函数 / 421 id。
+- `build.bat net8 F:\DSH工作区\nkbuild` 出包 **98,660,753 字节**（原 133,019,025），data.zip 30,529,514 字节。
+- 真机：`/api/overview` = 0.23.00；进程就绪 883ms；稳定后工作集 391MB / 私有 307MB（HANDOFF 里 net8 启动峰值是 596MB，口径不同，供参考）。
+- `/icon/fashionbag_10.png` 与别名 `fashionbag_11.png` 返回同字节（8502，MD5 相同）；抓包 running、packets>0、`dumpDropped=0`、`frameErrors=0`。
+- 数据目录 4,572.8MB → **677MB**：versions 30→5（3.74GB→569MB）、dump 34→11（792MB→70MB）。
+- 原子写：`POST /api/capture/save` 后 `captured.json.bak` 存在。
+- 插件：zip 安装进程模块成功、坏包返回「Central Directory corrupt」；界面插件安装 → `%APPDATA%\NkHub\plugins\hello` 出现 → `/api/plugins/ui/hello/panel.html` 200；卸载后目录消失。
+- 界面截图：`F:\DSH工作区\shots\nk-palette.png`（Ctrl+K 面板）、`nk-mod.png`（插件页）。
+
+**风险**：`File.Replace` 在少数网络盘/杀软下会失败，已回退为复制覆盖；图标按需解压首屏极少数图标可能晚一帧；插件安装不做签名校验，进程模块仍以当前用户权限运行，只装信任的包。
+### v0.23.01 定版：修复分帧抓包误删物品 / 统计不准 / 改名不刷新（2026-11-26）
+
+**问题**：用户反馈箱子越开物品越少、有的箱子只显示一个物品；改名后侧栏不刷新。
+
+**根因**：
+- `ImportToStore` 处理完本次观测后无条件删除“本次没见到”的槽位。抓包分帧时（一个箱子分多帧到达），后一帧只带部分槽位，会把前一帧的其它物品当成“被拿走”删掉。
+- `chest.itemEntries / slotCount` 直接取本次观测槽位数，部分帧会把“29 件”改写成“1 件”。
+- `/api/chest/update` 保存后没有广播 SSE，前端侧栏收不到改名事件。
+
+**改动**：
+- `src/50-capture.cs`：`fullObs` 判定提前到删除逻辑之前；只有完整观测（槽位数 ≥ 已有记录数）才删除消失槽位。
+- `src/50-capture.cs`：导入末尾按 `Store.Items` 实际记录数回填 `slotCount/itemEntries`；`changed`/`seen` 摘要移到回填之后生成。
+- `src/60-server.cs`：`/api/chest/update` 保存后广播 `chest_import`（带该箱摘要），前端立即重排侧栏、重拉当前明细。
+
+**验证**：
+- `check-build.ps1` 双链 0 错误。
+- 真机：恢复备份后 114 箱 / 4822 物品；工具箱 `8677,-5,5191` 保持 29 件物品，抓包运行 15 秒、用户实际开箱后仍为 29 件；`itemEntries` 合计 = 4822。
+- SSE 实测：改名后收到 `chest_import`，`data.changed[0].label` 为新名字，`slotCount:29 / itemEntries:29`。
+- 单箱视图截图：29 件物品完整显示（蓝钻镐、钓竿、钩爪枪等）。
+
+**风险**：部分帧保护会让“真的把箱子清空”不再自动删物品（已有空观测护栏），需要时手动删箱或重新完整开箱。
+### v0.23.02 定版：修复容量误判（海盗箱被当成 30 格储物箱）（2026-11-26）
+
+**问题**：用户反馈“很多不超过 30 格物品的海盗箱都识别成了最大 30 格的储物箱”。
+
+**根因**：
+- 实时抓包只在调试日志分支解析容器类型，正常路径 `ContainerType` 恒为 0，箱子 `capacity` 一直是 0。
+- 前端 `cubeCapacityOf` 在 `capacity=0` 时按占用格数反推：`used > 30 ? 150 : 30`，于是“只装了 ≤30 件的 150 格海盗箱”被算成 30 格储物箱。
+
+**改动**：
+- `src/50-capture.cs`：`StreamBuf` 增加 `CurType`；容器判定时解析 payload `0a len 08 type` 写入；`FlushStream` 传给 `EmitContainer`；`CapturedChest` 增加 `Capacity` 并按类型映射（7/8→30，28→150）；`ImportToStore` 用真实容量覆盖；`captured.json` 增存 `cap` 字段。
+- 存量数据：用 `warehouse.db` 的 `slot_count`（150/30）按坐标回填 99 个箱子；未匹配的 15 个等下次开箱自动补。
+- `src/70-tools.cs`：SelfTest 增加 `container-type` 合成帧自检。
+
+**验证**：
+- `check-build.ps1` 双链 0 错误。
+- `nkhub.exe --selftest`：`container-type: isContainer=True type=28  OK`；箱子摘要 `capacity:150`。
+- 数据：114 箱，capacity 分布 150×96 / 30×3 / 0×15；工具箱 `8677,-5,5191` 从 0 变 150。
+- 未匹配的 15 个箱子开一次箱后由实时解析补上（7/8→30，28→150）。
+
+**风险**：容器类型解析依赖报文 `0a len 08 type` 结构；若游戏更新改结构会回到 0（前端仍显示“按格数推算”），不影响物品数据。
+### v0.23.03 定版：界面版本自愈 + 修 checkUpdate 的 ReferenceError（2026-11-26）
+
+**问题**：程序更新后，已打开的页面仍跑旧 JS，改名/容量等修复看着“没生效”；前端启动约 4 秒后控制台报 `ReferenceError: ck is not defined`。
+
+**根因**：
+- `91-settings.js` 的 `checkUpdate` 在 `finally` 里引用早已删除的更新按钮变量 `ck`，每次自动检查必抛异常。
+- 页面没有版本校验，WebView2/浏览器缓存旧页面时不会自动加载新前端。
+
+**改动**：
+- 删除 `checkUpdate` 里失效的 `finally { if (ck) ... }`。
+- `99-init.js` 增加 `versionGuard()`：启动时读 `/api/overview` 的版本，与本页 localStorage 记录不一致时 `location.reload()` 一次；一致则只更新记录，不会循环。
+- 版本号 0.23.02 → 0.23.03，公告/README/HISTORY 同步。
+
+**验证**：
+- `check-build.ps1` 双链 0 错误。
+- 出包后 `/api/overview` = 0.23.03；页面首次加载写入版本，模拟旧版本记录后刷新可自动重载（代码路径断言）。
+- 箱子改名/容量广播在 0.23.02 已实测，本版只加前端自愈，不动数据。
+
+**风险**：`localStorage` 被禁用时版本自愈不生效（仍可手动 F5）；reload 只在版本号变化时触发一次。
+### v0.23.04 定版：修复“箱子被当背包丢弃、每个只剩一件”（2026-11-26）
+
+**问题**：删掉箱子数据重新抓包后，只有少数箱子能进列表，且每个箱子只记录 1 件物品。
+
+**根因**：`EmitContainer` 的背包判据用了全局 `ContainerType`（正常路径恒为 0）：
+`ctype==0 && slots.Count>=2` → 判为玩家背包 → `Store.UpdateBag` 后直接 return，不进箱子列表。
+于是所有 ≥2 格的箱子都被吞掉，只有恰好 1 格的容器能落库。
+
+**改动**：
+- `src/50-capture.cs`：`EmitContainer` 用本次报文的 `ctype`（7/8=储物箱，28=海盗箱）做分流；只有 `ctype==0` 且 ≥2 格才按背包处理。容量白名单同步用 `ctypeNow`。
+- 自检新增：`multi-slot-chest`（构造 3 格、类型 28 的流走真实 `FlushStream`，断言进 `Capture.Chests` 且有 3 格）。
+
+**验证**：
+- `check-build.ps1` 双链 0 错误。
+- `nkhub.exe --selftest`：`container-type: type=28 OK`、`multi-slot-chest: slots=3 OK`、`RESULT: OK`。
+- 修复后开箱：≥2 格箱子正常进列表，物品按槽位累积；背包仍只进背包页，不会污染箱子列表。
+
+**风险**：若游戏报文不再带容器类型（ctype=0），≥2 格容器仍会按背包处理；届时需要重新标定类型字段。
+### v0.23.05 定版：容器坐标锁定 + seen 刷新/时间修复（2026-11-26）
+
+**问题**：部分箱子坐标不对；开箱但物品没变化时界面不刷新；侧栏时间偶尔变空白。
+
+**根因**：
+- 物品归属用的是「最近一次坐标」。容器头之后如果再来一帧带其它坐标（玩家/方块），`CurX/Y/Z` 会被覆盖，物品就挂到错误坐标。
+- 前端 `seen` 事件只更新 `lastSeenMs`，把 `lastSeen` 置空；且只有 `changed` 才重拉当前明细，纯 `seen` 不刷新。
+
+**改动**：
+- `src/50-capture.cs`：`StreamBuf` 增加 `ContainerX/Y/Z + HasContainerPos`，识别到容器头时锁定坐标；`FlushStream` 优先用容器坐标，flush 后清标记。
+- `ui/src/js/10-core.js`：新增 `fmtSeen()`，`seen` 事件格式化回 `lastSeen`（不再清空）；正在看的箱子即使只有 `seen` 也 `requestChestItems()` 重拉明细。
+- 版本号 0.23.04 → 0.23.05，公告/README/HISTORY 同步。
+
+**验证**：
+- `check-build.ps1` 双链 0 错误。
+- 出包 `/api/overview` = 0.23.05。
+- 抓包实测：新开的海盗箱 `8667,-5,5205` 等记录 38 件物品，坐标与仓库数据一致；重复坐标 0 个。
+
+**风险**：容器头与物品跨帧且中间夹多个坐标时，仍以容器头为准（这是期望行为）；若某类报文不带容器头，会退回最近坐标。
+### v0.23.06 定版：真空箱清空旧物品（2026-11-26）
+
+**问题**：游戏里箱子已经空了，NkHub 仍显示旧物品；刷新时侧栏闪一下“刚刚”又恢复旧数据；空箱无法识别。
+
+**根因**：
+- v4.35 的护栏“0 件空观测不许清空已有物品”在类型未知的年代是防误删，但现在容器类型已能可靠解析，空箱被这层护栏永久保留旧数据。
+- 空观测被 `continue` 跳过，`lastSeen` 不更新、`seen` 也不带它；只有 `box_sync` 让前端闪一下，随后全量刷新回到旧数据。
+
+**改动**：
+- `src/50-capture.cs`：`Slots.Count==0 && itemEntries>0` 时，若 `c.Capacity>0`（确认 7/8/28 容器）→ 清空该坐标全部物品、统计归零、`changed=true` 走广播；类型未知才继续保留旧数据的护栏。
+
+**验证**：
+- `check-build.ps1` 双链 0 错误。
+- 出包 `/api/overview` = 0.23.06。
+- 空箱开一次后：物品清零、`lastSeen` 更新、侧栏显示“刚刚”，不再回弹旧数据。
+
+**风险**：若游戏发的空容器帧实际是“部分帧”（只带容器头不带物品），会把真箱子误清空；当前以「已解析到类型」为可信依据，若后续遇到误清空可加“连续两次空观测”再清。
+### v0.23.07 定版：去掉仓库区域归类与「登记为仓库」（2026-11-26）
+
+**需求**：用户不需要「全部仓库 / 未归仓」筛选，也不要「登记为仓库」按钮；两个坐标不同的同名箱子是旧仓库本地坐标与世界坐标重复，已删旧的那条。
+
+**改动**：
+- `ui/src/skeleton.html`：`#chestRegion` 下拉与 `#btnSelRegion` 按钮默认隐藏。
+- `ui/src/js/20-shell.js`：`renderChestRegionSelect` 不再生成选项；`routeSide` 不再显示下拉；`renderChestSide` 去掉 `.rgHead` 分组，改为平铺列表。
+- 数据侧已删除 7 个旧本地坐标箱子（538,-1,325 / 539,1,323 / 540,2,322 / 540,-2,327 / 540,3,325 / 541,1,327 / 544,0,322），并删除「院长的」区域登记。
+
+**验证**：
+- `check-build.ps1` 双链 0 错误。
+- 出包 `/api/overview` = 0.23.07；`/api/chests` 108 箱 / 4919 物品，小坐标箱子 0。
+- 左侧列表平铺，无区域分组/下拉。
+
+**风险**：`regions.json` 与后端接口保留但不再使用；以后要恢复归类只需把两处 display 改回来。
+### v0.23.08 定版：私域坐标显示换算（2026-11-26）
+
+**需求**：私域/家园里游戏显示 40,-6,26，NkHub 显示 8682,-5,5191，用户要求按游戏坐标显示。
+
+**改动**：
+- `ui/src/js/10-core.js`：新增 `coordOffset()` / `dispCoord()`，默认原点 (8642,1,5165)（由 8682,-5,5191 ↔ 40,-6,26 推出），存 localStorage。
+- 侧栏、单箱标题、立方体 tooltip、检索结果、命令面板、浮窗统一用 `dispCoord()` 显示；存储/匹配/深链仍是世界坐标。
+- 设置 → 数据 新增「私域原点」三个输入 + 保存；填 0,0,0 关闭换算。
+
+**验证**：
+- `check-build.ps1` 双链 0 错误。
+- 出包 `/api/overview` = 0.23.08。
+- 界面坐标 = 世界坐标 − 原点；搜索同时支持世界/显示坐标。
+
+**风险**：原点只对同一私域有效；换私域/换家园要改原点，否则显示坐标不对（存储不受影响）。
+### v0.23.09 定版：移除背包页与内存桥（2026-11-26）
+
+**需求**：删掉「背包」和「内存桥」功能，避免误用内存读写。
+
+**改动**：
+- `ui/src/skeleton.html`：删除 `page-bag` 整段（含隐藏的一键取/存面板）、导航「背包」按钮、设置「内存桥」开关与检测按钮、对应导航 CSS。
+- `ui/src/js/20-shell.js`：`PAGES` 移除 `bag`。
+- `ui/src/js/99-init.js`：绑定列表移除 `bag / membridge / quickmove / memmove`。
+- `ui/src/js/15-palette.js`：命令面板与 Alt 切页移除「背包」。
+- 后端接口与 `UpdateBag` 保留（不再有 UI 入口），避免改动抓包链路。
+
+**验证**：
+- `check-build.ps1` 双链 0 错误。
+- 出包 `/api/overview` = 0.23.09；页面无「背包」导航、设置无「内存桥」。
+
+**风险**：以后要恢复背包页需从 git/备份回滚 `skeleton.html` 与三处 JS；背包数据 `bag.json` 仍保留在 `%APPDATA%`。
+### v0.23.10 定版：修“箱子被当背包丢掉”与私域原点（2026-11-26）
+
+**问题**：删掉数据后重新开箱，只有极少数箱子进列表（1 箱）；仓库视图也几乎空；方块1 实际 42,-6,23，界面显示 40,-6,26。
+
+**根因**：
+- 大量容器帧解析不到类型（ctype=0），旧判据 `ctype==0 && slots>=2` 直接当背包 `return`，箱子被丢。诊断计数 `playerPanelSkipped=35` vs `containerFlags=9` 可证。
+- 私域原点之前用“玩家站位”的 40,-6,26 推导，和方块实际 42,-6,23 差 (2,0,-3)。
+
+**改动**：
+- `src/50-capture.cs`：`bagLike` 改为只有「无坐标且类型未知」才当背包；有坐标 + 容器头一律按箱子收。
+- `ui/src/js/10-core.js`：默认原点改为 `(8640,1,5168)`；设置提示同步。
+
+**验证**：
+- `check-build.ps1` 双链 0 错误；出包 `/api/overview` = 0.23.10。
+- 开箱后 `containerFlags` 增长、`playerPanelSkipped` 不再暴涨，箱子按坐标累积。
+
+**风险**：极少数“带坐标的玩家面板”可能被当箱子记录；有 `LooksLikePlayerPanel`（绑定精灵装备）兜底，必要时再收紧。
+**追加（同版 v0.23.10）**：背包/玩家面板功能彻底移除——EmitContainer 判为面板的容器直接丢弃，FlushStream 无坐标容器不再写背包，/api/bag/capture-last 返回“已移除”，自检改为断言“不再写背包”；bag.json 不再更新。
+### v0.23.11：空储物箱也登记显示（2026-11-26）
+
+**问题**：物品为 0 的储物箱不显示。
+
+**根因**：容器判定要求 `12 <len> 0a ...` 且 `plen >= 4`；空箱子可能直接发 `12 00`（payload 长度 0），被判成非容器，`FlushStream` 因 0 件直接返回，永远不登记。
+
+**改动**：`src/50-capture.cs` 容器判定接受 `plen == 0`；仍要求坐标合法，避免把聊天/方块更新误认成容器。空容器照常走 `EmitContainer` → 登记 0 件箱子 → 列表/仓库视图可见。
+
+**验证**：`check-build.ps1` 0 错误；出包 0.23.11；打开空箱子后 `/api/chests` 出现 `itemEntries=0` 的记录（旧数据里 `8681,-6,5192` 已实测存在）。
+### v0.23.12：私域本地小坐标不再减原点（2026-11-26）
+
+**问题**：空箱子已经登记（侧栏第一行），但坐标显示成 -8098,3,-4844；看起来像“没显示/记歪”。
+
+**根因**：报文里混着两种坐标——世界坐标(8xxx) 和私域本地坐标(5xx)。前端对所有坐标都减原点，5xx 的小坐标被减成负数。
+
+**改动**：`ui/src/js/10-core.js` 的 `dispCoord()`：x/z 都在 ±2000 内视为本地坐标，原样显示；其余仍按世界坐标减原点。
+
+**验证**：空箱 542,4,324 在侧栏/立方体显示为 542,4,324；8xxx 的箱子仍显示 42,-6,23 这类游戏坐标。
+### v0.23.13：仓库视图不再误删本地坐标的空箱子（2026-11-26）
+
+**问题**：空储物箱已进库（0 件），但仓库视图（立方体）里不显示；放个东西后因为坐标/占用变了才被看到。
+
+**根因**：`cubeBoxes()` 在网格模式也按「坐标中位数距离」剔除离群点。报文里混着世界坐标(8xxx)与私域本地坐标(5xx)，5xx 的空箱子离 8xxx 主群太远，被当离群点删掉。
+
+**改动**：网格模式（默认）坐标不参与布局，直接返回全部箱子，不再剔除；只有真实坐标模式才保留离群剔除（防止极远点撑爆取景）。
+
+**验证**：`check-build.ps1` 0 错误；出包 0.23.13；空箱 542,4,324 / 543,3,325 在网格视图正常画出。
+### v0.23.14：新开箱覆盖旧数据 + 空海盗箱同步清空（2026-11-26）
+
+**问题**：打开箱子后只保留旧数据，新观测（物品变少/清空）覆盖不了；空的海盗箱被过滤。
+
+**根因**：
+- `EmitContainer` 按槽位并集合并（v3.64 为跨帧补齐），只加不删，旧槽位永远留着。
+- `ImportToStore` 的 `fullObs` 用「本次格数 ≥ 旧格数」判断完整观测，物品变少时判成部分帧，不删除旧物品；空箱清空还要求 `Capacity>0`，容量未知的空箱被跳过。
+
+**改动**：
+- `StreamBuf.FullFrame`：容器头帧标记为完整快照；`EmitContainer` 距离上次观测 >1.5 秒视为新一次开箱，清空该箱旧槽位/附魔/宝石后再写入。
+- `CapturedChest.LastFull`：`ImportToStore` 的 `fullObs` 改为 `c.LastFull || 格数≥旧`；空箱清空条件加 `|| c.LastFull`。
+- 自检新增 `reopen-overwrite`：先 3 件、1.6 秒后重开只剩 1 件，断言缓存变 1 件（实测 OK）。
+
+**验证**：`check-build.ps1` 0 错误；`--selftest`：`reopen-overwrite: 3件→3 件，重开→1 件  OK`；出包 0.23.14。
+### v0.23.16：无类型帧按最大槽位推断 30/150 格（2026-11-26）
+
+**问题**：海盗箱（150 格）只装 1 件时显示成 30 格。
+
+**根因**：部分容器帧没有类型字节（ctype=0），容量无法确定；但同一帧里带空槽位记录，最大槽位号能到 134，足以判断是 150 格箱。
+
+**改动**：`ScanStreamItems` 记录本帧最大槽位（含空槽），`EmitContainer` 在 ctype=0 时按 maxSlot 推断：≥30 → 150 格；0..29 → 30 格。
+
+**验证**：`check-build.ps1` 0 错误；实测 `8676,2,5191` 帧含 134 个空槽，重开后容量应为 150。
+### v0.24.4：箱子内容识别判据回退到 11 月中旬版（2026-11-26）
+
+**问题**：v0.23.01 → v0.24.3 连续给箱子识别加补丁（分帧累积、完整快照覆盖、空槽记录、最大槽位推容量），实测反而更差：物品变少、只显示一件、串箱、容量判错，几种现象同时出现。
+
+**改动**：`src\50-capture.cs` 的识别判据整体回到 11-11（60MB 版，git e561f7c）的写法：
+- `ScanStreamItems`：容器头判据回到「`12 <len>` + payload 首字节 `0a`（旧客户端）/ `2c`（8.10 客户端），`plen=0` 仍算空容器」；不再 `AwaitMore` 跨帧等待；不再识别空槽记录（`IsEmptySlotRecord`）；不再记录 `MaxSlot`。
+- `FlushStream` / `FlushStreamIfIdle`：落库条件回到「有物品或带容器头」+ 空闲 120ms；`Feed` 回到「有物品就强制落库、否则按空闲」。去掉「只有带容器头/空槽帧才算容器帧」的限制。
+- `EmitContainer`：去掉「间隔 >1.5 秒清空旧槽位」的完整快照覆盖，恢复按坐标并集合并；容量只按容器类型（7/8=30，28=150），去掉按最大槽位推断。
+- **保留**：容器头坐标锁定（v0.23.05）、空箱登记（`12 00`）、货架识别与落库、世界号识别、聊天抓包。
+- 自检相应改写：`empty-slot-frame` / `reopen-union` / `empty-snapshot` 按回退后的语义断言。
+
+**验证**：`check-build.ps1` 双链 0 错误（csc 产物 2,140,672 字节；net8 0 警告 0 错误）。游戏内实测待用户开箱确认。
+
+
+### v0.24.5：删掉仓库视图与仓库区域（2026-11-26）
+
+**背景**：用户确认这两块不再需要，直接删，不做开关。
+
+**删除内容**：
+- 前端「仓库视图」：`chestTabs` 的页签、`#chestCubeView`（画布 + 真实坐标/整齐网格/镜像/重置视角）、`50-chest.js` 里 `CUBE` 全套（等距投影、拾取、tooltip、绘制、加载，约 430 行）、`skeleton.html` 的 `.cube*` 样式。
+- 前端「仓库区域」：`#btnSelRegion`、`#chestRegion` 下拉、`20-shell.js` 的 `loadRegions / renderChestRegionSelect / chestInRegion` 与列表筛选、`50-chest.js` 的区域登记与筛选绑定。
+- 后端仓库区域：`/api/regions`、`/api/regions/save`、`/api/regions/delete` 三个路由；`Store.Regions / RegionLock / LoadRegions / SaveRegions / RegionOf / NextRegionId`；`10-model.cs` 的 `Region / RegionTable`；`ChestSummary` 的 `regionId / regionName` 字段；自检里的 `regions:` 断言。
+
+**保留**：`regions.json` 数据文件不删（不再读取）；箱子/货架/聊天/抓包逻辑不受影响；v0.24.4 的箱子识别判据回退保持不变。
+
+**验证**：`check-build.ps1` 双链 0 错误；`--selftest` 全 OK；UI 由 `build-ui.ps1` 重生成（452,822 → 约 434k 字符）。
+
+
+### v0.25.0：箱子识别改成报文级整块解析（对齐「仓库管理中枢 v2.5」）（2026-11-26）
+
+**背景**：同一批箱子，v2.5 的库里有 146/133 件，NkHub 只有 122/94 件，还有串箱和旧数据不消失。
+
+**根因**（拿本机 dump 解出来的报文结构）：
+- 容器报文 msgid = `0x0234`（解密后第 3、4 字节 `91 A7`，`^0xA5` 即 `34 02`；v2.5 日志里的 “PID52” 就是 0x34）。
+- `body.f1` = 坐标 `{f1=cx, f2=cy, f3=cz}`；`body.f2` = 容器 payload，里面 `f1` = 内容子消息：`f1`=容量类型（28=150 格，7/8=30 格），`f2×N` = 槽位记录（`f1`=slot，`f2`=物品，空槽 `12 00`）。
+- 一条 150 格箱的报文约 1571 字节，会跨 TCP 段；旧的字节流扫描边扫边拼，半截就落库 → 丢物品、串坐标。
+
+**改动**（`src\50-capture.cs`）：
+- `Loop`：从 TCP 头取序号交给 `Feed`；`Feed` 按序号排序并丢弃重传段，乱序旧段直接丢，缺口则接受并按新段继续。
+- 新增 `ScanContainerMessages` / `ParseContainerMessage` / `ReadCoordMessage` / `ParseContainerPayload` / `ParseContainerContent` / `ParseSlotRecord` / `ScanElfInItem`：按 `[len^A5][len^A5][91 A7]` 切报文，整条收齐后解析坐标、容量、槽位、耐久、宝石、词条、精灵。
+- `EmitContainer` 新增 `snapshot` 参数：报文路径给的是完整快照，先清旧槽位再写；`CapturedChest.LastFull` 随之置真，`ImportToStore` 才能删掉已拿走的物品。
+- `FlushStream` 在 `ChestViaMessages`（默认开）时不再把旧字节流扫到的物品当箱子落库，只保留货架这一路，避免两条路径互相覆盖。
+- 自检新增 `msg-container`：按实报文结构构造 0x0234 报文，断言 slots=2 / 容量 150 / 第二条更少时整箱覆盖成 1 格；原有三条旧路径用例在测试期间临时关掉 `ChestViaMessages`。
+
+**验证**：`check-build.ps1` 双链 0 错误；`--selftest`：`msg-container: 第一条 slots=2 cap=150，覆盖后 slots=1  OK`，其余容器的用例 OK。真实游戏内条数待开箱核对（目标：与 v2.5 的 146/133 对齐）。
+
+
+### v0.25.1：修报文级箱子解析——槽位结构 + 类型白名单（2026-11-26）
+
+**现象**：0.25.0 抓到箱子（坐标能登记）但内容空白；放进去、拿出来的物品都不更新。
+
+**根因**：
+- 槽位记录结构认错：实报文是 `f1=slot, f2=itemId(明文), f3=数量, f5=耐久, f19=宝石`，代码却把 `f2` 当物品子消息再解一层 → 每一格解析失败被丢，整箱 0 件，自然也不会更新。
+- 容量白名单只认 7/8/28：实测 `8680,1,5197` 是 **type=22 的 30 格储物箱**（v2.5 库同坐标 slot_count=30、5 件，物品 id 逐条一致），这类箱子会被当背包整段丢弃。
+
+**改动**：
+- `ParseSlotRecord` 按真实结构重写（id 直接取 f2、数量 f3、耐久 f5、词条 f6、宝石 f19，空槽 f2 长度为 0）。
+- `EmitContainer` 去掉 7/8/28 白名单；容量映射改为 `28 → 150`，其余已知类型 `→ 30`。
+- 抓包状态新增 `msgContainers / msgSlots / msgWaiting` 三个计数，便于判断是报文没收齐还是槽位没解析。
+- 自检 `msg-container` 扩展：第一条 type=28 → cap 150 / 2 格，第二条 type=22 → cap 30 / 1 格（整箱覆盖）。
+
+**验证**：真实 dump 里唯一一条完整容器报文（`8680,1,5197`）修正后解析出 5 格，物品与 v2.5 库完全一致；`check-build.ps1` 双链 0 错误；`--selftest` 全 OK。
+
+
+### v0.25.2：修报文扫描卡死（丢段后整条流不再解析）+ 抓包计数（2026-11-27）
+
+**现象**：0.25.1 重开程序后，三箱（8682,-5,5191 / 8684,-5,5191 / 8686,-4,5191）开了也不更新；此前一次会话里 107 箱抓得好好的。
+
+**根因**：`ScanContainerMessages` 是在「整条报文收齐」后才解析，收不齐就 `return` 等下一段。150 格箱报文 4419 字节（1412×3+183），一旦最后 183 字节那段丢了或被序号去重丢掉，扫描位置就永久停在这条残缺报文上，**同一个流之后的报文全都不再解析**。dump 回放确认卡点：`位置=85762 声明长度=4419 已缓冲=89998`（正好差 183）。
+
+**改动**（`src\50-capture.cs`）：
+- `StreamBuf.GapAt`：出现 TCP 缺段时记录缓冲位置，并作废之前未收齐的报文（`MsgScan` 直接跳到队尾）。
+- `ScanContainerMessages`：起点在缺口之前的残缺报文直接跳过；报文长度上限从 60000 收到 30000（真实最大约 10KB）。
+- 看门狗：扫描位置落后缓冲区 >60KB 时强制跳到队尾，杜绝永久卡死。
+- 新增 `MsgContainers / MsgSlotTotal / MsgWaiting / MsgParseFail / MsgGapResets / MsgStallSkips`，接到 `/api/capture/status`（之前接到的是另一个同形状接口，界面上那份看不到）。
+
+**验证**：`check-build.ps1` 双链 0 错误；`--selftest` 全 OK；dump 回放复现了卡点，改后逻辑上不再阻塞。游戏内三箱复测待做。
+
+
+### v0.25.3：修「精灵装备箱被当玩家装备栏丢弃」+ 清理背包残留（2026-11-27）
+
+**现象**：0.25.2 抓到 6 条容器报文、716 个槽位，但三箱（8682/8684/8686）在箱子页里始终不出现；`/api/capture/status` 的 `playerPanelSkipped = 6`。
+
+**根因**：`EmitContainer` 里的 v0.11.4 启发式「精灵装备等级 ≥1 = 绑定玩家 = 玩家装备栏」，把装附魔精灵装备（`fairy_equip_*`）的真箱子整箱丢弃。这条规则原本是给旧字节流路径区分玩家面板用的，报文级路径已由 msgid 0x0234 + 坐标确认是容器，不该再套。
+
+**改动**：
+- `EmitContainer`：`LooksLikePlayerPanel` 只在 `snapshot=false`（旧字节流/货架路径）时生效。
+- 删除背包残留：`Store.Bag/BagAt/BagHits/BagLock/BagUpdatedAt`、`LoadBag/SaveBag/UpdateBag`、`BagSlot` 模型、`/api/bag`、`/api/bag/capture-last`、自检 `bag-disabled` 用例；`bag.json` 文件本身不动（只是不再读写）。
+- 自检第二箱改用 `default:fairy_equip_ring_02`，锁死「精灵装备箱必须被接受」。
+
+**验证**：`check-build.ps1` 双链 0 错误；`--selftest` 全 OK。设置项未改动（11 个键全部有代码读取，UI 开关齐全）。
+
+
+### v0.25.4：残缺容器报文兜底（大箱只显示一部分/空白）（2026-11-27）
+
+**现象**：8686 修好后能出 146 件，但 8682、8684 两箱在 0.25.3 里仍然不进库；抓包侧没有这两个坐标，说明整条报文没解析出来。
+
+**根因**：candidates 里两条报文头都在（`a86c…ec43` 3529 字节 / `b4e6…ea43` 4419 字节），但 `msgWaiting` 持续增长、`msgContainers` 不涨——解析器在等「整条收齐」才落库，最后一段 TCP 段一直没到（或到达前被丢弃），箱子就永远空白。这不是玩家背包/装备栏过滤（`playerPanelSkipped` 只涨了个位数，来自礼包类容器）。
+
+**改动**：
+- `ParseContainerMessageEx(..., partial: true)`：报文没收齐时按「已到齐的部分」解析，槽位记录不完整就停在那一条，已完整的槽位先按并集写库（不覆盖旧数据）；收齐后再用完整快照覆盖。
+- `ParseContainerPayload/Content` 增加 `partial` 参数：字段长度超出可用字节时截断到可用长度继续，而不是整条放弃。
+- `StreamBuf.PartialSig`：同一条残缺报文只补写一次，避免重复落库。
+- 诊断计数拆分：新增 `giftSkipped`（礼包类容器），与 `playerPanelSkipped`（玩家装备栏）分开；两个都接到 `/api/capture/status`。
+- 自检新增 `msg-partial`：把完整报文砍掉 20 字节再喂，断言已完整的 1 个槽位仍能落库。
+
+**验证**：`check-build.ps1` 双链 0 错误；`--selftest`：`msg-partial: 尾段缺失时 slots=1  OK`、`RESULT: OK`。
+
+
+### v0.25.5：报文级路径去掉「礼包丢弃」+ 类型缺失按储物箱收（2026-11-27）
+
+**现象**：0.25.4 抓到 11 条容器报文，`giftSkipped=11`、`playerPanelSkipped=0`，箱子里什么都进不去。
+
+**根因**：`EmitContainer` 的 v0.12.2 规则「槽位里出现 gift 类物品就整段丢弃」同样没区分新旧路径；报文级路径里导致 11/11 全丢。当前候选帧里并没有 `gift` 字样，属于旧规则在新链路上误伤。
+
+**改动**：
+- 礼包过滤只在 `snapshot=false`（旧字节流/货架路径）生效；报文级路径一律收。
+- 容量：`28 → 150`，其余类型 `→ 30`；类型缺失时也按 30 落库（不再因为没类型就不写容量）。
+- 兜底纠正：出现槽位号 ≥30 一律按 150 格海盗箱处理（30 格箱不可能有该槽位）。
+- 至此报文级路径不再做任何「按物品内容反推身份」的判断（玩家装备栏 / 礼包 / 容量白名单全部下线）。
+
+**验证**：`check-build.ps1` 双链 0 错误；`--selftest`：`msg-container`、`msg-partial` 均 OK。
+
+
+### v0.26.0：抓包域模块化（箱子/旧路径/货架/落库拆开）+ 模块守卫（2026-11-27）
+
+**背景**：几天内连续出现「修一个功能、坏另一个功能」——精灵装备箱被玩家面板规则丢、11 条报文被礼包规则丢。根因不是某条规则错，而是所有来源共用 `EmitContainer` 一个落库函数，里面叠了 5 套身份启发式。
+
+**改动**：
+- **落库入口按来源拆开**：`EmitChestSnapshot`（报文级，零启发式）、`EmitLegacyContainer` + `LegacyIdentityOk`（旧字节流，保留历史启发式）、`EmitShelf`（货架）；真实写入统一走 `EmitContainerCore`，其中不再有任何身份判断。
+- **文件拆分**（`Capture` 改为 partial）：`51-chest-msg.cs`（报文整块解析）、`52-chest-legacy.cs`（旧字节流）、`53-shelf.cs`（货架）、`54-emit.cs`（三个落库入口）；`50-capture.cs` 只留 socket/解密/重组/Feed/设置/日志/计数（3772 → 2656 行）。三处源文件清单（`NkHub.csproj`、`build\build.bat`、`tools\check-build.ps1`）已同步。
+- **模块守卫**：新增 `tools\module-guard.py` 并接进 `check-build.ps1` —— 报文模块出现 `LooksLikePlayerPanel / LegacyIdentityOk / Gift / ScanStreamItems / EmitShelf` 等标识符、旧路径调用报文解析、或同名方法被定义两次，构建直接失败。
+- **自检分模块**：新增 `shelf-parse`（价格字段识别）；报文级（`msg-container` / `msg-partial`）、旧路径（`multi-slot-chest` / `reopen-union` / `empty-snapshot`）各自独立。
+
+**验证**：`check-build.ps1` 模块守卫 PASS + 双链 0 错误；`--selftest` 全 OK；拆分前/后自检输出逐行比对，除新增 `shelf-parse` 外完全一致。
+
+
+### v0.26.0 清理：删 44 个无入口接口 + 文档与死码收口（2026-11-27）
+
+**背景**：一轮全量审计发现三类问题：① 44 个 API 前端从未调用、内部也无调用（实验性连点/快捷存取、内存探测、自动存仓、物品学习）；② 11 个死方法与 6 个残留备份文件；③ HANDOFF/README/AGENTS 的版本、体积、默认构建链、图标映射文件名与实测不符，`docs/API.md` 停在 119 个接口。
+
+**改动**：
+- **接口收敛**：删除 44 个无入口路由（`60-server.cs` 3049 → 2722 行），连同失去调用者的整类 `MemProbe`（831 行）、`QuickMove`（128 行）与死方法共约 1971 行；`BuildRoutes` 保留 77 个接口（含 `/api/m/`、`/api/modules`、`/api/plugins/ui/` 三个特殊路由）。
+- **死码清理**：删 `DurabilityLeft / RoundUpDur / EquipInfo / OpenUi / FindCoord / MergeItems / TryPosBefore / TryReadCoords / ForegroundNetcraftPid / HasGreenButton / FindPid / ReadResourceBySuffix / Dbl` 等零引用方法与 `if (false && ...)` 死分支；删除 `src\NkHub.cs.bak-before-nkagent`、`ui\index.html.bak-before-nkagent`、`ui\index.html.nkagent.js`、`selftest.txt`、`refresh-items.log`、`startup.log`、`docs\items.json`；零引用工具移入 `tools\legacy\`。
+- **可观测性**：221 处静默 `catch { }` 改为 `catch { Diag.Swallowed++; }`，新增 `Diag` 类，`/api/capture/status` 输出 `swallowed`。
+- **文档对齐**：HANDOFF 当前状态表/构建链/`_icon_map.json` 按实测更新；README 体积统一 94.1MB、接口数 77；AGENTS 版本与源码规模更新；`docs/API.md` 由新版 `gen-api-doc.ps1` 重新生成（支持 `if (path == …)` 与 `.xlsx` 后缀路由）；新增 `docs/DEBT.md`（注释覆盖率 49.4% + 无注释方法清单 + 结构性技术债）。
+- **编码统一**：源文件统一 UTF-8 带 BOM（`_BuildKey.cs` 为构建产物，除外）；`tools\lock-source.ps1` 改为自动收集 `src\*.cs`。
+
+**验证**：`check-build.ps1` 全绿（CRLF 预检 / 凭据闸门 PASS / 前端自检 PASS / 模块守卫 PASS / csc + net8 双链 0 错误）；清理后复检死方法 0、空 catch 0、孤儿注释 0；源码总行数 16372 → 14404。

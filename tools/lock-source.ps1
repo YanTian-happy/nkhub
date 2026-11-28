@@ -7,7 +7,8 @@ Add-Type -AssemblyName System.Security
 
 $src = Join-Path $Root 'src'
 # 只锁真正的源码；_BuildKey.cs 是构建产物，不入锁
-$targets = @('NkHub.cs', 'MiniSqlite.cs', 'PackCrypto.cs')
+# 源码拆成多个文件后改为自动收集；_BuildKey.cs 是构建产物，不入锁
+$targets = Get-ChildItem -LiteralPath $src -Filter '*.cs' -File | Where-Object { $_.Name -ne '_BuildKey.cs' } | ForEach-Object { $_.Name }
 $entropy = [Text.Encoding]::UTF8.GetBytes('NkHub.source.lock.v1')
 
 foreach ($name in $targets) {

@@ -182,9 +182,10 @@ Write-Host "      SDK   : $sdkLine"
 if (-not (Test-Path -LiteralPath $proj)) { Fail "缺少工程文件 $proj" }
 
 # 版本号以源码为唯一事实来源，注入到 exe 的文件版本里
-$verLine = Select-String -LiteralPath (Join-Path $Root 'src\NkHub.cs') -Pattern 'public const string Version\s*=\s*"([^"]+)"' |
+$verLine = Get-ChildItem -LiteralPath (Join-Path $Root 'src') -Filter '*.cs' |
+           ForEach-Object { Select-String -LiteralPath $_.FullName -Pattern 'public const string Version\s*=\s*"([^"]+)"' } |
            Select-Object -First 1
-if (-not $verLine) { Fail "没能从 src\NkHub.cs 里读到 Version 常量" }
+if (-not $verLine) { Fail "没能从 src\*.cs 里读到 Version 常量" }
 $ver = $verLine.Matches[0].Groups[1].Value
 $fileVer = "$ver.0"
 
@@ -201,6 +202,13 @@ if ($SkipGate) {
     & $py (Join-Path $Root 'tools\guard-credentials.py') --worktree
     if ($LASTEXITCODE -ne 0) { Fail "凭据闸门拦下了账号密码，未出包" }
 }
+
+# ---------- 3.5 模块边界守卫（抓包域拆分后：越界调用直接拦下） ----------
+$env:PYTHONIOENCODING = "utf-8"
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
+Write-Host "[2.5/7] 模块边界守卫（抓包域）..." -ForegroundColor Green
+& $py (Join-Path $Root 'tools\module-guard.py') --src (Join-Path $Root 'src')
+if ($LASTEXITCODE -ne 0) { Fail "模块边界被越界调用（见上方 [越界]/[重复]），未出包" }
 
 # ---------- 4. 前端自检 ----------
 if ($SkipGate) {
@@ -313,6 +321,10 @@ if ($NoReleaseCopy) {
     Copy-Item -LiteralPath $single -Destination $release -Force
     $newLen = (Get-Item -LiteralPath $release).Length
     Write-Host ("回填 build\nkhub.exe：{0:N0} → {1:N0} 字节" -f $oldLen, $newLen) -ForegroundColor Green
+    # v0.23.00：图标去重后 net8 单文件约 98.6MB；csc 旧链约 63.9MB，闸门下调到 80MB
+    if ($newLen -lt 83886080) {
+        Fail ("build\nkhub.exe 只有 {0:N0} 字节（<80MB），看起来不是 net8 自包含包" -f $newLen)
+    }
     Write-Host "下一步发版：powershell -NoProfile -ExecutionPolicy Bypass -File tools\publish.ps1 -Git -Notes `"v$ver`"" -ForegroundColor Green
 }
 Write-Host ""

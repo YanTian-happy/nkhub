@@ -4,17 +4,49 @@
 
 ---
 
+## 0. v0.26.0（2026-11-27）结构变更速查
+
+- **版本**：`src\30-net.cs` → `0.26.0`；exe 约 **94.1MB**（图标去重后，发版闸门已从 100MB 下调到 **80MB**）。
+- **接口收敛（v0.26）**：删掉 44 个「前端从未调用、也无内部调用」的 API（实验性连点/快捷存取、内存探测、自动存仓、物品学习等连带类）。现在 `BuildRoutes()` 里只剩前端真正在用的接口 + `/api/m/`、`/api/modules`、`/api/plugins/ui/` 三个特殊路由；加新接口前先确认前端或插件真的会调。
+- **文档对齐（v0.26）**：`docs/API.md` 由 `tools/gen-api-doc.ps1` 重新生成（支持 `if (path == …)` 分支与 `.xlsx` 后缀路由）；HANDOFF/README/AGENTS 的体积、版本、默认构建链已按实测更新。
+- **数据目录**：`%APPDATA%\NkHub\data` 4.57GB → 677MB。`versions\` 只留最近 5 个，`dump\` 总共 ≤10 份 / ≤200MB，`diagnose\` 留 3 个；坏存档隔离到 `quarantine\`。
+- **落盘**：统一 `Store.AtomicWrite(path, text)`（tmp → `File.Replace` + `.bak`）；读 JSON 用 `Store.ReadJsonSafe<T>`（坏则回退 `.bak`）。新增存档不要再手写 delete+move。
+- **抓包日志**：`_dump` 是后台队列（`DumpLoop`），接收线程只入队；十六进制只写候选/定向/4001/5222 帧；`Loop` 外层有 try/catch，异常计数在 `/api/capture/status` 的 `frameErrors / dumpDropped / dumpError`。
+- **图标**：`Program.LoadStaticPack` 只建索引；`IconGet` 按需解压（FIFO 800 张）；包内同名内容已由 `tools\pack-data.ps1` 去重，映射在 **`_icon_map.json`**（不是 `_icon_dedup.json`）。`PackGet("icons/...")` 仍然可用，判断存在性用 `PackHas`。
+- **前端**：页面在 `20-shell.js` 的 `PAGES` 注册；切页统一走 `goTab`；hash 路由 `#/tab?c=坐标&s=槽位`。新增页 = `PAGES` 一项 + `#page-<id>` + 导航按钮。命令面板在 `15-palette.js`（Ctrl+K）。
+- **扩展**：进程模块 `%APPDATA%\NkHub\modules\<id>\`（zip 安装、`permissions:["events"]` 可收推送）；界面插件 `%APPDATA%\NkHub\plugins\<id>\`（sandbox iframe + postMessage 白名单）。规范见 `docs\PLUGINS.md`。
+- **接口文档**：`docs\API.md` 由 `tools\gen-api-doc.ps1` 从 `BuildRoutes()` 生成，加路由后重跑一次。
+- **新会话验证顺序**：`tools\check-build.ps1` → `build.bat net8 F:\DSH工作区\nkbuild` → 起 exe 查 `/api/overview`、`/icon/*`、`/api/capture/status`。
+
+## 0.4 启动画面（2026-11-29）
+
+- **两段式**：进程起来到网页首帧之间由 `src\80-window.cs` 的原生 `SplashForm` 画（黑底 / 红色百分比 / 阶段文案），
+  网页里的 `#splash` 接住「页面初始化到可操作」；原生画面在 `NkWindow.PageReady`（WebView2 `NavigationCompleted`）时关闭。
+- **不再有假进度**：页面启动画面的百分比与阶段文案由 `ui\src\js\99-init.js` 的 `bootStage()` 按 `init()` 真实步骤推进，
+  `init()` 完成后（最少展示 550ms）才播放揭露动画。`--splash-test` 可单独查看原生启动画面（不读数据、不起服务）。
+- **顺序坑**：`Application.SetUnhandledExceptionMode` / `EnableVisualStyles` / `SetCompatibleTextRenderingDefault`
+  必须在建启动画面之前调用，不能再放在 `RunServer()` 里，否则报「一旦在...创建了任何控件，则线程异常模式将不能再有任何更改」。
+
+## 0.5 注释与技术债（2026-11-27）
+
+- 每个 `public` 方法必须有 `/// <summary>`（做什么 / 谁调用 / 返回什么）；每个源文件第一行写职责 `// NkHub · xxx`。
+- 当前覆盖率与「无注释方法清单」见 [`docs\DEBT.md`](docs/DEBT.md)：172 个 public 方法里 85 个有注释（49.4%），新增方法必须写。
+- **静默异常**：`catch { }` 已统一成 `catch { Diag.Swallowed++; }`，累计数在 `/api/capture/status` 的 `swallowed` 字段；排障先看这个数。
+- **新增接口**：必须同时出现在 `docs\API.md`（重跑 `tools\gen-api-doc.ps1`）；前端和插件都不调的路由不要加。
+
+---
+
 ## 一、当前状态（已核实）
 
 | 项 | 值 |
 |---|---|
-| 版本 | **v0.13.0**（`src/NkHub.cs` `public const string Version = "0.13.0";`） |
+| 版本 | **v0.26.0**（常量在 `src\30-net.cs` 的 `Online.Version`） |
 | 版本规则 | MAJOR.MINOR.PATCH.SUB：小更新 `.00.01`、大更新 `.01.00`、大版本 `+1.00.00`（v4.37 之前的四段版本为历史记录，不再沿用） |
-| 本地 exe | `F:\奶块中枢\build\nkhub.exe`（63.6 MB） |
-| 发布 exe | `docs/nkhub.exe`，sha256 前缀 `fbded988e11b8ea02c19c465beccac56` |
-| 手机 APK | `docs/nkhub-mobile.apk`（11.1 MB，独立版） |
-| GitHub | `YanTian-happy/NKhub` 已推送到 `main`（HEAD 含 v4.17） |
-| Gitee 镜像 | `YanT114514/nkhub` **仍是 3.45，未同步** |
+| 本地 exe | `F:\奶块中枢\build\nkhub.exe`（**94.05 MB**，2026-11-27 构建，net8 自包含 + 图标去重；csc 链约 63.9 MB，只用于回退） |
+| 发布 exe | `docs/nkhub.exe` **仍是 12.33 MB 的 v0.10.01（2026-11-09）**，未随本地更新；发版前必须重跑 `tools\publish.ps1` |
+| 手机 APK | `docs/nkhub-mobile.apk`（11.14 MB，独立版） |
+| GitHub | `YanTian-happy/NKhub`（网络状态未核实，以 `git log` 为准） |
+| Gitee 镜像 | `YanT114514/nkhub` 历史记录是 3.45，是否同步未核实 |
 | 运行中的实例 | 通常是从 `build\nkhub.exe` 启动的，改动后要先杀进程再编译 |
 
 ---
@@ -23,14 +55,26 @@
 
 ```
 F:\奶块中枢\
-  src\NkHub.cs          主程序（约 11 800 行：Store/Net/Online/Capture/ChatTail/Server/Modules/Program）
+  src\NkHub.cs          启动入口（约 670 行，只剩 Program：窗口/托盘/服务器拉起）
+  src\10-model.cs       数据模型 DTO（Account/Chest/宝石/传说/魔灵）
+  src\20-xlsx.cs        极简 XLSX 读取器 + 生成器
+  src\30-net.cs         出站网络 Net + 在线功能 Online（Version 常量在这里）
+  src\40-store.cs       数据仓库 Store（JSON 落盘 / 账号 / 货架 / 村庄 / 世界号 / 背包）
+  src\45-catalog.cs     数据总览与图鉴 Catalog
+  src\50-capture.cs     抓包引擎 Capture
+  src\55-chat.cs        聊天日志实时跟踪 ChatTail
+  src\60-server.cs      HTTP 服务 Server（本地 API / SSE / 静态资源）
+  src\65-modules.cs     模块宿主 Modules
+  src\70-tools.cs       版本备份 / 自检 / 强化 / 学习 / 表格导出 / Diag 静默异常计数
+  src\80-window.cs      悬浮窗 / 托盘窗口 / 热键
   src\MiniSqlite.cs     独立 SQLite 读取器
   src\PackCrypto.cs     内嵌资源 AES 解密（构建时加密）
   src\JsonCompat.cs     .NET 8 下顶替 JavaScriptSerializer（#if NET8_0_OR_GREATER）
-  ui\index.html         整个前端（约 4500 行，内联 JS）
+  ui\src\               前端源码（skeleton.html + js\ 14 个模块，按文件名顺序拼接）
+  ui\index.html         生成物：整个前端拼成单文件（**不要手改**，改 ui\src 后跑 tools\build-ui.ps1）
   lib\                  WebView2 三个 DLL（csc 链编译时塞进 exe；dotnet 链走 NuGet 包）
   NkHub.csproj          .NET 8 工程（SDK 风格，只编现有源码，不做裁剪）
-  build\build.bat       构建脚本（默认 csc / .NET Framework 4.8；`build.bat net8` 走 dotnet 8）
+  build\build.bat       构建脚本（**默认 net8**；`build.bat csc` 才是 .NET Framework 4.8 旧链）
   build\publish.ps1     .NET 8 出包（解锁→闸门→自检→打资源→加密→dotnet publish→回填 build\nkhub.exe）
   build\data\           图标 1751 张 + 物品字典 JSON（打包进 exe）
   tools\                ui-gate.ps1 / ui-check.js / ui-lint.py / pack-data.ps1 / publish.ps1 / build-apk.sh
@@ -130,10 +174,11 @@ Token 权限：classic 勾 `repo` 即可；fine-grained 必须给 **Contents: Re
   按装备 T 级与戒指档解析；文本里 `；注：` 之后的部分在界面上单独一行
 - T 级标签从 itemId 取：`(?:^|[:_])t(\d+)(?=[:_]|$)`（`weaponry:w_t8_head` 与 `weaponry:t7_ring` 都认）
 
-### 货架 vs 仓库（v4.27 → v4.33：货架已做到「不记录」）
+### 货架 vs 仓库（v4.27 → v4.33 丢弃 → v0.18.0 恢复为独立「货架」页）
 
-> 结论先行：**货架不再进箱子列表，也不写 captured.json**；空箱子（0 件）现在会记录。
-> 判别信号不是方块 id，而是**商品记录里的价格物品字段**。
+> 结论先行：**v0.18.0 起货架进独立页面（`shelves.json`），不进箱子列表、不写 `captured.json`**；空箱子（0 件）照常记录。
+> 判别信号不是方块 id，而是**商品记录里的价格物品字段**（field15 + field16 = 售价物品/数量）。
+> v0.18.0 之前的段落保留作为踩坑记录，其中「直接丢弃」的说法已作废。
 
 - **三种容器容量（用户 2026-11-09 更正）**：
   | 容量 | 是什么 | 要不要收录 |
@@ -202,10 +247,22 @@ Token 权限：classic 勾 `repo` 即可；fine-grained 必须给 **Contents: Re
   - 判定条件：坐标合理（|y|≤400、x/z 1~20000）+ 紧跟 `12 <len>` 且 payload 首字节 `0x0A`
   - 注意：早前版本空观测会把有物品的箱子清零，v4.36 已加护栏（`c.Slots.Count==0 && chest.itemEntries>0` 跳过）
 
+### 货架的正式实现（v0.18.0）
 
-
-
-
+- **数据**：`Store.Shelves`（`%APPDATA%\NkHub\data\shelves.json`，按坐标唯一，记录里带 `world`）。
+- **解析**：`ParseOneItem` 在商品记录内部读 field15（`7a <len> "<id>"` 售价物品）与 field16（`80 01 <n>` 售价数量），存进 `StreamBuf.ShelfItems`；`FlushStream` 认出货架后调 `EmitShelf()`，**不再 return 丢弃**。
+  - 实测样本：`default:t8_gemstone_ore_02 × 12` 售价 `80 01 14`（20 蓝钻）；`manship_book × 4` 售价 `80 01 39`（57 蓝钻）。
+  - ⚠️ 未确认：field16 是整格总价还是每件单价，需要真机开一次货架对照游戏界面。
+- **世界号（v0.20 / v0.20.1）**：货架报文（msgid `0x0252`）本身不带世界号；抓包时从两个下行明文报文识别**内部世界 ID** 后写进 `Capture.CurrentWorldId`，`EmitShelf` 落库时带上：
+  - `0x0202 s2c_server_ready`（进/切世界必发，31 字节，body field4 = world_id；解密后签名 `A5 BA A7 A7 08`）；
+  - `0x0215 s2c_block_data_batch`（区块更新时发，body field2 = world_id；解密后签名 `?? ?? B0 A7 0A`）。
+  - ⚠️ 这个 ID **不是**游戏里显示的「世界几」：实测同一区服（无尽之海 zone 8）内部 ID 14 = 游戏显示世界 8、内部 ID 27 = 游戏显示世界 19；官方 `village_contribute` 返回的 `worldid` 也是内部 ID；切世界前后的明文小包全翻过，没有第二个世界号字段（很可能来自世界列表，走 HTTPS/加密报文）。
+  - 因此 v0.20.1 加了对照表 `worldmap.json`（`Store.WorldNos`，`worldId → number`）：界面第一次遇到未登记的世界 ID 时卡片上显示「世界ID 27 · 登记世界号」，用户填一次游戏显示号即换算；接口 `GET /api/worldmap`、`POST /api/worldmap/set`。**没有按区服区分**，跨区服同 ID 会串，当前按单区服使用。
+  - 本地村庄表（`VillageRec` / `Store.Villages` / `LoadVillages` / `MatchVillage` / `/api/villages*`）已整段删除；`/api/village`（官方玩家村庄查询）保留。
+  - 局限：抓包在进世界之后才启动时，要等 `0x0215` 或一次切世界才有内部 ID，期间货架记 `world=0`（界面显示「世界未知」），不会回填。
+- **接口**：`/api/shelves`（列表 + q 搜索 + stats：shelves/items/sale/sold，返回 world 与附魔/耐久/宝石字段，与 `/api/chest/items` 同形）、`/api/shelves/delete`。
+- **界面**：导航「货架」页，商品**平铺卡片**（不分组、不合并），每张卡片常显 世界/坐标/槽位 + 售价 + 在售/已售出 + 属性行；SSE `shelf_sync` 事件驱动实时刷新（6 秒轮询留作断线兜底）。
+- **离线验证**：`build-test\shelftest`（反射调 `Capture.Feed` 喂 dump 里抽出的 `0x0202/0x0215` 帧，断言世界号 14/27/24/53；再喂 `sample*.hex` 断言商品/售价/坐标，且货架带 `world`）。
 
 ### 参考资料存档（v4.27）
 
@@ -465,3 +522,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build\publish.ps1 -WorkRoot 
 
 切换条件（满足任一再切）：出现只能靠 .NET 8 实现的功能；或 `PublishTrimmed` + 全链路回归把包体/内存差距抹平。
 net8 包样张留在 `F:\DSH工作区\work\nkhub-net8-v0.17.0.exe`（126.7 MiB），真机验证界面/18800 端口时直接双击这个。
+
+**更新（2026-11-15，v0.18.0）：本地主线改用 net8 出包。** 用户要求本地跑新框架，`build\publish.ps1` 已重出
+`dist\nkhub.exe` 132,837,775 字节并回填 `build\nkhub.exe`（v0.18.0，含货架页）。
+注意：**不要再随手跑不带参数的 `build\build.bat`** —— 它是 csc 链，会把 `build\nkhub.exe` 盖回 63.7 MB。本地出包用
+`build.bat net8`（或 `publish.ps1 -WorkRoot <可写目录>`）；只想留 dist 不覆盖本地 exe 就加 `-NoReleaseCopy`。

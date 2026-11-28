@@ -54,8 +54,10 @@ if (-not (Test-Path $Exe)) {
 }
 
 if (-not $Version) {
-    $cs = Join-Path $root "src\NkHub.cs"
-    $m = Select-String -Path $cs -Pattern 'public const string Version = "([0-9.]+)"' | Select-Object -First 1
+    # v0.21.24 起源码拆成多个文件，版本常量可能不在 NkHub.cs 里，扫全 src
+    $m = Get-ChildItem -LiteralPath (Join-Path $root 'src') -Filter '*.cs' |
+         ForEach-Object { Select-String -LiteralPath $_.FullName -Pattern 'public const string Version = "([0-9.]+)"' } |
+         Select-Object -First 1
     if ($m) { $Version = $m.Matches[0].Groups[1].Value } else { $Version = "0.0" }
 }
 if (-not $Notes) { $Notes = "NkHub v$Version" }

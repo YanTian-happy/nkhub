@@ -1,6 +1,6 @@
 # 奶块中枢 NkHub
 
-> **程序当前版本：v0.17.0** · 本 README 与程序版本保持同步
+> **程序当前版本：v0.26.0** · 本 README 与程序版本保持同步
 >
 > 版本规则：小更新 `.00.01`、大更新 `.01.00`、大版本 `+1.00.00`（MAJOR.MINOR.PATCH.SUB）
 > 接手开发请先读 [`HANDOFF.md`](HANDOFF.md)（项目结构、构建、铁律、踩坑清单）。
@@ -53,7 +53,17 @@
 | **搜索箱子内容** | 搜物品名、宝石词条（如 `锋矢5`）、附魔名，结果显示在哪个箱子 |
 | 检索结果 | 点条目直接跳到对应箱子和槽位 |
 | 编辑模式 | 点整行多选 → 批量改名 / 标色 / 删除 |
-| 自动过滤 | **杂货架不入库**（按商品价格字段识别）；空箱子照常记录 |
+| 自动过滤 | **杂货架不进箱子列表**（按商品价格字段识别，单独记到「货架」页） |
+| 空箱子 | 照常记录（0 件也显示一条） |
+
+### 3.5 货架（v0.18.0 / v0.20）
+| 能力 | 说明 |
+|---|---|
+| 商品与售价 | 开一次杂货架就记录每格商品、数量、售价物品与售价数量（如「× 99 蓝钻块」） |
+| 世界与坐标 | 每个商品直接显示所在世界、坐标与槽位；报文里只有内部世界 ID，游戏显示的世界号第一次遇到时点「登记世界号」填一次，之后自动换算 |
+| 具体属性 | 装备类商品带附魔 / 耐久 / 宝石等属性，和箱子明细同一套解析 |
+| 在售状态 | 在售 / 已售出（报文状态位），顶部可按状态筛选 |
+| 实时刷新 | 抓包时货架落库立刻推送刷新，和箱子内容一样实时 |
 
 ### 4. 聊天分析
 - 三种来源：日志实时跟踪 / 日志一次性 / 应用内采集
@@ -80,14 +90,19 @@
 
 ```
 %APPDATA%\NkHub\data\
-  accounts.json   账号（密码 AES 加密）
-  chests.json     箱子与物品记录
+  accounts.json   账号（密码 DPAPI/AES 加密）
+  chests.json     箱子与物品记录（另存一份 .bak）
   captured.json   抓包解析结果
-  dump\           抓包原始日志（可删）
+  dump\           抓包原始日志（可删；启动时按 ≤200MB / ≤10 份自动清理）
+  versions\       本地版本备份（保留最近 5 个）
+  diagnose\       诊断包（保留最近 3 个）
+  quarantine\     损坏后隔离的旧存档
   settings.json   设置
 ```
 
-- 换电脑只需拷贝这个目录
+- 进程模块：`%APPDATA%\NkHub\modules\<id>\`
+- 界面插件：`%APPDATA%\NkHub\plugins\<id>\`（`plugin.json` + `panel.html`；扩展规范见 [`docs/PLUGINS.md`](docs/PLUGINS.md)）
+- 换电脑只需拷贝 `data\` 和这两个扩展目录
 - exe 里**不包含**任何用户数据，可以直接分发给别人
 
 ---
@@ -95,20 +110,29 @@
 ## 开发与构建
 
 ```powershell
-# 编译（含 UI 校验门禁，失败会中止）
+# 改完前端：把 ui\src 拼回单文件（纯 PowerShell，不需要 node）
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-ui.ps1
+
+# 发版（默认就是 .NET 8 链，产物 build\nkhub.exe 约 94.1MB）
 Get-Process nkhub | Where-Object { $_.Path -like '*build*' } | Stop-Process -Force
 & cmd /c 'F:\奶块中枢\build\build.bat'
 
-# .NET 8 链（同一份源码，产物同样是 build\nkhub.exe）
-& cmd /c 'F:\奶块中枢\build\build.bat net8'
+# 沙盒 / 受限账户下指定中间产物目录（dotnet 写不了仓库目录时用）
+& cmd /c 'F:\奶块中枢\build\build.bat net8 F:\DSH工作区\nkbuild'
+
+# 旧链（.NET Framework 4.8，产物约 63.9MB，只用于回退排查，不得发版）
+& cmd /c 'F:\奶块中枢\build\build.bat csc'
 ```
+
+`build.bat` 出包后会核对 `build\nkhub.exe` 体积：**小于 80MB 直接判失败**，防止把 csc 旧链包当发版包。
+（图标去重后 net8 单文件约 94.1MB，csc 旧链约 63.9MB，所以闸门定在 80MB。）
 
 两条链并存：
 
 | 链 | 编译方式 | 依赖 | 用途 |
 |---|---|---|---|
-| csc | .NET Framework 4.8，`System.Web` + `JavaScriptSerializer` | 本机 `csc.exe` + `lib\` | 历史版本行为，回退用 |
-| dotnet | `NkHub.csproj` → net8.0-windows，`System.Text.Json` | `F:\DSH工作区\dotnet8\dotnet.exe`（8.0.404） | 新主线；自包含单文件，玩家不用装运行时 |
+| dotnet（默认/发版） | `NkHub.csproj` → net8.0-windows，`System.Text.Json` | `F:\DSH工作区\dotnet8\dotnet.exe`（8.0.404） | 新主线；自包含单文件，玩家不用装运行时，约 94.1MB |
+| csc（回退用） | .NET Framework 4.8，`System.Web` + `JavaScriptSerializer` | 本机 `csc.exe` + `lib\` | 历史版本行为，约 63.9MB，**只有显式 `build.bat csc` 才会走** |
 
 `build\publish.ps1` 是 dotnet 链的出包脚本（解锁 → 凭据闸门 → 前端自检 → 打资源 → AES 加密 → `dotnet publish` → 回填 `build\nkhub.exe`），
 发版仍然只用 `tools\publish.ps1`。网络受限时给它一个装满 `.nupkg` 的目录：`-RestoreSource <目录>`。
@@ -122,11 +146,16 @@ Get-Process nkhub | Where-Object { $_.Path -like '*build*' } | Stop-Process -For
 **目录**
 
 ```
-src\NkHub.cs        后端（HTTP / 抓包 / 数据）
+src\NkHub.cs        入口 + 内嵌资源包（图标按需解压）
+src\10-…80-*.cs     后端按模块拆分（模型 / 存储 / 抓包 / HTTP / 模块宿主 / 工具 / 窗口）
 src\MiniSqlite.cs   只读 SQLite 解析器
-ui\index.html       全部前端（内联 CSS/JS，编译时嵌入 exe）
-build\data\         图标 + 物品字典 + 数值表（打包进 exe）
-tools\              构建门禁 / 打包 / 发布脚本
+ui\src\             前端源码（skeleton.html + js\ 14 个模块，按文件名拼接）
+ui\index.html       生成物：全部前端拼成单文件（编译时嵌入 exe）——不要手改
+build\data\         图标 + 物品字典 + 数值表（打包进 exe；图标按内容去重）
+tools\              构建门禁 / 打包 / 发布 / gen-api-doc.ps1
+docs\API.md         77 个本地接口（自动生成）
+docs\PLUGINS.md     进程模块 / 界面插件开发规范
+docs\examples\      示例插件
 refs\               外部参考资料（数据摘要等，不随 exe 分发）
 ```
 
