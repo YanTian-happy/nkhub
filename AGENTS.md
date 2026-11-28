@@ -35,11 +35,18 @@
 
 | 文件 | 只管 |
 |---|---|
-| `src\50-capture.cs` | 收包、XOR 解密、TCP 乱序重组、`Feed`、设置、日志、计数器 |
+| `src\50-capture.cs` | 收包循环、XOR 解密、TCP 乱序重组、流重组、容器缓存 |
+| `src\56-capture-persist.cs` | `Feed`、设置、日志、计数器、持久化 |
+| `src\57-capture-import.cs` | `ApplyElf` / `ImportToStore`（落库导入） |
+| `src\58-capture-chat.cs` | 聊天抓包 |
+| `src\59-capture-shell.cs` | 桌面交互（给设置面板调用的小入口） |
 | `src\51-chest-msg.cs` | 报文级箱子：msgid `0x0234`（坐标 + 容器块 + 槽位），含尾段缺失兜底 |
 | `src\52-chest-legacy.cs` | 旧字节流识别（玩家装备栏 / 礼包 / 背包 / 货架等历史启发式） |
 | `src\53-shelf.cs` | 货架识别与落库 |
 | `src\54-emit.cs` | 落库入口：`EmitChestSnapshot`（零启发式）/ `EmitLegacyContainer` / `EmitContainerCore` |
+
+> 2026-11-29 拆分：`Store` 拆成 `40-store` / `41-store-lore` / `42-store-numeric` / `43-store-account` / `44-store-world`；
+> `Capture` 在原 50~55 基础上再拆 `56~59`（都是 partial class，按域加成员，别塞回 50-capture.cs）。
 
 ### 规矩（由构建拦截，不靠自觉）
 

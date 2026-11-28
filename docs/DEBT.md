@@ -154,7 +154,7 @@
 
 | 项 | 现状 | 建议 |
 |---|---|---|
-| 大文件 | `60-server.cs`（调度 / 请求处理 / 静态资源）、`50-capture.cs` 2211 行、`40-store.cs` 1651 行 | 2026-11-29 已拆：SSE → `61-sse.cs`、路由 → `62~67-routes-*.cs`、工具 → `70~76-*.cs`；下一步可拆 `40-store.cs` |
+| 大文件 | 全部业务文件已 ≤ 800 行（最大 `56-capture-persist.cs` 约 800） | 2026-11-29 完成：SSE → `61-sse`、路由 → `62~67`、工具 → `70~76`、Store → `40~44`、Capture → `50/56~59`；下一步只按功能新增拆分 |
 | 落盘 | 箱子/物品仍以 JSON 全量读写（`chests.json`） | 数据量再涨就先上 JSONL 追加或 SQLite |
 | 静默异常 | v0.26 已把 221 处 `catch { }` 改成 `catch { Diag.Swallowed++; }`，可在 `/api/capture/status` 的 `swallowed` 看到 | 排查线上问题时先看这个数 |
 | 双构建链 | csc（.NET 4.8）与 dotnet 8 并存，`#if NET8_0_OR_GREATER` 分散 | 新增代码尽量不写双链分支；`JsonCompat` 只服务 net8 |

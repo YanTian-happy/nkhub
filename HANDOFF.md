@@ -77,10 +77,18 @@ F:\奶块中枢\
   src\10-model.cs       数据模型 DTO（Account/Chest/宝石/传说/魔灵）
   src\20-xlsx.cs        极简 XLSX 读取器 + 生成器
   src\30-net.cs         出站网络 Net + 在线功能 Online（Version 常量在这里）
-  src\40-store.cs       数据仓库 Store（JSON 落盘 / 账号 / 货架 / 村庄 / 世界号 / 背包）
+  src\40-store.cs       数据仓库 Store（Init / 原子写 / 元数据）
+  src\41-store-lore.cs  传说装备 / 魔灵 / 附魔数值
+  src\42-store-numeric.cs 职业数值 / 装备元数据
+  src\43-store-account.cs 账号 CRUD / 密码加密 / 反馈中心
+  src\44-store-world.cs 货架 / 村庄 / 世界号 / 世界名 / 背包快照
   src\45-catalog.cs     数据总览与图鉴 Catalog
-  src\50-capture.cs     抓包引擎 Capture
-  src\55-chat.cs        聊天日志实时跟踪 ChatTail
+  src\50-capture.cs     抓包引擎 Capture（收包循环 / 流重组 / 容器缓存）
+  src\51~55-*.cs        报文/旧链/货架/落库/聊天（见 AGENTS「抓包域文件职责」）
+  src\56-capture-persist.cs Feed / 设置 / 日志 / 计数器 / 持久化
+  src\57-capture-import.cs  ApplyElf / ImportToStore
+  src\58-capture-chat.cs 聊天抓包
+  src\59-capture-shell.cs 桌面交互入口
   src\60-server.cs      HTTP 服务 Server（路由调度 / 请求处理 / 静态资源）
   src\61-sse.cs         Server 的 SSE 部分（订阅者 / 广播 / 事件流）
   src\62~67-routes-*.cs 路由表按域拆：core / static / account / capture / misc（BuildRoutes 里按原顺序调用）
