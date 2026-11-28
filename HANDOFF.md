@@ -40,6 +40,8 @@
   新增 `.cs` 不用再同步任何清单。
 - **SSE 拆分**：`Server` 改成 `partial`，订阅者/广播/事件流在 `src\61-sse.cs`，路由表仍在 `60-server.cs`。
 - **数据目录瘦身**：版本库保留数 5 → 3（每份约 96MB）；抓包日志轮转 200MB/9 份 → 80MB/6 份。
+- **改 `.ps1` 的坑**：仓库里带中文的 PowerShell 脚本是 **UTF-8 带 BOM**，用会丢 BOM 的编辑器/工具保存后，
+  PowerShell 5.1 会按 ANSI 解析、报「Unexpected token」。改完先确认文件头是 `EF BB BF`（`tools\build-ui.ps1`、`check-build.ps1` 都踩过）。
 
 ## 0.5 注释与技术债（2026-11-27）
 
