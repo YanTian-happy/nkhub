@@ -1,8 +1,8 @@
 {
-    "version":  "0.27.0",
-    "notes":  "v0.27.0: startup splash with real progress, reduced-motion toggle, copy hint fix, data dir slimming, code split",
+    "version":  "0.27.1",
+    "notes":  "v0.27.1: fix partial container packet overwriting chest slots (43-slot bug); defer detail refresh until packet settled",
     "url":  "https://raw.githubusercontent.com/YanTian-happy/nkhub/main/docs/nkhub.exe",
-    "sha256":  "914c58838a4c7ba6619db874479839199a17484c0fc0641c67e016fa6e9868ed",
-    "size":  98645903,
+    "sha256":  "8ffffb92b76bcee55a618414a2fcf20d559eef4c5822829e73c31cd3bde63f65",
+    "size":  98647439,
     "publishedAt":  "2026-11-29"
 }
