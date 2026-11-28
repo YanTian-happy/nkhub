@@ -1,8 +1,8 @@
 {
-    "version":  "0.10.01",
-    "notes":  "v0.10.01: version scheme switch, agreement gate, risk disclaimer, README rewrite",
-    "url":  "https://raw.githubusercontent.com/YanTian-happy/NKhub/main/docs/nkhub.exe",
-    "sha256":  "967fa4b14589342b41f9b014850f69560fe9ebb5f104380efd43745e0e6f572a",
-    "size":  12925440,
-    "publishedAt":  "2026-11-09"
+    "version":  "0.27.0",
+    "notes":  "v0.27.0: startup splash with real progress, reduced-motion toggle, copy hint fix, data dir slimming, code split",
+    "url":  "https://raw.githubusercontent.com/YanTian-happy/nkhub/main/docs/nkhub.exe",
+    "sha256":  "914c58838a4c7ba6619db874479839199a17484c0fc0641c67e016fa6e9868ed",
+    "size":  98645903,
+    "publishedAt":  "2026-11-29"
 }
