@@ -5882,3 +5882,28 @@ et=1，游戏存活；再读背包确认槽 23/24 确实是这两枚戒指（背
 - **编码统一**：源文件统一 UTF-8 带 BOM（`_BuildKey.cs` 为构建产物，除外）；`tools\lock-source.ps1` 改为自动收集 `src\*.cs`。
 
 **验证**：`check-build.ps1` 全绿（CRLF 预检 / 凭据闸门 PASS / 前端自检 PASS / 模块守卫 PASS / csc + net8 双链 0 错误）；清理后复检死方法 0、空 catch 0、孤儿注释 0；源码总行数 16372 → 14404。
+
+### v0.27.0 定版：启动画面 + 减少动效 + 结构拆分收尾（2026-11-29）
+
+**背景**：这一版没有新玩法，集中补「启动体验」和「以后好不好改」。用户能感知的三件事：双击后先看到程序自己的启动画面、
+低配机可以关动效、账号页复制提示恢复正常。
+
+**改动**：
+- **启动画面**：`Main` 里先建原生 `SplashForm`（黑底 / 红色百分比 / 阶段文案 / 进度线），
+  按真实阶段推进（读静态资源 → Store.Init → 字典收割 → 抓包存储 → 起服务 → 建窗），网页首帧到达（`NkWindow.PageReady`）时关闭；
+  页面自己的 `#splash` 改为等 `init()` 完成（最少 550ms）再播放「黑带揭露 → NKHUB → 扫线」，不再固定 2.2 秒假进度。
+  排查用 `--splash-test`（只画启动画面，不读数据、不起服务）。
+- **减少动效**：设置 → 外观新增开关；写 `localStorage.nk_set_reduceMotion`，勾上给 `<html>` 加 `.nk-rm`，
+  过渡/循环动画压到瞬时；没手动设过时跟随系统 `prefers-reduced-motion`；窗口切走时 `.nk-hidden` 暂停动画。
+- **修复**：`99-init.js` 与 `40-account.js` 各有一份 `copyText/fallbackCopy`，拼接后后者覆盖前者，账号页复制提示丢了内容；
+  删掉重复实现，`tools\ui-lint.py` 增加「顶层函数重复定义」检查防复发。
+- **数据瘦身**：版本库保留数 5 → 3（每份约 96MB）；抓包日志轮转 200MB/9 份 → 80MB/6 份；下次启动/开抓包时生效。
+- **结构拆分**（纯搬家，逻辑未改）：`NkHub.csproj` / `build.bat` / `check-build.ps1` 三处源码清单收成 `src\*.cs` 通配；
+  `Server` 拆 SSE（`61-sse.cs`）+ 路由按域（`62~67-routes-*.cs`，79 条路由顺序不变）；`70-tools.cs` 拆 `70~76-*.cs`；
+  `Store` 拆 `40~44`；`Capture` 再拆 `56~59`；前端 CSS 拆 3 份、JS 28 个模块，顺序由 `ui\src\js\order.txt` 显式管理，
+  新增 `05-bridge.js`（C# 调 `window.nk.*`，不再拼页面内部函数名）。
+- **接口文档**：`gen-api-doc.ps1` 适配拆分后的路由文件，重新生成 `docs/API.md`（83 条，补上此前漏记的雷达 4 条 + `/palette` + `/widget`）。
+
+**验证**：`check-build.ps1` 全绿（前端源码一致 / 凭据闸门 / ui-lint 397 函数 / module-guard PASS / csc + net8 双链 0 错误）；
+`check-routes.ps1` 对比拆分前后 79 vs 79、PASS；Store/Capture/工具拆分前后成员名集合逐一比对一致（73 / 70 / 53）；
+net8 正式包由 `build.bat net8` 出，体积与 80MB 闸门校验见发版记录。

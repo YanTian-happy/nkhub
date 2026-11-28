@@ -1,4 +1,4 @@
-﻿// NkHub · 出站网络与在线功能（更新 / 物品库 / 反馈回传）（由 src\NkHub.cs 拆出，纯移动不改逻辑）
+// NkHub · 出站网络与在线功能（更新 / 物品库 / 反馈回传）（由 src\NkHub.cs 拆出，纯移动不改逻辑）
 
 using System;
 using System.Collections.Generic;
@@ -203,7 +203,7 @@ namespace NkHub
     /// </summary>
     public static class Online
     {
-        public const string Version = "0.26.0";
+        public const string Version = "0.27.0";
 
         public static string ExePath()
         {

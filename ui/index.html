@@ -3227,7 +3227,7 @@ html.nk-hidden *,html.nk-hidden *::before,html.nk-hidden *::after{animation-play
 <!-- 弹窗：启动公告 -->
 <div class="modal" id="noticeModal">
   <div class="modalBox" style="width:640px;max-width:92vw">
-    <div class="mh"><h3>📢 启动公告</h3><span class="sub" id="noticeVer">v0.26.0</span><span class="x" id="noticeClose">✕</span></div>
+    <div class="mh"><h3>📢 启动公告</h3><span class="sub" id="noticeVer">v0.27.0</span><span class="x" id="noticeClose">✕</span></div>
     <div class="mbody ntBody">
       <div class="ntHero">
         <img src="/icon/items_christmas_fix_table.png" alt="">
@@ -3237,12 +3237,12 @@ html.nk-hidden *,html.nk-hidden *::before,html.nk-hidden *::after{animation-play
         </div>
       </div>
 
-      <h4 class="ntH">本次更新（v0.26.0）</h4>
+      <h4 class="ntH">本次更新（v0.27.0）</h4>
       <ul class="ntList">
-        <li><b>结构调整：抓包域拆模块</b>：箱子识别/旧字节流/货架/落库各自独立成文件，报文级识别不再接触「玩家装备栏、礼包、容量白名单」这些旧启发式——之前几天的「加了 A 影响 B」就是它们混在一处导致的。</li>
-        <li><b>防复发：构建加模块守卫</b>：报文级模块里出现旧路径/货架/身份判断的标识符，或同名方法被重复定义，构建直接失败（不会等到游戏里才发现）。</li>
-        <li><b>自检分模块</b>：报文级（整块/残缺）、旧字节流（并集/空快照）、货架（价格字段）三组用例各自独立可跑。</li>
-        <li><b>行为不变</b>：拆分前后用同一份自检输出逐行比对，除新增的货架用例外完全一致。</li>
+        <li><b>启动</b>：新增启动画面，进度按真实加载走；双击后先是程序自己的画面，不再有黑屏干等。</li>
+        <li><b>界面</b>：设置 → 外观新增「减少动效」。低配机、远程桌面或晕动敏感时打开，过渡和循环动画会停；窗口切到后台也会自动暂停动画。</li>
+        <li><b>修复</b>：账号页点「登录账号 / 密码」一键复制的提示恢复为「已复制 + 内容」，之前被重复定义的同名函数覆盖、只剩半句话。</li>
+        <li><b>体积</b>：本地版本备份改为保留 3 份、抓包日志上限下调，数据目录大约能省 190MB。</li>
       </ul>
 
       <h4 class="ntH">快速上手</h4>
