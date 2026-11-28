@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
     NkHub 的 .NET 8 工程文件（SDK 风格）。
@@ -40,7 +40,7 @@
     <Company>NkHub</Company>
     <Copyright>NkHub</Copyright>
     <!-- 版本号由 build\publish.ps1 从 src\NkHub.cs 的 Version 常量注入，这里只是兜底 -->
-    <Version>0.17.0</Version>
+    <Version>0.20.2</Version>
 
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
@@ -57,6 +57,17 @@
 
   <ItemGroup>
     <Compile Include="src\NkHub.cs" />
+    <Compile Include="src\10-model.cs" />
+    <Compile Include="src\20-xlsx.cs" />
+    <Compile Include="src\30-net.cs" />
+    <Compile Include="src\40-store.cs" />
+    <Compile Include="src\45-catalog.cs" />
+    <Compile Include="src\50-capture.cs" />    <Compile Include="src\51-chest-msg.cs" />    <Compile Include="src\52-chest-legacy.cs" />    <Compile Include="src\53-shelf.cs" />    <Compile Include="src\54-emit.cs" />
+    <Compile Include="src\55-chat.cs" />
+    <Compile Include="src\60-server.cs" />
+    <Compile Include="src\65-modules.cs" />
+    <Compile Include="src\70-tools.cs" />
+    <Compile Include="src\80-window.cs" />
     <Compile Include="src\PackCrypto.cs" />
     <Compile Include="src\MiniSqlite.cs" />
     <Compile Include="src\JsonCompat.cs" />

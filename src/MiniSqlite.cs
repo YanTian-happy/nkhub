@@ -1,3 +1,5 @@
+﻿// NkHub · 只读 SQLite 解析器（读取「仓库管理中枢」的 warehouse.db，不依赖外部库）
+// 只做 SELECT 级读取：解析页/记录/varint，不做写入、不做事务。
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -27,14 +29,6 @@ namespace NkHub
                 var v = this[i];
                 if (v == null) return 0;
                 int x; int.TryParse(Convert.ToString(v), out x); return x;
-            }
-            public double Dbl(int i)
-            {
-                var v = this[i];
-                if (v == null) return 0;
-                double x; double.TryParse(Convert.ToString(v), System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture, out x);
-                return x;
             }
         }
 

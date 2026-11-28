@@ -1,4 +1,4 @@
-// 内嵌资源加密（AES-256-CBC）
+﻿// 内嵌资源加密（AES-256-CBC）
 // 密文格式：'N','K','P','1' + 16 字节 IV + AES-CBC(PKCS7) 密文
 // 密钥 = SHA256(BuildKey.Seed + "NkHub.pack.v1")，BuildKey.Seed 由
 // tools\encrypt-resources.ps1 在构建时随机生成并写入 src\_BuildKey.cs。
@@ -96,18 +96,5 @@ namespace NkHub
             catch { return null; }
         }
 
-        /// <summary>按后缀查找内嵌资源并解密（用于资源名带命名空间前缀的情况）。</summary>
-        internal static byte[] ReadResourceBySuffix(string suffix)
-        {
-            try
-            {
-                var asm = Assembly.GetExecutingAssembly();
-                foreach (var rn in asm.GetManifestResourceNames())
-                    if (rn.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
-                        return ReadResource(rn);
-            }
-            catch { }
-            return null;
-        }
     }
 }

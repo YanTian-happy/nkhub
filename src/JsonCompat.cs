@@ -1,4 +1,4 @@
-// .NET 8 兼容层：JavaScriptSerializer 是 .NET Framework 独有的，.NET 8 里没有。
+﻿// .NET 8 兼容层：JavaScriptSerializer 是 .NET Framework 独有的，.NET 8 里没有。
 // 这里用 System.Text.Json 复刻它被 NkHub 依赖的语义：
 //   1) 序列化/反序列化 public 字段（IncludeFields）——数据模型全是 public 字段
 //   2) 反序列化后的动态值必须得到 string/long/double/bool/List<object>/Dictionary<string,object>，
