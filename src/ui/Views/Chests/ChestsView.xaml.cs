@@ -365,7 +365,7 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
         string durText = "";
         bool showDur = false;
         double barW = 0;
-        string barColor = "#6FBF5A";
+        string barColor = "#34D399";
         int worn = Int(it, "durableWorn");
         if (worn > 0)
         {
@@ -374,7 +374,7 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
             durText = $"耐久 {Fmt(worn)}  {pct}%";
             showDur = true;
             barW = 52.0 * pct / 100.0;
-            barColor = pct <= 10 ? "#E06C75" : pct <= 30 ? "#CF9A5F" : "#6FBF5A";
+            barColor = pct <= 10 ? "#E06C75" : pct <= 30 ? "#FBBF24" : "#34D399";
         }
 
         return new ItemLine

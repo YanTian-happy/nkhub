@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 
 namespace NkHubNative.Views;
@@ -10,6 +11,8 @@ namespace NkHubNative.Views;
 /// </summary>
 public sealed class GemPicker : Border
 {
+    static Brush R(string key) => (Brush)Application.Current.FindResource(key);
+
     readonly Action<string> _onPick;
     readonly TextBox _search;
     readonly StackPanel _list;
@@ -40,14 +43,16 @@ public sealed class GemPicker : Border
 
         var card = new Border
         {
-            Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0x11, 0x11, 0x11)),
+            Background = R("NkCardBrush"),
+            BorderBrush = R("NkLineBrush"),
             BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
             Width = 560,
             MaxHeight = 560,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Padding = new Thickness(16),
+            Effect = (System.Windows.Media.Effects.Effect)Application.Current.FindResource("NkShadow"),
             Child = new StackPanel
             {
                 Children =
@@ -60,14 +65,16 @@ public sealed class GemPicker : Border
                             {
                                 Text = "选择宝石属性",
                                 FontSize = 17,
-                                FontWeight = FontWeights.Black,
-                                FontFamily = (FontFamily)Application.Current.FindResource("DisplayFont"),
+                                FontWeight = FontWeights.SemiBold,
+                                Foreground = R("NkTextBrush"),
+                                FontFamily = (FontFamily)Application.Current.FindResource("NkUiFont"),
                             },
                         },
                     },
                     _search,
                     new ScrollViewer
                     {
+                        Style = (Style)Application.Current.FindResource("NkScrollViewer"),
                         MaxHeight = 400,
                         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                         Content = _list,
@@ -76,6 +83,7 @@ public sealed class GemPicker : Border
                 },
             },
         };
+        TextElement.SetForeground(card, R("NkTextBrush"));
 
         Child = card;
     }
@@ -127,7 +135,7 @@ public sealed class GemPicker : Border
                 FontSize = 12,
                 FontWeight = FontWeights.Bold,
                 Margin = new Thickness(2, 8, 0, 6),
-                Foreground = (Brush)Application.Current.FindResource("InkBrush"),
+                Foreground = R("NkTextBrush"),
             });
 
             var wrap = new WrapPanel();
@@ -140,7 +148,7 @@ public sealed class GemPicker : Border
             {
                 Text = "没有匹配的宝石属性",
                 FontSize = 12,
-                Foreground = (Brush)Application.Current.FindResource("Text3Brush"),
+                Foreground = R("NkText3Brush"),
                 Margin = new Thickness(2, 8, 0, 0),
             });
     }
@@ -156,15 +164,15 @@ public sealed class GemPicker : Border
             Margin = new Thickness(0, 0, 6, 6),
             Cursor = System.Windows.Input.Cursors.Hand,
             Background = hex.Length > 0
-                ? GemHighlight.TintOf(name, 0x2E) ?? Brushes.White
-                : Brushes.White,
+                ? GemHighlight.TintOf(name, 0x2E) ?? R("NkWellBrush")
+                : R("NkWellBrush"),
             BorderBrush = hex.Length > 0
-                ? GemHighlight.BrushOf(name) ?? (Brush)Application.Current.FindResource("LineBrush")
-                : (Brush)Application.Current.FindResource("LineBrush"),
+                ? GemHighlight.BrushOf(name) ?? R("NkLineBrush")
+                : R("NkLineBrush"),
             BorderThickness = new Thickness(hex.Length > 0 ? 2 : 1),
             Foreground = hex.Length > 0
-                ? GemHighlight.BrushOf(name) ?? (Brush)Application.Current.FindResource("InkBrush")
-                : (Brush)Application.Current.FindResource("InkBrush"),
+                ? GemHighlight.BrushOf(name) ?? R("NkTextBrush")
+                : R("NkTextBrush"),
         };
         chip.Click += (_, _) =>
         {

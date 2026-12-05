@@ -5,7 +5,10 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
+                <!-- 白底「瑞士格栅」主题，现有 8 个页面依赖，勿动 -->
                 <ResourceDictionary Source="Theme/Theme.xaml"/>
+                <!-- 科技暗黑风主题，仅新模块使用；所有键 Nk 前缀，与上面零重名 -->
+                <ResourceDictionary Source="Theme/Dark.xaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

@@ -566,6 +566,17 @@ namespace NkHub
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         static void RunServer(string baseDir, string crashLog)
         {
+            // --mock：只开界面，不起本地服务、不抓包，接口走 Api 内置示例数据。
+            // 用途：界面开发 / --shot 无头截图（本机受限账户下 HttpListener 起不来时也能验收界面）。
+            bool mock = Program.StartupArgs != null && Program.StartupArgs.Any(a =>
+                a.Equals("--mock", StringComparison.OrdinalIgnoreCase));
+            if (mock)
+            {
+                AppLog(crashLog, "参数: " + string.Join(" ", Program.StartupArgs) + " | mock 界面模式");
+                ShowNative(crashLog, 0);
+                return;
+            }
+
             for (int i = 0; i < 40; i++)
             {
                 int p = 18800 + i;
@@ -580,24 +591,7 @@ namespace NkHub
                     saver.Start();
 
                     AppLog(crashLog, "参数: " + string.Join(" ", Program.StartupArgs) + " | 原生界面");
-
-                    // ---- 原生界面（WPF）：同一进程里起服务后直接显示窗口 ----
-                    NkHubNative.Api.UseBaseUrl("http://127.0.0.1:" + p);
-                    NkHubNative.AppArgs.Current = NkHubNative.CmdArgs.Parse(Program.StartupArgs ?? new string[0]);
-
-                    var app = new NkHubNative.App();
-                    app.InitializeComponent();
-                    app.ShutdownMode = System.Windows.ShutdownMode.OnMainWindowClose;
-
-                    SplashForm.Status(88, "加载界面…");
-                    var win = new NkHubNative.MainWindow();
-                    SplashForm.Status(100, "完成");
-                    SplashForm.CloseSplash();
-
-                    app.Run(win);
-
-                    Capture.Save(true);
-                    Capture.Stop();
+                    ShowNative(crashLog, p);
                     return;
                 }
                 catch (HttpListenerException)
@@ -611,6 +605,30 @@ namespace NkHub
             }
             SplashForm.CloseSplash();
             System.Windows.Forms.MessageBox.Show("无法启动本地服务（端口 18800-18840 都被占用）");
+        }
+
+        /// <summary>起 WPF 原生界面；port=0 表示 mock 模式（不连后端）。</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static void ShowNative(string crashLog, int port)
+        {
+            if (port > 0) NkHubNative.Api.UseBaseUrl("http://127.0.0.1:" + port);
+            else NkHubNative.Api.UseMock();
+
+            NkHubNative.AppArgs.Current = NkHubNative.CmdArgs.Parse(Program.StartupArgs ?? new string[0]);
+
+            var app = new NkHubNative.App();
+            app.InitializeComponent();
+            app.ShutdownMode = System.Windows.ShutdownMode.OnMainWindowClose;
+
+            SplashForm.Status(88, "加载界面…");
+            var win = new NkHubNative.MainWindow();
+            SplashForm.Status(100, "完成");
+            SplashForm.CloseSplash();
+
+            app.Run(win);
+
+            try { Capture.Save(true); } catch { Diag.Swallowed++; }
+            try { Capture.Stop(); } catch { Diag.Swallowed++; }
         }
     }
 }

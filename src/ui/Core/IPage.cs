@@ -43,3 +43,11 @@ public interface IRefreshable
 {
     void OnShown();
 }
+
+/// <summary>
+/// 深色页标记：页面自己铺满 NkBgBrush，主窗口把内容宿主也刷成深色，
+/// 不再露出旧白底（没实现这个接口的页面仍按原来的白纸底渲染）。
+/// </summary>
+public interface IDarkSurface
+{
+}

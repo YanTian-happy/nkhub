@@ -30,8 +30,8 @@ public sealed class AiTool : UserControl, BoxTool
 
         var warn = new Border
         {
-            Background = Brush("#FFF7F7"),
-            BorderBrush = (Brush)Application.Current.FindResource("AccentBrush"),
+            Background = Brush("#1FF87171"),
+            BorderBrush = (Brush)Application.Current.FindResource("BadBrush"),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(12, 8, 12, 8),
             Margin = new Thickness(0, 0, 0, 8),
@@ -39,7 +39,7 @@ public sealed class AiTool : UserControl, BoxTool
             {
                 Text = "⚠️ 未完成功能：数据存在偏差，仅供参考。",
                 FontSize = 12,
-                Foreground = (Brush)Application.Current.FindResource("AccentBrush"),
+                Foreground = (Brush)Application.Current.FindResource("BadBrush"),
             },
         };
 
@@ -64,7 +64,7 @@ public sealed class AiTool : UserControl, BoxTool
         top.Children.Add(warn);
         top.Children.Add(headGrid);
 
-        _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        _scroll = new ScrollViewer { Style = (Style)Application.Current.FindResource("NkScrollViewer"), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         _scroll.Content = _log;
 
         var bottom = new Grid { Margin = new Thickness(0, 8, 0, 0) };
@@ -273,14 +273,14 @@ public sealed class AiTool : UserControl, BoxTool
             Padding = new Thickness(12, 8, 12, 8),
             Background = role switch
             {
-                "me" => Brush("#95EC69"),
-                "ai" => Brushes.White,
+                "me" => Brush("#2600E5FF"),
+                "ai" => (Brush)Application.Current.FindResource("NkCardBrush"),
                 _ => Brushes.Transparent,
             },
             BorderBrush = role switch
             {
-                "me" => Brush("#95EC69"),
-                "ai" => Brush("#24111111"),
+                "me" => Brush("#6600E5FF"),
+                "ai" => (Brush)Application.Current.FindResource("NkLineBrush"),
                 _ => Brushes.Transparent,
             },
             BorderThickness = new Thickness(1),

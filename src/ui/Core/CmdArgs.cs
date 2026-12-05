@@ -9,7 +9,7 @@ public sealed class CmdArgs
     /// <summary>--shot=out.png 渲染截图后自动退出，用于无头验收</summary>
     public string? Shot { get; init; }
 
-    /// <summary>--mock 用假数据渲染总览页（后端没开时也能看界面效果）</summary>
+    /// <summary>--mock 只开界面，不起本地服务、不抓包，接口返回内置示例数据（界面开发 / 无头截图用）</summary>
     public bool Mock { get; init; }
 
     /// <summary>--view=one 页面内的子视图（目前只有箱子页支持 agg/one/search），方便无头截子视图</summary>

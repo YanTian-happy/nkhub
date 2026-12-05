@@ -141,9 +141,9 @@ public partial class ShelvesView : UserControl, IRefreshable
         SfEmpty.Visibility = _all.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    static Brush Ink() => new SolidColorBrush(Color.FromRgb(0x8A, 0x5A, 0x1F));
-    static Brush Gray() => new SolidColorBrush(Color.FromRgb(0x76, 0x76, 0x76));
-    static Brush Blue() => new SolidColorBrush(Color.FromRgb(0x1B, 0x4F, 0xD8));
+    static Brush Ink() => new SolidColorBrush(Color.FromRgb(0xE9, 0xC9, 0x7C));
+    static Brush Gray() => new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8));
+    static Brush Blue() => new SolidColorBrush(Color.FromRgb(0x7C, 0xB3, 0xFF));
 
     static string IconUrl(string icon)
     {

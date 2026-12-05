@@ -1,8 +1,9 @@
 <UserControl x:Class="NkHubNative.Views.ChestsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:NkHubNative">
-    <Grid>
+             xmlns:local="clr-namespace:NkHubNative"
+             TextElement.Foreground="{StaticResource NkTextBrush}">
+    <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -118,7 +119,7 @@
                 </Border>
 
                 <!-- 聚合 -->
-                <ScrollViewer x:Name="AggArea" Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                <ScrollViewer x:Name="AggArea" Style="{StaticResource NkScrollViewer}" Grid.Row="1" VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled" Padding="12">
                     <ItemsControl x:Name="AggFlow">
                         <ItemsControl.ItemsPanel>
@@ -126,10 +127,17 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Width="186" Height="150" Margin="0" CornerRadius="0"
-                                        Background="Transparent"
-                                        BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,1,1" Cursor="Hand"
+                                <Border Width="186" Height="150" Margin="0,0,12,12" CornerRadius="8"
+                                        Background="{StaticResource NkCardBrush}"
+                                        BorderBrush="{StaticResource NkLineBrush}" BorderThickness="1" Cursor="Hand"
+                                        Style="{StaticResource NkHoverCard}"
                                         ToolTip="点击查看该物品所在箱子" MouseLeftButtonUp="AggCard_Click">
+                                    <Border.RenderTransform>
+                                        <TransformGroup>
+                                            <TranslateTransform/>
+                                            <ScaleTransform ScaleX="1" ScaleY="1"/>
+                                        </TransformGroup>
+                                    </Border.RenderTransform>
                                     <StackPanel Margin="9,9,9,8" HorizontalAlignment="Center">
                                         <local:AsyncImage Url="{Binding IconUrl}" Width="40" Height="40"
                                                RenderOptions.BitmapScalingMode="NearestNeighbor"
@@ -209,12 +217,8 @@
                         </Grid>
                     </Border>
 
-                    <ListBox x:Name="OneList" Grid.Row="3" Background="Transparent" BorderThickness="0"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                             VirtualizingPanel.IsVirtualizing="True"
-                             VirtualizingPanel.VirtualizationMode="Recycling"
-                             VirtualizingPanel.ScrollUnit="Pixel"
-                             ItemContainerStyle="{StaticResource ChatRowStyle}">
+                    <ListBox x:Name="OneList" Grid.Row="3" Style="{StaticResource NkDataTable}"
+                             VirtualizingPanel.ScrollUnit="Pixel">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel>
@@ -262,7 +266,7 @@
                                                             </ItemsControl.ItemsPanel>
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate>
-                                                                    <Border Background="#F5F5F5" BorderBrush="#40E9C97C"
+                                                                    <Border Background="#1E293B" BorderBrush="#40E9C97C"
                                                                             BorderThickness="1" CornerRadius="0" Padding="4,0"
                                                                             Margin="0,1,3,1">
                                                                         <TextBlock Text="{Binding}" FontSize="10.5"
@@ -370,11 +374,7 @@
 
                 <!-- 检索结果 -->
                 <Grid x:Name="SearchArea" Grid.Row="1" Visibility="Collapsed">
-                    <ListBox x:Name="SearchList" Background="Transparent" BorderThickness="0"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                             VirtualizingPanel.IsVirtualizing="True"
-                             VirtualizingPanel.VirtualizationMode="Recycling"
-                             ItemContainerStyle="{StaticResource ChatRowStyle}">
+                    <ListBox x:Name="SearchList" Style="{StaticResource NkDataTable}">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Border BorderBrush="#0EFFFFFF" BorderThickness="0,0,0,1">

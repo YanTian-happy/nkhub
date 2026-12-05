@@ -3,41 +3,106 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="奶块中枢" Width="1600" Height="960" MinWidth="1180" MinHeight="720"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource BodyBrush}"
-        FontFamily="{StaticResource UiFont}" FontSize="13"
+        Background="{StaticResource NkBgBrush}"
+        FontFamily="{StaticResource NkUiFont}" FontSize="13"
+        TextOptions.TextFormattingMode="Ideal"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
 
-    <Grid Background="{StaticResource BodyBrush}">
+    <!-- ============ 启动动画：左侧导航滑入，右侧内容延迟上浮 ============ -->
+    <Window.Triggers>
+        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+            <BeginStoryboard>
+                <Storyboard>
+                    <!-- 导航栏：X -50 → 0 + 淡入，0.4s -->
+                    <DoubleAnimation Storyboard.TargetName="NavShell"
+                                     Storyboard.TargetProperty="Opacity"
+                                     From="0" To="1" Duration="0:0:0.4">
+                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="NavShell"
+                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                     From="-50" To="0" Duration="0:0:0.4">
+                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+
+                    <!-- 主内容：延迟 0.2s，Y 20 → 0 + 淡入，0.5s -->
+                    <DoubleAnimation Storyboard.TargetName="ContentShell"
+                                     Storyboard.TargetProperty="Opacity"
+                                     From="0" To="1" Duration="0:0:0.5" BeginTime="0:0:0.2">
+                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="ContentShell"
+                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                     From="20" To="0" Duration="0:0:0.5" BeginTime="0:0:0.2">
+                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                </Storyboard>
+            </BeginStoryboard>
+        </EventTrigger>
+    </Window.Triggers>
+
+    <Grid Background="{StaticResource NkBgBrush}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="176"/>
+            <ColumnDefinition Width="188"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- ===== 左侧工作栏（对应 ui/src 的 header） ===== -->
-        <Border Grid.Column="0" Background="{StaticResource HeaderBrush}"
-                BorderBrush="{StaticResource Gold2Brush}" BorderThickness="0,0,2,0">
-            <StackPanel Margin="0,0,0,14">
+        <!-- ===== 左侧工作栏（深色导航） ===== -->
+        <Border x:Name="NavShell" Grid.Column="0" Background="{StaticResource NkWellBrush}"
+                BorderBrush="{StaticResource NkLineBrush}" BorderThickness="0,0,1,0"
+                Opacity="0">
+            <Border.RenderTransform>
+                <TranslateTransform X="-50"/>
+            </Border.RenderTransform>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
                 <!-- 品牌 -->
-                <TextBlock Text="奶块中枢" FontSize="17" FontWeight="Black" Margin="20,22,20,16"
-                           Foreground="{StaticResource InkBrush}" FontFamily="{StaticResource DisplayFont}"/>
-                <Border Height="1" Background="{StaticResource RuleBrush}"/>
+                <StackPanel Grid.Row="0" Margin="18,20,14,16">
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="4" Height="20" CornerRadius="2" VerticalAlignment="Center"
+                                Background="{StaticResource NkNeonGradBrush}"
+                                Effect="{StaticResource NkGlowNeonSoft}"/>
+                        <TextBlock Text="奶块中枢" FontSize="18" FontWeight="SemiBold"
+                                   Foreground="{StaticResource NkTextBrush}" Margin="10,0,0,0"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="N K H U B · 原生界面" FontFamily="{StaticResource NkMonoFont}"
+                               FontSize="10" Foreground="{StaticResource NkText3Brush}" Margin="14,6,0,0"/>
+                </StackPanel>
 
-                <!-- 导航（PageRegistry 自动生成，别在这里手写按钮） -->
-                <StackPanel x:Name="NavHost"/>
+                <Border Grid.Row="1" BorderBrush="{StaticResource NkLine2Brush}" BorderThickness="0,1,0,1"
+                        Padding="10,12">
+                    <!-- 导航（PageRegistry 自动生成，别在这里手写按钮） -->
+                    <ScrollViewer Style="{StaticResource NkScrollViewer}" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="NavHost"/>
+                    </ScrollViewer>
+                </Border>
 
-                <TextBlock x:Name="LblBuild" Text="" Style="{StaticResource Caption}" Margin="20,16,0,0"
-                           Opacity="0.7"/>
-            </StackPanel>
+                <StackPanel Grid.Row="2" Margin="18,12,14,16">
+                    <TextBlock x:Name="LblBuild" Text="" Style="{StaticResource NkMute}" Opacity="0.9"/>
+                    <TextBlock Text="本地服务 · 127.0.0.1" FontFamily="{StaticResource NkMonoFont}"
+                               FontSize="10" Foreground="{StaticResource NkText3Brush}" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Grid>
         </Border>
 
         <!-- ===== 右侧：侧栏 + 主页 ===== -->
-        <Grid Grid.Column="1">
+        <Grid x:Name="ContentShell" Grid.Column="1" Background="{StaticResource NkBgBrush}"
+              Opacity="0">
+            <Grid.RenderTransform>
+                <TranslateTransform Y="20"/>
+            </Grid.RenderTransform>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="SideColumn" Width="272"/>
+                <ColumnDefinition x:Name="SideColumn" Width="250"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- 侧栏（箱子页用；其它页可隐藏） -->
+            <!-- 侧栏（箱子页用；其它页隐藏）。箱子页仍是白纸页，这里先保持原有浅色样式 -->
             <Grid Grid.Column="0" x:Name="SideArea" Margin="12,10,0,12">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*"/>
@@ -113,79 +178,108 @@
                 </Border>
             </Grid>
 
-            <!-- 主区 -->
-            <Grid Grid.Column="1" Margin="12,10,12,12">
+            <!-- 主区（留白交给页面自己的 Margin=24，这里不再重复缩进） -->
+            <Grid Grid.Column="1" Margin="0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
                 <!-- 页头：标题 + 状态 + 顶栏按钮 -->
-                <Border Grid.Row="0" CornerRadius="0" Padding="0,30,0,18"
-                        Background="Transparent" BorderBrush="{StaticResource LineBrush}"
-                        BorderThickness="0,0,0,1" Margin="0,0,0,10">
+                <Border Grid.Row="0" Padding="24,18,24,16"
+                        Background="Transparent" BorderBrush="{StaticResource NkLineBrush}"
+                        BorderThickness="0,0,0,1" Margin="0,0,0,0">
                     <Grid>
-                        <TextBlock x:Name="ShTitle" Text="" FontSize="44" FontWeight="Black" FontFamily="{StaticResource DisplayFont}"
-                                   VerticalAlignment="Center"/>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
 
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <Border x:Name="SrvChip" Background="Transparent" CornerRadius="0" Padding="8,4"
-                                    BorderBrush="{StaticResource Gold3Brush}" BorderThickness="1" Margin="0,0,6,0">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="4" Height="24" CornerRadius="2" VerticalAlignment="Center"
+                                    Background="{StaticResource NkNeonGradBrush}"
+                                    Effect="{StaticResource NkGlowNeonSoft}" Margin="0,0,14,0"/>
+                            <TextBlock x:Name="ShTitle" Text="" FontSize="24" FontWeight="Bold"
+                                       FontFamily="{StaticResource NkUiFont}"
+                                       Foreground="{StaticResource NkTextBrush}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Border x:Name="SrvChip" Background="{StaticResource NkCardBrush}" CornerRadius="14"
+                                    Padding="10,4" BorderBrush="{StaticResource NkLineBrush}"
+                                    BorderThickness="1" Margin="0,0,6,0">
                                 <StackPanel Orientation="Horizontal">
-                                    <Border Width="7" Height="7" CornerRadius="0" VerticalAlignment="Center"
-                                            Background="{StaticResource Green1Brush}"/>
-                                    <TextBlock x:Name="SrvState" Text="连接中…" FontSize="11" Margin="6,0,0,0"
-                                               Foreground="{StaticResource Text2Brush}"/>
+                                    <Ellipse x:Name="SrvDot" Width="7" Height="7" VerticalAlignment="Center"
+                                             Fill="{StaticResource NkOkBrush}"
+                                             Effect="{StaticResource NkGlowOk}"/>
+                                    <TextBlock x:Name="SrvState" Text="连接中…" FontSize="11" Margin="7,0,0,0"
+                                               Foreground="{StaticResource NkText2Brush}"/>
                                 </StackPanel>
                             </Border>
-                            <Border x:Name="LiveChip" Background="Transparent" CornerRadius="0" Padding="8,4"
-                                    BorderBrush="{StaticResource Gold3Brush}" BorderThickness="1" Margin="0,0,8,0">
+                            <Border x:Name="LiveChip" Background="{StaticResource NkCardBrush}" CornerRadius="14"
+                                    Padding="10,4" BorderBrush="{StaticResource NkLineBrush}"
+                                    BorderThickness="1" Margin="0,0,10,0">
                                 <StackPanel Orientation="Horizontal">
-                                    <Border Width="7" Height="7" CornerRadius="0" VerticalAlignment="Center"
-                                            Background="{StaticResource Green1Brush}"/>
-                                    <TextBlock x:Name="LiveState" Text="实时·连接中" FontSize="11" Margin="6,0,0,0"
-                                               Foreground="{StaticResource Text2Brush}"/>
+                                    <Ellipse x:Name="LiveDot" Width="7" Height="7" VerticalAlignment="Center"
+                                             Fill="{StaticResource NkOkBrush}"
+                                             Effect="{StaticResource NkGlowOk}"/>
+                                    <TextBlock x:Name="LiveState" Text="实时·连接中" FontSize="11" Margin="7,0,0,0"
+                                               Foreground="{StaticResource NkText2Brush}"/>
                                 </StackPanel>
                             </Border>
-                            <Button Content="搜索" Style="{StaticResource Hbtn}" Margin="0,0,6,0" Click="BtnPalette_Click"/>
-                            <Button Content="设置" Style="{StaticResource Hbtn}" Margin="0,0,6,0" Click="BtnSettings_Click"/>
-                            <Button Content="更多" Style="{StaticResource Hbtn}" Margin="0,0,6,0" Click="BtnMore_Click"/>
-                            <Button Content="宝石高亮" Style="{StaticResource Hbtn}" Click="BtnGemHi_Click"/>
+                            <Button Content="搜索" Style="{StaticResource NkBtnGhost}" Margin="0,0,4,0"
+                                    Click="BtnPalette_Click"/>
+                            <Button Content="设置" Style="{StaticResource NkBtnGhost}" Margin="0,0,4,0"
+                                    Click="BtnSettings_Click"/>
+                            <Button Content="更多" Style="{StaticResource NkBtnGhost}" Margin="0,0,4,0"
+                                    Click="BtnMore_Click"/>
+                            <Button Content="宝石高亮" Style="{StaticResource NkBtnGhost}" Click="BtnGemHi_Click"/>
                         </StackPanel>
                     </Grid>
                 </Border>
 
-                <ContentControl x:Name="Host" Grid.Row="1" VerticalContentAlignment="Stretch"
-                                HorizontalContentAlignment="Stretch"/>
+                <!-- 内容宿主外框：旧白纸页给白底，深色页给 NkBgBrush（Border 才会真画 Background） -->
+                <Border x:Name="HostFrame" Grid.Row="1" Background="{StaticResource BodyBrush}">
+                    <Border.RenderTransform>
+                        <TranslateTransform Y="0"/>
+                    </Border.RenderTransform>
+                    <ContentControl x:Name="Host" VerticalContentAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"/>
+                </Border>
 
-                <!-- 顶层弹窗宿主（宝石选择器等） -->
-        <!-- 宝石高亮面板 -->
-                <Border x:Name="GemHiOverlay" Grid.RowSpan="2" Background="#66000000"
+                <!-- 宝石高亮面板 -->
+                <Border x:Name="GemHiOverlay" Grid.RowSpan="2" Background="#B3000000"
                         Visibility="Collapsed" Panel.ZIndex="22">
-                    <Border Background="White" BorderBrush="#40111111" BorderThickness="1" Width="560"
-                            HorizontalAlignment="Center" VerticalAlignment="Center" Padding="16">
+                    <Border Background="{StaticResource NkCardBrush}" BorderBrush="{StaticResource NkLineBrush}"
+                            BorderThickness="1" CornerRadius="12" Width="580"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Padding="18"
+                            Effect="{StaticResource NkShadow}"
+                            TextElement.Foreground="{StaticResource NkTextBrush}">
                         <StackPanel>
                             <Grid>
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="宝石高亮" FontSize="17" FontWeight="Black"
-                                               FontFamily="{StaticResource DisplayFont}"/>
+                                    <TextBlock Text="宝石高亮" FontSize="17" FontWeight="SemiBold"
+                                               Foreground="{StaticResource NkTextBrush}"/>
                                     <TextBlock Text="点词条切换颜色：金 → 紫 → 浅蓝 → 无（立即保存）" FontSize="11"
-                                               FontFamily="{StaticResource MonoFont}"
-                                               Foreground="{StaticResource Text3Brush}" Margin="10,0,0,0"
+                                               FontFamily="{StaticResource NkMonoFont}"
+                                               Foreground="{StaticResource NkText3Brush}" Margin="10,0,0,0"
                                                VerticalAlignment="Center"/>
                                 </StackPanel>
-                                <Button Content="✕" Style="{StaticResource InlineClearButton}"
+                                <Button Content="✕" Style="{StaticResource NkBtnGhost}"
                                         HorizontalAlignment="Right" Click="CloseGemHi_Click"/>
                             </Grid>
-                            <TextBox x:Name="GemHiSearch" Style="{StaticResource SearchBox}" Height="30"
-                                     Margin="0,10,0,8" TextChanged="GemHiSearch_TextChanged"/>
-                            <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto">
+                            <TextBox x:Name="GemHiSearch" Style="{StaticResource NkTextBox}" Height="32"
+                                     Margin="0,12,0,10" TextChanged="GemHiSearch_TextChanged"/>
+                            <ScrollViewer Style="{StaticResource NkScrollViewer}" MaxHeight="420"
+                                          VerticalScrollBarVisibility="Auto">
                                 <StackPanel x:Name="GemHiList"/>
                             </ScrollViewer>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-                                <Button Content="清除全部" Style="{StaticResource MiniButton}"
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                                <Button Content="清除全部" Style="{StaticResource NkBtnSm}"
                                         Click="GemHiClear_Click"/>
-                                <Button Content="完成" Style="{StaticResource MiniButtonPrimary}" Margin="8,0,0,0"
+                                <Button Content="完成" Style="{StaticResource NkBtnPrimarySm}" Margin="8,0,0,0"
                                         Click="CloseGemHi_Click"/>
                             </StackPanel>
                         </StackPanel>
@@ -193,85 +287,93 @@
                 </Border>
 
                 <!-- 命令面板（Ctrl+K） -->
-                <Border x:Name="PaletteOverlay" Grid.RowSpan="2" Background="#66000000"
+                <Border x:Name="PaletteOverlay" Grid.RowSpan="2" Background="#B3000000"
                         Visibility="Collapsed" Panel.ZIndex="20">
-                    <Border Background="White" BorderBrush="#40111111" BorderThickness="1" Width="560"
+                    <Border Background="{StaticResource NkCardBrush}" BorderBrush="{StaticResource NkLineBrush}"
+                            BorderThickness="1" CornerRadius="12" Width="600"
                             HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,90,0,0"
-                            Padding="14">
+                            Padding="16" Effect="{StaticResource NkShadow}"
+                            TextElement.Foreground="{StaticResource NkTextBrush}">
                         <StackPanel>
-                            <TextBox x:Name="PaletteInput" Style="{StaticResource SearchBox}" Height="36"/>
-                            <ListBox x:Name="PaletteList" Margin="0,10,0,0" MaxHeight="380"
+                            <TextBox x:Name="PaletteInput" Style="{StaticResource NkTextBox}" Height="38"/>
+                            <ListBox x:Name="PaletteList" Margin="0,12,0,0" MaxHeight="380"
                                      Background="Transparent" BorderThickness="0"
-                                     ItemContainerStyle="{StaticResource ChatRowStyle}"
+                                     ItemContainerStyle="{StaticResource NkListItem}"
                                      MouseLeftButtonUp="PaletteList_Click">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <Border BorderBrush="{StaticResource Rule2Brush}" BorderThickness="0,0,0,1"
-                                                Padding="8,7">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="64"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="0" Text="{Binding Kind}" FontSize="11"
-                                                           FontFamily="{StaticResource MonoFont}"
-                                                           Foreground="{StaticResource AccentBrush}"
-                                                           VerticalAlignment="Center"/>
-                                                <StackPanel Grid.Column="1">
-                                                    <TextBlock Text="{Binding Title}" FontSize="13"/>
-                                                    <TextBlock Text="{Binding Sub}" FontSize="11"
-                                                               FontFamily="{StaticResource MonoFont}"
-                                                               Foreground="{StaticResource Text3Brush}"
-                                                               TextTrimming="CharacterEllipsis"/>
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="64"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding Kind}" FontSize="11"
+                                                       FontFamily="{StaticResource NkMonoFont}"
+                                                       Foreground="{StaticResource NkNeonBrush}"
+                                                       VerticalAlignment="Center"/>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{Binding Title}" FontSize="13"
+                                                           Foreground="{StaticResource NkTextBrush}"/>
+                                                <TextBlock Text="{Binding Sub}" FontSize="11"
+                                                           FontFamily="{StaticResource NkMonoFont}"
+                                                           Foreground="{StaticResource NkText3Brush}"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Grid>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
                             <TextBlock Text="Ctrl+K 打开 · Enter 执行 · Esc 关闭 · 输入物品名会同时搜物品"
-                                       FontSize="11" FontFamily="{StaticResource MonoFont}"
-                                       Foreground="{StaticResource Text3Brush}" Margin="2,8,0,0"/>
+                                       FontSize="11" FontFamily="{StaticResource NkMonoFont}"
+                                       Foreground="{StaticResource NkText3Brush}" Margin="2,10,0,0"/>
                         </StackPanel>
                     </Border>
                 </Border>
 
                 <!-- 更多菜单 -->
-                <Border x:Name="MoreOverlay" Grid.RowSpan="2" Background="#33000000"
+                <Border x:Name="MoreOverlay" Grid.RowSpan="2" Background="#66000000"
                         Visibility="Collapsed" Panel.ZIndex="19">
-                    <Border Background="White" BorderBrush="#40111111" BorderThickness="1" Width="300"
-                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,56,120,0"
-                            Padding="8">
+                    <Border Background="{StaticResource NkCardBrush}" BorderBrush="{StaticResource NkLineBrush}"
+                            BorderThickness="1" CornerRadius="10" Width="310"
+                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,64,110,0"
+                            Padding="8" Effect="{StaticResource NkShadow}"
+                            TextElement.Foreground="{StaticResource NkTextBrush}">
                         <StackPanel x:Name="MoreList"/>
                     </Border>
                 </Border>
 
                 <!-- 通用信息弹层 -->
-                <Border x:Name="InfoOverlay" Grid.RowSpan="2" Background="#66000000"
+                <Border x:Name="InfoOverlay" Grid.RowSpan="2" Background="#B3000000"
                         Visibility="Collapsed" Panel.ZIndex="21">
-                    <Border Background="White" BorderBrush="#40111111" BorderThickness="1" Width="520"
-                            HorizontalAlignment="Center" VerticalAlignment="Center" Padding="18">
+                    <Border Background="{StaticResource NkCardBrush}" BorderBrush="{StaticResource NkLineBrush}"
+                            BorderThickness="1" CornerRadius="12" Width="560"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Padding="20"
+                            Effect="{StaticResource NkShadow}"
+                            TextElement.Foreground="{StaticResource NkTextBrush}">
                         <StackPanel>
-                            <TextBlock x:Name="InfoTitle" Text="信息" FontSize="17" FontWeight="Black"
-                                       FontFamily="{StaticResource DisplayFont}"/>
+                            <TextBlock x:Name="InfoTitle" Text="信息" FontSize="17" FontWeight="SemiBold"
+                                       Foreground="{StaticResource NkTextBrush}"/>
                             <TextBlock x:Name="InfoBody" Text="" FontSize="12" TextWrapping="Wrap"
-                                       LineHeight="22" Margin="0,10,0,0"/>
-                            <Button Content="知道了" Style="{StaticResource MiniButtonPrimary}"
-                                    HorizontalAlignment="Right" Margin="0,14,0,0" Click="InfoClose_Click"/>
+                                       FontFamily="{StaticResource NkMonoFont}"
+                                       Foreground="{StaticResource NkText2Brush}"
+                                       LineHeight="22" Margin="0,12,0,0"/>
+                            <Button Content="知道了" Style="{StaticResource NkBtnPrimarySm}"
+                                    HorizontalAlignment="Right" Margin="0,16,0,0" Click="InfoClose_Click"/>
                         </StackPanel>
                     </Border>
                 </Border>
 
                 <!-- 轻提示 -->
                 <Border x:Name="ToastBox" Grid.Row="1" Visibility="Collapsed" VerticalAlignment="Bottom"
-                        HorizontalAlignment="Center" Background="#FFFFFF" CornerRadius="0"
-                        BorderBrush="{StaticResource Gold2Brush}" BorderThickness="1" Padding="14,8"
-                        Margin="0,0,0,20">
-                    <TextBlock x:Name="ToastText" Text="" FontSize="12"/>
+                        HorizontalAlignment="Center" Background="{StaticResource NkCardBrush}" CornerRadius="18"
+                        BorderBrush="{StaticResource NkNeonBrush}" BorderThickness="1" Padding="16,8"
+                        Margin="0,0,0,20" Effect="{StaticResource NkGlowNeonSoft}">
+                    <TextBlock x:Name="ToastText" Text="" FontSize="12"
+                               Foreground="{StaticResource NkTextBrush}"/>
                 </Border>
             </Grid>
         </Grid>
-    <!-- 顶层弹窗宿主：铺满整个窗口，不参与布局 -->
-    <Grid x:Name="TopOverlayHost" Grid.ColumnSpan="2" Panel.ZIndex="60"/>
+        <!-- 顶层弹窗宿主：铺满整个窗口，不参与布局 -->
+        <Grid x:Name="TopOverlayHost" Grid.ColumnSpan="2" Panel.ZIndex="60"/>
     </Grid>
 </Window>

@@ -123,7 +123,7 @@ public sealed class GemSimTool : UserControl, BoxTool
         addRow.Children.Add(AddBtn("自定义…", () => OpenEditor(), primary: true));
         poolPanel.Children.Add(addRow);
         var poolScroll = new ScrollViewer
-        {
+        { Style = (Style)Application.Current.FindResource("NkScrollViewer"),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             MaxHeight = 430,
             Content = _poolList,
@@ -175,7 +175,7 @@ public sealed class GemSimTool : UserControl, BoxTool
         logHead.Children.Add(clearLog);
         logPanel.Children.Add(logHead);
         logPanel.Children.Add(new ScrollViewer
-        {
+        { Style = (Style)Application.Current.FindResource("NkScrollViewer"),
             MaxHeight = 160,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = _logList,
@@ -198,7 +198,7 @@ public sealed class GemSimTool : UserControl, BoxTool
         foot.Children.Add(logPanel);
         foot.Children.Add(rulePanel);
 
-        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var scroll = new ScrollViewer { Style = (Style)Application.Current.FindResource("NkScrollViewer"), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         var body = new StackPanel { Margin = new Thickness(0, 0, 8, 8) };
         body.Children.Add(split);
         body.Children.Add(foot);
@@ -243,8 +243,8 @@ public sealed class GemSimTool : UserControl, BoxTool
         edSp.Children.Add(edButtons);
         _editor = new Border
         {
-            Background = Brushes.White,
-            BorderBrush = Brush("#40111111"),
+            Background = (Brush)Application.Current.FindResource("NkCardBrush"),
+            BorderBrush = Brush("#33FFFFFF"),
             BorderThickness = new Thickness(1),
             Width = 420,
             Padding = new Thickness(18),
@@ -642,9 +642,9 @@ public sealed class GemSimTool : UserControl, BoxTool
 
         var border = new Border
         {
-            BorderBrush = Brush(selected ? "#E30613" : "#24111111"),
+            BorderBrush = Brush(selected ? "#F87171" : "#26FFFFFF"),
             BorderThickness = new Thickness(selected ? 2 : 1),
-            Background = Brushes.White,
+            Background = (Brush)Application.Current.FindResource("NkCardBrush"),
             Padding = new Thickness(10, 8, 8, 8),
             Margin = new Thickness(0, 0, 0, 6),
             Cursor = Cursors.Hand,
@@ -665,9 +665,9 @@ public sealed class GemSimTool : UserControl, BoxTool
             {
                 _slotHost.Children.Add(new Border
                 {
-                    BorderBrush = Brush("#24111111"),
+                    BorderBrush = Brush("#26FFFFFF"),
                     BorderThickness = new Thickness(1),
-                    Background = Brushes.White,
+                    Background = (Brush)Application.Current.FindResource("NkCardBrush"),
                     Padding = new Thickness(12, 10, 12, 10),
                     Margin = new Thickness(0, 0, 0, 6),
                     Child = new TextBlock
@@ -703,9 +703,9 @@ public sealed class GemSimTool : UserControl, BoxTool
 
             var border = new Border
             {
-                BorderBrush = Brush(target ? "#E30613" : "#24111111"),
+                BorderBrush = Brush(target ? "#F87171" : "#26FFFFFF"),
                 BorderThickness = new Thickness(target ? 2 : 1),
-                Background = Brushes.White,
+                Background = (Brush)Application.Current.FindResource("NkCardBrush"),
                 Padding = new Thickness(12, 10, 12, 10),
                 Margin = new Thickness(0, 0, 0, 6),
                 Cursor = Cursors.Hand,
@@ -861,9 +861,9 @@ public sealed class GemSimTool : UserControl, BoxTool
         var brush = GemHighlight.BrushOf(name);
         if (brush == null)
         {
-            b.Foreground = (Brush)Application.Current.FindResource("InkBrush");
-            b.BorderBrush = (Brush)Application.Current.FindResource("LineBrush");
-            b.Background = System.Windows.Media.Brushes.White;
+            b.Foreground = (Brush)Application.Current.FindResource("NkTextBrush");
+            b.BorderBrush = (Brush)Application.Current.FindResource("NkLineBrush");
+            b.Background = (Brush)Application.Current.FindResource("NkWellBrush");
             return;
         }
         b.Foreground = brush;

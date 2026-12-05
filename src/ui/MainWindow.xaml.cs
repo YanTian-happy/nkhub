@@ -4,6 +4,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
@@ -27,6 +28,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Loaded += OnLoaded;
+        SourceInitialized += (_, _) => DarkTitleBar.Apply(this);
         Closed += (_, _) => Sse.Stop();
         PreviewKeyDown += OnPreviewKeyDown;
     }
@@ -47,7 +49,7 @@ public partial class MainWindow : Window
         UpdateStatus();
 
         Sse.Event += OnSseEvent;
-        Sse.Start();
+        if (!Api.Mock) Sse.Start();   // mock 模式没有后端，不建实时通道
 
         // 无头验收：--view=palette / more 直接打开壳层浮层
         if (AppArgs.Current.View is { Length: > 0 } shellView)
@@ -78,8 +80,8 @@ public partial class MainWindow : Window
                 Content = icon + page.Title,
                 Tag = page.Id,
                 GroupName = "nav",
-                Style = (Style)FindResource("NavButton"),
-                Margin = new Thickness(0, 0, 0, 5),
+                Style = (Style)FindResource("NkNavButton"),
+                Margin = new Thickness(0, 0, 0, 4),
             };
             rb.Checked += (s, _) =>
             {
@@ -116,6 +118,13 @@ public partial class MainWindow : Window
         _current = page.Id;
 
         Host.Content = view;
+
+        // 深色页自己铺满 NkBgBrush，内容宿主外框也跟着刷深，避免深色页四周出现白边；
+        // 还没迁移的旧页仍是白纸底。
+        HostFrame.Background = view is IDarkSurface
+            ? (Brush)FindResource("NkBgBrush")
+            : (Brush)FindResource("BodyBrush");
+
         ShTitle.Text = page.Title;
 
         if (_navs.TryGetValue(page.Id, out var rb) && rb.IsChecked != true) rb.IsChecked = true;
@@ -144,7 +153,23 @@ public partial class MainWindow : Window
             catch (Exception ex) { Diag.Error($"页面 {page.Id} 刷新失败: {ex.Message}"); }
         }
 
+        PlayPageEnter();
         UpdateStatus();
+    }
+
+    /// <summary>
+    /// 页面切换微过渡：内容淡入 + 10px 上浮。
+    /// 只动 HostFrame 一个容器，不进 DataTemplate，长列表零额外动画。
+    /// </summary>
+    void PlayPageEnter()
+    {
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        HostFrame.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)) { EasingFunction = ease });
+
+        if (HostFrame.RenderTransform is TranslateTransform tt)
+            tt.BeginAnimation(TranslateTransform.YProperty,
+                new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(300)) { EasingFunction = ease });
     }
 
     // ==================== 状态条 ====================
@@ -153,8 +178,14 @@ public partial class MainWindow : Window
         Api.Probe();
         SrvState.Text = Api.Online ? "本地服务正常" : "本地服务离线";
         LiveState.Text = Sse.Connected ? "实时·已连接" : "实时·连接中";
-        if (Api.Online) SrvChip.Opacity = 1; else SrvChip.Opacity = 0.6;
-        LiveChip.Opacity = Sse.Connected ? 1 : 0.55;
+
+        SrvDot.Fill = (Brush)FindResource(Api.Online ? "NkOkBrush" : "NkBadBrush");
+        SrvDot.Effect = Api.Online ? (System.Windows.Media.Effects.Effect)FindResource("NkGlowOk") : null;
+        LiveDot.Fill = (Brush)FindResource(Sse.Connected ? "NkOkBrush" : "NkWarnBrush");
+        LiveDot.Effect = Sse.Connected ? (System.Windows.Media.Effects.Effect)FindResource("NkGlowOk") : null;
+
+        if (Api.Online) SrvChip.Opacity = 1; else SrvChip.Opacity = 0.65;
+        LiveChip.Opacity = Sse.Connected ? 1 : 0.6;
     }
 
     void OnSseEvent(string name)

@@ -18,8 +18,8 @@ public sealed class ShelfLine
     public bool Sold { get; init; }
     public string StateText => Sold ? "sold" : "sale";
     public Brush StateBrush => Sold
-        ? new SolidColorBrush(Color.FromRgb(0x76, 0x76, 0x76))
-        : new SolidColorBrush(Color.FromRgb(0x1B, 0x4F, 0xD8));
+        ? new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8))
+        : new SolidColorBrush(Color.FromRgb(0x7C, 0xB3, 0xFF));
     public List<AttrChip> Attrs { get; init; } = new();
     public string LastText { get; init; } = "";
 }
@@ -28,6 +28,6 @@ public sealed class ShelfLine
 public sealed class AttrChip
 {
     public string Text { get; init; } = "";
-    public Brush Brush { get; init; } = Brushes.Black;
+    public Brush Brush { get; init; } = Brushes.Gray;
     public string Kind { get; init; } = "";
 }
