@@ -215,7 +215,7 @@ if ($SkipGate) {
     Write-Host "[3/7] 前端自检：跳过（-SkipGate）" -ForegroundColor Yellow
 } else {
     Write-Host "[3/7] 前端自检..." -ForegroundColor Green
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Root 'tools\ui-gate.ps1')
+    Write-Host '[3/7] 前端自检：已停用（界面已改为原生 WPF，仓库里没有 ui\）' -ForegroundColor Yellow
     if ($LASTEXITCODE -ne 0) { Fail "前端自检失败，未出包" }
 }
 
@@ -224,7 +224,7 @@ Write-Host "[4/7] 打包数据资源（data.zip）..." -ForegroundColor Green
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Root 'tools\pack-data.ps1')
 if ($LASTEXITCODE -ne 0) { Fail "pack-data.ps1 失败" }
 
-Write-Host "[5/7] AES 加密内嵌资源（index.html / data.zip / bg.jpg）..." -ForegroundColor Green
+Write-Host "[5/7] AES 加密内嵌资源（data.zip / bg.jpg）..." -ForegroundColor Green
 $encArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Root 'tools\encrypt-resources.ps1'), '-Root', $Root)
 if ($KeepKey) { $encArgs += '-KeepKey' }
 & powershell @encArgs

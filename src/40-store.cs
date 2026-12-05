@@ -157,8 +157,9 @@ namespace NkHub
         {
             // 用户数据固定放 %APPDATA%\NkHub\data，不污染 exe 所在目录。
             // exe 旁边不再生成 data\，真正做到"只有一个 exe"。
-            string appData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NkHub", "data");
+            string appData = string.IsNullOrEmpty(Program.DataDirOverride)
+                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NkHub", "data")
+                : Path.GetFullPath(Program.DataDirOverride);
             Directory.CreateDirectory(appData);
             DataDir = appData;
             // 先把内嵌的用户数据落盘，再加载（否则首次启动读不到）

@@ -1,0 +1,114 @@
+<UserControl x:Class="NkHubNative.Views.CatalogTool"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:NkHubNative">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 统计 -->
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/><ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/><ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/><ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
+                <StackPanel>
+                    <TextBlock x:Name="CatAll" Text="-" FontSize="28" FontWeight="Black" FontFamily="{StaticResource DisplayFont}"/>
+                    <TextBlock Text="收录条目" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,2,0,0"/>
+                    <TextBlock Text="本机物品字典" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,4,0,0" Opacity="0.8"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="2" BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
+                <StackPanel>
+                    <TextBlock x:Name="CatShown" Text="-" FontSize="28" FontWeight="Black" FontFamily="{StaticResource DisplayFont}"/>
+                    <TextBlock Text="当前筛选" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,2,0,0"/>
+                    <TextBlock Text="分类 / 搜索后" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,4,0,0" Opacity="0.8"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="4" BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
+                <StackPanel>
+                    <TextBlock x:Name="CatCount" Text="-" FontSize="28" FontWeight="Black" FontFamily="{StaticResource DisplayFont}"/>
+                    <TextBlock Text="分类数" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,2,0,0"/>
+                    <TextBlock Text="见下方分类条" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,4,0,0" Opacity="0.8"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="6" BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
+                <StackPanel>
+                    <TextBlock x:Name="CatNoIcon" Text="-" FontSize="28" FontWeight="Black" FontFamily="{StaticResource DisplayFont}"/>
+                    <TextBlock Text="缺图标" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,2,0,0"/>
+                    <TextBlock Text="显示占位图" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,4,0,0" Opacity="0.8"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- 搜索 -->
+        <Grid Grid.Row="1" Margin="0,0,0,8">
+            <Grid Width="320" HorizontalAlignment="Left">
+                <TextBox x:Name="CatQ" Style="{StaticResource SearchBox}" Height="30" TextChanged="CatQ_TextChanged"/>
+                <TextBlock x:Name="CatQHint" Text="搜物品名 / 物品 id" IsHitTestVisible="False"
+                           Margin="10,0,0,0" VerticalAlignment="Center" FontSize="12"
+                           Foreground="{StaticResource Text3Brush}"/>
+            </Grid>
+            <Button Content="清空" Style="{StaticResource MiniButton}" HorizontalAlignment="Right"
+                    Click="Clear_Click"/>
+        </Grid>
+
+        <!-- 分类条 -->
+        <WrapPanel x:Name="Chips" Grid.Row="2" Margin="0,0,0,8"/>
+
+        <!-- 网格 -->
+        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="CatGrid">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Width="150" Height="96" Margin="0,0,8,8" Background="White"
+                                BorderBrush="{StaticResource RuleBrush}" BorderThickness="1" Padding="10,8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <local:AsyncImage Grid.Column="0" Url="{Binding IconUrl}" Width="32" Height="32"
+                                                  VerticalAlignment="Top"
+                                                  RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                    <TextBlock Text="{Binding Name}" FontSize="12" TextWrapping="Wrap"
+                                               MaxHeight="34" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding CatName}" FontSize="10" Margin="0,3,0,0"
+                                               FontFamily="{StaticResource MonoFont}"
+                                               Foreground="{StaticResource Text3Brush}"/>
+                                    <TextBlock Text="{Binding VariantText}" FontSize="10"
+                                               FontFamily="{StaticResource MonoFont}"
+                                               Foreground="{StaticResource AccentBrush}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- 分页 -->
+        <Grid Grid.Row="5" Margin="0,8,0,0">
+            <StackPanel Orientation="Horizontal">
+                <Button Content="上一页" Style="{StaticResource MiniButton}" Click="Prev_Click"/>
+                <TextBlock x:Name="PageText" Text="" FontSize="11" FontFamily="{StaticResource MonoFont}"
+                           Foreground="{StaticResource Text3Brush}" Margin="10,0,10,0"
+                           VerticalAlignment="Center"/>
+                <Button Content="下一页" Style="{StaticResource MiniButton}" Click="Next_Click"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

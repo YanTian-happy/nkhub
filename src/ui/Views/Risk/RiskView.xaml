@@ -1,0 +1,148 @@
+<UserControl x:Class="NkHubNative.Views.RiskView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <!-- 风险确认闸门 -->
+        <Border x:Name="Gate" Background="Transparent">
+            <Border BorderBrush="#40111111" BorderThickness="1" VerticalAlignment="Top" Padding="0">
+                <StackPanel>
+                    <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,10">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="使用前风险确认" FontSize="17" FontWeight="Black"
+                                       FontFamily="{StaticResource DisplayFont}"/>
+                            <TextBlock Text="修改游戏客户端内容存在账号和客户端损坏风险，请在继续前阅读并确认"
+                                       FontSize="11" FontFamily="{StaticResource MonoFont}"
+                                       Foreground="{StaticResource Text3Brush}" Margin="10,0,0,0"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="#FFF7F7" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1"
+                            Padding="16,14" Margin="16">
+                        <StackPanel>
+                            <TextBlock Text="⚠ 重要操作风险说明" FontSize="13" FontWeight="Bold"
+                                       Foreground="{StaticResource AccentBrush}"/>
+                            <TextBlock Margin="0,8,0,0" FontSize="12" LineHeight="24" TextWrapping="Wrap"
+                                       Text="· 本功能只修改游戏进程内存，不改动任何文件，关闭游戏即自动恢复到原版。"/>
+                            <TextBlock Margin="0,2,0,0" FontSize="12" LineHeight="24" TextWrapping="Wrap"
+                                       Text="· 任何客户端修改都可能违反游戏服务条款，相关风险由使用者自行承担。"/>
+                            <TextBlock Margin="0,2,0,0" FontSize="12" LineHeight="24" TextWrapping="Wrap"
+                                       Text="· 全秒属于明显异常速率，服务端可能检测并封禁账号，请务必只在小号上使用。"/>
+                            <TextBlock Margin="0,2,0,0" FontSize="12" LineHeight="24" TextWrapping="Wrap"
+                                       Text="· 同一台设备上的大号可能被关联，建议不要与大号同时在线。"/>
+                        </StackPanel>
+                    </Border>
+
+                    <CheckBox x:Name="Agree" Content="我已了解相关风险，并确认只在小号上使用"
+                              FontSize="13" Margin="16,0,16,12" Checked="Agree_Changed" Unchecked="Agree_Changed"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="16,0,16,16">
+                        <Button Content="暂不使用" Style="{StaticResource MiniButton}" Click="Cancel_Click"/>
+                        <Button x:Name="ContinueBtn" Content="已了解，继续" Style="{StaticResource MiniButtonPrimary}"
+                                Margin="10,0,0,0" IsEnabled="False" Click="Continue_Click"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
+
+        <!-- 全秒主界面 -->
+        <Grid x:Name="Main" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/><ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="*"/><ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="*"/><ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock x:Name="DbState" Text="未开启" FontSize="24" FontWeight="Black" FontFamily="{StaticResource DisplayFont}"/>
+                        <TextBlock Text="加速状态" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,2,0,0"/>
+                        <TextBlock x:Name="DbStateSub" Text="按「开启全秒」启动" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,4,0,0" Opacity="0.8"/>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock x:Name="DbPid" Text="—" FontSize="24" FontWeight="Black" FontFamily="{StaticResource DisplayFont}"/>
+                        <TextBlock Text="游戏进程" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,2,0,0"/>
+                        <TextBlock x:Name="DbPidSub" Text="未找到奶块窗口" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,4,0,0" Opacity="0.8"/>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="4" BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock x:Name="DbSites" Text="0/4" FontSize="24" FontWeight="Black" FontFamily="{StaticResource DisplayFont}"/>
+                        <TextBlock Text="补丁项" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,2,0,0"/>
+                        <TextBlock x:Name="DbSitesSub" Text="等待连接" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,4,0,0" Opacity="0.8"/>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="6" BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="×35" FontSize="24" FontWeight="Black" FontFamily="{StaticResource DisplayFont}"/>
+                        <TextBlock Text="参考速度" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,2,0,0"/>
+                        <TextBlock Text="原版约 1 块/秒" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,4,0,0" Opacity="0.8"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Grid.Row="1" BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="全秒开关" FontSize="17" FontWeight="Black" FontFamily="{StaticResource DisplayFont}"/>
+                            <TextBlock Text="改完立刻生效；关游戏自动恢复" FontSize="11" FontFamily="{StaticResource MonoFont}"
+                                       Foreground="{StaticResource Text3Brush}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Button Content="刷新状态" Style="{StaticResource MiniButton}" HorizontalAlignment="Right"
+                                Click="Refresh_Click"/>
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,10">
+                        <Button x:Name="BtnOn" Content="开启全秒" Style="{StaticResource MiniButtonPrimary}"
+                                Padding="22,0" Click="BtnOn_Click"/>
+                        <Button x:Name="BtnOff" Content="还原原版" Style="{StaticResource MiniButton}"
+                                Margin="8,0,0,0" Padding="18,0" Click="BtnOff_Click"/>
+                        <TextBlock x:Name="DbTip" Text="需要先开游戏并进入画面" FontSize="11"
+                                   FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}"
+                                   Margin="12,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <TextBlock Text="补丁状态" FontSize="11" FontFamily="{StaticResource MonoFont}"
+                               Foreground="{StaticResource Text3Brush}" Margin="0,4,0,4"/>
+                    <ItemsControl x:Name="SiteList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="200"/>
+                                        <ColumnDefinition Width="140"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12"
+                                               FontFamily="{StaticResource MonoFont}"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="12"
+                                               FontFamily="{StaticResource MonoFont}"
+                                               Foreground="{StaticResource Text3Brush}"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding StateText}" FontSize="11"
+                                               FontFamily="{StaticResource MonoFont}"
+                                               Foreground="{Binding StateBrush}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Border Background="#FFF7F7" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1"
+                            Padding="12,8" Margin="0,10,0,0">
+                        <TextBlock FontSize="12" TextWrapping="Wrap"
+                                   Text="⚠ 全秒是明显异常速率，服务端可能检测；请只在小号上使用，风险自负。"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

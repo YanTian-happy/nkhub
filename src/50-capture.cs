@@ -56,6 +56,10 @@ namespace NkHub
         public static string UpdateBase = "https://raw.githubusercontent.com/YanTian-happy/NKhub/main/docs";
         public static string UpdateBaseAlt = "https://gitee.com/YanT114514/nkhub/raw/main/docs";
         public static string FeedbackUrl = "";
+        // v0.28.0：AI 助手（用户自带 Key，DPAPI 加密存盘；Base 只允许 https 或本机）
+        public static string AiBase = "https://api.deepseek.com/v1";
+        public static string AiModel = "deepseek-chat";
+        public static string AiKey = "";
         public static bool AutoCheckUpdate = true;
         // v0.21.8：内存桥（实验性，默认关）。开启后只做只读探测：找进程 / 模块基址 / RTTI 类名。
         public static bool MemBridge = false;
@@ -95,6 +99,20 @@ namespace NkHub
                     UpdateBaseAlt = Convert.ToString(v) ?? "";
                 if (d != null && d.TryGetValue("feedbackUrl", out v))
                     FeedbackUrl = Convert.ToString(v) ?? "";
+                if (d != null && d.TryGetValue("aiBase", out v))
+                {
+                    string t2 = (Convert.ToString(v) ?? "").Trim();
+                    if (t2.Length > 0) AiBase = t2;
+                }
+                if (d != null && d.TryGetValue("aiModel", out v))
+                {
+                    string t3 = (Convert.ToString(v) ?? "").Trim();
+                    if (t3.Length > 0) AiModel = t3;
+                }
+                if (d != null && d.TryGetValue("aiKey", out v))
+                {
+                    try { AiKey = Store.Dec(Convert.ToString(v) ?? ""); } catch { AiKey = ""; }
+                }
                 if (d != null && d.TryGetValue("autoCheckUpdate", out v))
                     AutoCheckUpdate = Convert.ToBoolean(v);
                 if (d != null && d.TryGetValue("memBridge", out v))
@@ -167,6 +185,10 @@ namespace NkHub
                 if (d != null && d.ContainsKey("memWrite"))
                     memWrite = Convert.ToBoolean(d["memWrite"]);
                 // v0.27：快捷键（空字符串 = 禁用这一项；格式如 Ctrl+Shift+S / Shift+Tab）
+                string aiBase = AiBase, aiModel = AiModel, aiKey = AiKey;
+                if (d != null && d.ContainsKey("aiBase")) aiBase = (Convert.ToString(d["aiBase"]) ?? "").Trim();
+                if (d != null && d.ContainsKey("aiModel")) aiModel = (Convert.ToString(d["aiModel"]) ?? "").Trim();
+                if (d != null && d.ContainsKey("aiKey")) aiKey = Convert.ToString(d["aiKey"]) ?? "";
                 string hkMini = HkMini, hkSearch = HkSearch, hkPalette = HkPalette;
                 if (d != null && d.ContainsKey("hkMini")) hkMini = (Convert.ToString(d["hkMini"]) ?? "").Trim();
                 if (d != null && d.ContainsKey("hkSearch")) hkSearch = (Convert.ToString(d["hkSearch"]) ?? "").Trim();
@@ -182,6 +204,8 @@ namespace NkHub
                     return new { ok = false, message = "备用更新源必须是 https 地址" };
                 if (feedbackUrl.Length > 0 && !Net.Allowed(feedbackUrl))
                     return new { ok = false, message = "反馈地址必须是 https 地址（本机调试可用 http://127.0.0.1）" };
+                if (aiBase.Length > 0 && !Net.Allowed(aiBase))
+                    return new { ok = false, message = "AI 接口地址必须是 https（本机调试可用 http://127.0.0.1）" };
 
                 MinimizeToTray = minimize;
                 AutoImportChest = autoImport;
@@ -194,6 +218,7 @@ namespace NkHub
                 UpdateBase = updateBase;
                 UpdateBaseAlt = updateBaseAlt;
                 FeedbackUrl = feedbackUrl;
+                AiBase = aiBase; AiModel = aiModel; AiKey = aiKey;
                 bool hkChanged = hkMini != HkMini || hkSearch != HkSearch || hkPalette != HkPalette;
                 HkMini = hkMini;
                 HkSearch = hkSearch;
@@ -352,11 +377,14 @@ namespace NkHub
         static BlockingCollection<string> _dumpQ;
         static Thread _dumpTh;
         static long _dumpDropped;
+        static long _dumpWritten;
         static string _dumpError = "";
         static readonly object _dumpLock = new object();
         public static long FrameErrors;
         public static string LastFrameError = "";
         public static long DumpDropped { get { return Interlocked.Read(ref _dumpDropped); } }
+        /// <summary>v0.32.0：已写入日志的行数，和 DumpDropped 一起算真实丢包率。</summary>
+        public static long DumpWritten { get { return Interlocked.Read(ref _dumpWritten); } }
         public static string DumpError { get { return _dumpError; } }
         static readonly List<Candidate> Cand = new List<Candidate>();
         static int _candId;

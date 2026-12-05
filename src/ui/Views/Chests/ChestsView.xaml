@@ -1,0 +1,420 @@
+<UserControl x:Class="NkHubNative.Views.ChestsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:NkHubNative">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- ===== 统计条（3 个数字 + 开机自动抓包） ===== -->
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/><ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/><ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/><ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="Transparent" CornerRadius="0"
+                    BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
+                <StackPanel>
+                    <TextBlock x:Name="ChCount" Text="-" FontSize="28" FontWeight="Black"
+                               Foreground="{StaticResource InkBrush}" FontFamily="{StaticResource DisplayFont}"/>
+                    <TextBlock Text="箱子数量" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Background="Transparent" CornerRadius="0"
+                    BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
+                <StackPanel>
+                    <TextBlock x:Name="ChTypes" Text="-" FontSize="28" FontWeight="Black"
+                               Foreground="{StaticResource InkBrush}" FontFamily="{StaticResource DisplayFont}"/>
+                    <TextBlock Text="物品种类" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="4" Background="Transparent" CornerRadius="0"
+                    BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
+                <StackPanel>
+                    <TextBlock x:Name="ChTotal" Text="-" FontSize="28" FontWeight="Black"
+                               Foreground="{StaticResource InkBrush}" FontFamily="{StaticResource DisplayFont}"/>
+                    <TextBlock Text="物品总件数" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="6" Background="Transparent" CornerRadius="0"
+                    BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
+                <StackPanel VerticalAlignment="Center">
+                    <CheckBox x:Name="ChkAuto" Content="开机自动抓包" Foreground="{StaticResource Green1Brush}"
+                              FontSize="13" IsChecked="True" Checked="ChkAuto_Changed" Unchecked="ChkAuto_Changed"/>
+                    <TextBlock Text="启动时自动抓包并写入本页" FontSize="11"
+                               Foreground="{StaticResource Text3Brush}" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ===== 搜索箱子内容 ===== -->
+        <Border Grid.Row="1" Background="{StaticResource CardBgBrush}" CornerRadius="0"
+                BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Margin="0,0,0,10">
+            <StackPanel>
+                <Border Background="{StaticResource ThBrush}" CornerRadius="0" Padding="16,10"
+                        BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="搜索箱子内容" FontSize="17" FontWeight="Black"
+                                       Foreground="{StaticResource InkBrush}" FontFamily="{StaticResource DisplayFont}" VerticalAlignment="Center"/>
+                            <TextBlock Text="物品名、宝石名或附魔名都行，结果显示所在箱子" FontSize="11"
+                                       Foreground="{StaticResource Text3Brush}" Margin="10,0,0,0"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Button x:Name="BtnClearSearch" Content="清空" Style="{StaticResource MiniButton}"
+                                HorizontalAlignment="Right" Visibility="Collapsed" Click="BtnClearSearch_Click"/>
+                    </Grid>
+                </Border>
+                <Border Padding="10,10,16,12">
+                    <Grid>
+                        <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" Height="34"
+                                 TextChanged="SearchBox_TextChanged"/>
+                        <TextBlock x:Name="SearchHint" IsHitTestVisible="False" Margin="11,0,0,0"
+                                   VerticalAlignment="Center" FontSize="12"
+                                   Foreground="{StaticResource Text3Brush}"
+                                   Text="例如：司机 / 锋矢5 / 坚固Ⅲ（回车搜索，结果显示在下方「检索结果」）"/>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== 主面板：聚合 / 单箱 / 检索 ===== -->
+        <Border Grid.Row="2" Background="{StaticResource CardBgBrush}" CornerRadius="0"
+                BorderBrush="{StaticResource LineBrush}" BorderThickness="1" ClipToBounds="True">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Background="{StaticResource ThBrush}" CornerRadius="0"
+                        Padding="16,10" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="ChestTitle" Text="全仓物品聚合" FontSize="17" FontWeight="Black" FontFamily="{StaticResource DisplayFont}"
+                                       Foreground="{StaticResource GoldBrush}"/>
+                            <TextBlock x:Name="ChestSub" Text="卡片视图 · 点击查看该物品所在箱子" FontSize="11" FontFamily="{StaticResource MonoFont}"
+                                       Foreground="{StaticResource Text3Brush}" Margin="10,0,0,0"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="ViewAgg" Content="全仓聚合" Style="{StaticResource SegButton}"
+                                             GroupName="chestview" IsChecked="True" Tag="agg" Checked="View_Checked"/>
+                                <RadioButton x:Name="ViewOne" Content="单箱视图" Style="{StaticResource SegButton}"
+                                             GroupName="chestview" Tag="one" Checked="View_Checked"/>
+                                <RadioButton x:Name="ViewSearch" Content="检索结果" Style="{StaticResource SegButton}"
+                                             GroupName="chestview" Tag="search" Checked="View_Checked"
+                                             Margin="0"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- 聚合 -->
+                <ScrollViewer x:Name="AggArea" Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled" Padding="12">
+                    <ItemsControl x:Name="AggFlow">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Width="186" Height="150" Margin="0" CornerRadius="0"
+                                        Background="Transparent"
+                                        BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,1,1" Cursor="Hand"
+                                        ToolTip="点击查看该物品所在箱子" MouseLeftButtonUp="AggCard_Click">
+                                    <StackPanel Margin="9,9,9,8" HorizontalAlignment="Center">
+                                        <local:AsyncImage Url="{Binding IconUrl}" Width="40" Height="40"
+                                               RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                               HorizontalAlignment="Center" Margin="0,0,0,5"/>
+                                        <TextBlock Text="{Binding Name}" FontSize="11" TextAlignment="Center"
+                                                   TextWrapping="Wrap" Height="31" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding StacksText}" FontSize="11" TextAlignment="Center"
+                                                   Foreground="{StaticResource GoldBrush}" Margin="0,1,0,0"/>
+                                        <TextBlock Text="{Binding NumText}" FontSize="16" FontWeight="Bold"
+                                                   TextAlignment="Center" Foreground="{StaticResource GoldBrush}"
+                                                   FontFamily="{StaticResource MonoFont}" Margin="0,2,0,0"/>
+                                        <TextBlock Text="{Binding SubText}" FontSize="11" TextAlignment="Center"
+                                                   Foreground="{StaticResource Text3Brush}"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <!-- 单箱视图 -->
+                <Grid x:Name="OneArea" Grid.Row="1" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Background="Transparent" BorderBrush="{StaticResource LineBrush}"
+                            BorderThickness="0,0,0,1" Padding="12,9">
+                        <Grid>
+                            <TextBlock x:Name="ChEditName" Text="未选择箱子" FontSize="12"
+                                       FontFamily="{StaticResource MonoFont}"
+                                       Foreground="{StaticResource Text3Brush}" VerticalAlignment="Center"/>
+                            <Button x:Name="BtnDeleteChest" Content="删除此箱" Style="{StaticResource MiniButton}"
+                                    HorizontalAlignment="Right" Click="BtnDeleteChest_Click"/>
+                        </Grid>
+                    </Border>
+
+                    <Border x:Name="ChangeBox" Grid.Row="1" Visibility="Collapsed" Margin="12,10,12,0"
+                            Padding="9,12" CornerRadius="0" Background="#29000000"
+                            BorderBrush="#14FFFFFF" BorderThickness="1">
+                        <StackPanel>
+                            <TextBlock Text="最近一次变动" FontSize="11" Foreground="{StaticResource Text3Brush}"
+                                       Margin="0,0,0,3"/>
+                            <TextBlock x:Name="ChangeLine" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 表头 -->
+                    <Border Grid.Row="2" Background="{StaticResource ThBrush}" Margin="0,10,0,0"
+                            BorderBrush="{StaticResource Gold3Brush}" BorderThickness="0,0,0,1">
+                        <Grid Height="32">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="56"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="70"/>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="290"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="槽位" FontSize="11" FontWeight="Normal" FontFamily="{StaticResource MonoFont}"
+                                       Foreground="{StaticResource Text3Brush}" Margin="13,0,0,0"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="物品" FontSize="11" FontWeight="Normal" FontFamily="{StaticResource MonoFont}"
+                                       Foreground="{StaticResource Text3Brush}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="数量" FontSize="11" FontWeight="Normal" TextAlignment="Right" FontFamily="{StaticResource MonoFont}"
+                                       Foreground="{StaticResource Text3Brush}" Margin="0,0,13,0"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="3" Text="组数" FontSize="11" FontWeight="Normal" TextAlignment="Right" FontFamily="{StaticResource MonoFont}"
+                                       Foreground="{StaticResource Text3Brush}" Margin="0,0,13,0"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="4" Text="宝石" FontSize="11" FontWeight="Normal" FontFamily="{StaticResource MonoFont}"
+                                       Foreground="{StaticResource Text3Brush}" Margin="13,0,0,0"
+                                       VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+
+                    <ListBox x:Name="OneList" Grid.Row="3" Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             VirtualizingPanel.IsVirtualizing="True"
+                             VirtualizingPanel.VirtualizationMode="Recycling"
+                             VirtualizingPanel.ScrollUnit="Pixel"
+                             ItemContainerStyle="{StaticResource ChatRowStyle}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <!-- 组主行 -->
+                                    <Border BorderBrush="#0EFFFFFF" BorderThickness="0,0,0,1" Background="Transparent"
+                                            Cursor="Hand" MouseLeftButtonUp="GroupRow_Click">
+                                        <Grid Margin="0" MinHeight="50">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="56"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="70"/>
+                                                <ColumnDefinition Width="120"/>
+                                                <ColumnDefinition Width="290"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <TextBlock Grid.Column="0" Text="{Binding SlotsText}" FontSize="12"
+                                                       Foreground="{StaticResource Text2Brush}"
+                                                       Margin="13,0,0,0" VerticalAlignment="Center"/>
+
+                                            <Grid Grid.Column="1" Margin="0,6,10,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <local:AsyncImage Grid.Column="0" Url="{Binding Rep.IconUrl}" Width="40"
+                                                       Height="40" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                       RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Rep.Name}" FontSize="12.5"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                                                        <TextBlock Text="{Binding Rep.DurabilityText}" FontSize="11"
+                                                                   Foreground="{StaticResource Text3Brush}"
+                                                                   VerticalAlignment="Center"/>
+                                                        <Border Height="6" Width="52" CornerRadius="0" Margin="4,0"
+                                                                Background="Transparent" VerticalAlignment="Center"
+                                                                Visibility="{Binding Rep.ShowDurability, Converter={StaticResource BoolToVis}}">
+                                                            <Border HorizontalAlignment="Left" CornerRadius="0"
+                                                                    Height="6" Width="{Binding Rep.DurabilityBarWidth}"
+                                                                    Background="{Binding Rep.DurabilityColor}"/>
+                                                        </Border>
+                                                        <ItemsControl ItemsSource="{Binding Rep.Enchants}">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Border Background="#F5F5F5" BorderBrush="#40E9C97C"
+                                                                            BorderThickness="1" CornerRadius="0" Padding="4,0"
+                                                                            Margin="0,1,3,1">
+                                                                        <TextBlock Text="{Binding}" FontSize="10.5"
+                                                                                   Foreground="#E6C98A"/>
+                                                                    </Border>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center"
+                                                        HorizontalAlignment="Right" Margin="0,0,13,0">
+                                                <TextBlock Text="{Binding TotalText}" FontSize="12"
+                                                           FontFamily="{StaticResource MonoFont}"
+                                                           HorizontalAlignment="Right"/>
+                                                <TextBlock Text="{Binding StackTag}" FontSize="11"
+                                                           Foreground="{StaticResource GoldBrush}"
+                                                           HorizontalAlignment="Right"/>
+                                            </StackPanel>
+
+                                            <TextBlock Grid.Column="3" Text="{Binding GroupText}" FontSize="11"
+                                                       Foreground="{StaticResource GoldBrush}"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                       Margin="0,0,13,0"/>
+
+                                            <ItemsControl Grid.Column="4" ItemsSource="{Binding Rep.Gems}"
+                                                          VerticalAlignment="Center" Margin="13,0,8,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                                            <Border Background="Transparent" CornerRadius="0" Padding="3,0"
+                                                                    VerticalAlignment="Center" Margin="0,0,4,0">
+                                                                <TextBlock Text="{Binding IndexText}" FontSize="10"
+                                                                           Foreground="{StaticResource Text3Brush}"/>
+                                                            </Border>
+                                                            <TextBlock Text="{Binding GemName}" FontSize="11"
+                                                                       Foreground="#9EC9F5" VerticalAlignment="Center"
+                                                                       Margin="0,0,4,0"/>
+                                                            <ItemsControl ItemsSource="{Binding Chips}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Border Background="#0F1B4FD8" BorderBrush="#481B4FD8"
+                                                                                BorderThickness="1" CornerRadius="0"
+                                                                                Padding="4,0" Margin="0,1,3,1">
+                                                                            <TextBlock Text="{Binding}" FontSize="11"
+                                                                                       Foreground="#BFDCFA"/>
+                                                                        </Border>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- 子行（同物品展开） -->
+                                    <ItemsControl ItemsSource="{Binding Kids}"
+                                                  Visibility="{Binding IsOpen, Converter={StaticResource BoolToVis}}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#2E000000" BorderBrush="#0EFFFFFF"
+                                                        BorderThickness="0,0,0,1">
+                                                    <Grid MinHeight="34">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="56"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="70"/>
+                                                            <ColumnDefinition Width="120"/>
+                                                            <ColumnDefinition Width="290"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0" Text="{Binding SlotText}"
+                                                                   FontSize="12" Foreground="{StaticResource Text3Brush}"
+                                                                   Margin="13,0,0,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12.5"
+                                                                   Margin="26,0,10,0" VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding CountText}"
+                                                                   FontSize="12" HorizontalAlignment="Right"
+                                                                   VerticalAlignment="Center" Margin="0,0,13,0"/>
+                                                        <TextBlock Grid.Column="3" Text="{Binding GroupText}"
+                                                                   FontSize="11" Foreground="{StaticResource Text3Brush}"
+                                                                   HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                                   Margin="0,0,13,0"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBlock x:Name="OneEmpty" Grid.Row="3" Text="这个箱子没有记录" FontSize="13"
+                               Foreground="{StaticResource Text3Brush}" HorizontalAlignment="Center"
+                               VerticalAlignment="Center" Visibility="Collapsed"/>
+                </Grid>
+
+                <!-- 检索结果 -->
+                <Grid x:Name="SearchArea" Grid.Row="1" Visibility="Collapsed">
+                    <ListBox x:Name="SearchList" Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             VirtualizingPanel.IsVirtualizing="True"
+                             VirtualizingPanel.VirtualizationMode="Recycling"
+                             ItemContainerStyle="{StaticResource ChatRowStyle}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="#0EFFFFFF" BorderThickness="0,0,0,1">
+                                    <Grid Margin="14,6" MinHeight="40">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="240"/>
+                                            <ColumnDefinition Width="80"/>
+                                            <ColumnDefinition Width="90"/>
+                                        </Grid.ColumnDefinitions>
+                                        <local:AsyncImage Grid.Column="0" Url="{Binding IconUrl}" Width="32" Height="32"
+                                               VerticalAlignment="Center" Margin="0,0,8,0"
+                                               RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontSize="12.5"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding MatchText}" FontSize="10.5"
+                                                       Foreground="{StaticResource Text3Brush}"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding WhereText}" FontSize="11.5"
+                                                   Foreground="{StaticResource Text3Brush}"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding CountText}" FontSize="12"
+                                                   FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <Button Grid.Column="4" Content="查看箱子" Style="{StaticResource MiniButton}"
+                                                HorizontalAlignment="Right" Tag="{Binding}"
+                                                Click="JumpToChest_Click"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock x:Name="SearchEmpty" Text="在上方搜索框输入物品 / 宝石 / 附魔名" FontSize="13"
+                               Foreground="{StaticResource Text3Brush}" HorizontalAlignment="Center"
+                               VerticalAlignment="Center"/>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

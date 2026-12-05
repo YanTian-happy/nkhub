@@ -32,6 +32,15 @@ namespace NkHub
             Map("POST", "/api/digboost/enable", ctx => DigBoost.Set(true));
             Map("POST", "/api/digboost/disable", ctx => DigBoost.Set(false));
 
+            // ---- 数值百科（v0.29.0）----
+            // 数据：build\data\wiki_num.json（nkwiki「奶块数值百科」380 条索引 + 说明正文 + 本地缺的 2 张表）
+            // 抓取/内化：tools\fetch-wiki-num.ps1 + tools\gen-wiki-num.py；只读，不镜像网站。
+            Map("*", "/api/wiki/num", ctx => WikiNum.Index(Q(ctx, "q"), Q(ctx, "chapter"),
+                                                          Convert.ToInt32(Q(ctx, "limit", "20"))));
+            Map("*", "/api/wiki/num/article", ctx => WikiNum.Article(Q(ctx, "number"),
+                                                          Convert.ToInt32(Q(ctx, "id", "0"))));
+            Map("*", "/api/wiki/num/chapters", ctx => WikiNum.Chapters());
+
             // ---- v0.18.0 收尾：旧 else-if 链里最后 16 条接口搬进路由表 ----
             // 到这里旧链已经清空，Handle() 里只剩静态页 / 图标 / 模块代理 / 模块管理，
             // 其余一律走表；表里没有的就是真 404。

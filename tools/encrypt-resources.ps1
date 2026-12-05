@@ -88,7 +88,6 @@ function Copy-Plain([string]$InFile, [string]$OutFile) {
 }
 
 $jobs = @(
-    @{ In = (Join-Path $Root 'ui\index.html');        Out = (Join-Path $encDir 'index.html') },
     @{ In = (Join-Path $Root 'build\_data.zip');      Out = (Join-Path $encDir 'data.zip')   },
     @{ In = (Join-Path $Root 'src\app_bg.jpg');       Out = (Join-Path $encDir 'bg.jpg')     }
 )

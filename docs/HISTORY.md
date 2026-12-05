@@ -5923,3 +5923,123 @@ net8 正式包由 `build.bat net8` 出，体积与 80MB 闸门校验见发版记
 - 新增 `CapturedChest.LastPartialAt` 记录最近半包时间。
 
 **验证**：`check-build.ps1` 全绿、双链 0 错误；**真机实测通过**（2026-11-29 用户开 150 格大箱子确认：格数与游戏一致、不再停在中途，界面只刷一次）。
+### v0.28.0 定版：百宝箱新增「伤害 / 破甲计算」（2026-11-29）
+
+**背景**：伤害/破甲要翻《数据摘要》Excel，或去 nkwiki 上那个在线计算器（它只是 iframe 到 v.naikuai.online）。做法定为**把数据抽成本项目自己的表，计算用原生代码**，不镜像第三方整站。
+
+**做了什么**：
+- 新增 `tools\import-damage-data.mjs`：从「奶块计算器」v1.4.0（作者：空调房里晒太阳）的源脚本里把数据抽成 JSON，只在导入时联网。
+- 新增 8 份内置数据（`build\data\damage_*.json`，已加入 `tools\pack-data.ps1` 白名单）：
+  `damage_pens`（破甲表 boss/elite/normal × T2~T8）、`damage_equipment`（206 件装备的槽位/职业/T级/属性）、
+  `damage_dungeons`（世界→副本→BOSS/精英/普通怪 + 档位）、`damage_bosses`（技能名 / 穿透档 / 攻击防御 / 技能易伤）、
+  `damage_pets`（图鉴 + 收藏/祝福）、`damage_spirits`（精灵技能注册表）、`damage_constants`（公式常量）、
+  `damage_lookup`（原始 Excel 查表，留给后续完整公式引擎）。
+- 新增 `src\91-damage.cs`：破甲值 N=2t²+10t+20、破甲率查表（缺失时按 防御=3N 等回退）、防御免伤 min(80%, d/(d+N))、额外易伤 0.2t−0.1、装备属性合计、单次伤害估算。
+- 新增 `src\68-routes-calc.cs`：`/api/damage/meta`、`/api/damage/calc`，挂回 `BuildRoutes()`。
+- 前端：百宝箱工具卡 + 原生面板（世界→副本→目标、主手 T、六件装备、防御/攻击/增伤/倍率/额外T、详细开关），`ui\src\js\94-damage.js`。
+- 数据可更新：读法走 `Store.ReadStaticText`，`modules\data\damage_*.json` 优先于内嵌表；也可重跑导入脚本从源站重抽。
+- 期间试过「整站镜像 iframe」方案，按用户要求撤掉：`build\damage\`、`tools\fetch-damage.ps1`、`/damage` 静态路由、`NkHub.cs` 的 `PackPathIndex` 全部移除。
+
+**验证**：
+- `Damage.SelfCheck()` 用表格自带样例断言：T5×T8首领 0.1493、T2×T2首领 0.25、T1×T8精英 0.1532、防御600×攻等8 免伤 0.7246、80% 封顶、额外易伤 3T=0.5、T1~T8 破甲值 34/48/68/92/120/152/188/228 —— 全过。
+- 导入脚本产出：装备 206 件、世界 10 个、破甲表 22 档、BOSS 26 个、宠物 3 档、精灵 19 个。
+- `check-build.ps1` 全绿（前端一致 / 凭据闸门 / ui-lint / module-guard / csc + net8 双链 0 错误）；`build.bat net8` 出包 v0.28.0。
+
+**未并入（下一步）**：精灵命座与被动、宠物收藏/祝福加成、宝石与附魔数值、BOSS 技能减伤与护甲/魔抗易伤、跨T增益累乘（可用破甲表比值直接导出）。原始 Excel 查表已随包内置，后续做完整公式引擎时直接用。
+
+
+### v0.28.0 补充：加成层全部接入（2026-11-29）
+
+在「内置数据 + 原生计算」基础上，把能影响伤害的加成区全部接上：
+
+| 加成 | 数据 | 接入方式 |
+|---|---|---|
+| 装备 | `damage_equipment.json`（206 件基础 + 35 件进阶） | 六槽位选择 → 护甲/魔抗/锋利/力量/法强/生命合计 |
+| 精灵 | `damage_spirits.json`（19 只 × 50 级成长曲线） | 选精灵 + 等级 → `{类型}Equip` 平加、护甲/魔抗百分比 |
+| 宠物 | `damage_pets.json`（初/高/珍三档图鉴） | 多选 → `stat + value` 直接叠 |
+| 收藏 | 同上 `collection` | 多选 → bonuses 叠（造成伤害+%、攻击力+%、暴击等） |
+| 祝福 | 同上 `blessing`（骑士/射手/法师 × t7/t8） | 选职业 + 档位 → 属性叠 |
+| 宝石 | 手工输入物理/魔法宝石 % | 按技能 `gem` 标记乘到对应乘区 |
+| 附魔 | `damage_skills.json` 的 `enchantSpell` | 手填法强，叠进魔法面板 |
+| 跨 T | 破甲表比值（不用另造表） | 增益 = 破甲(T新) / 破甲(T旧) |
+| 分技能 | `damage_skills.json`（7 职业，含倍率/攻击类型/gem 乘区） | 每个技能单独出伤害行 |
+| BOSS 技能易伤 | `damage_bosses.json` 的 `skillDefMul` | 物理/魔法分别乘 |
+
+- 接口：`/api/damage/meta` 增加 classes / pets / collections / blessings / spirits / enchants；`/api/damage/calc` 增加面板属性、跨T、分技能数组。
+- 界面：职业、精灵与等级、物理/魔法宝石%、附魔法强、祝福与档位、宠物多选、收藏多选、跨T起始档；结果增加「面板属性」与「分技能伤害」表。
+- 验证：`SelfCheck` 7/7 通过；实算样例（暮色森林·女妖 T2 / 主手 T5 / 防御 600 / 面板攻击 300 / 希尔芙 Lv30 / 2 宠物 / 普通收藏 / 骑士 t7 / 物理宝石 5%）→ 破甲 45.45%、跨T ×1.4168、免伤 80%、龙骑士「T5及以上剑」单次 381；离屏渲染截图确认布局与数据正常。
+- 仍未接入：暴击/过热/穿刺层数的完整体质链、BOSS 技能逐条倍率（这两项在源站的 Excel 查表里，`damage_lookup.json` 已随包内置，留待下一步）。
+
+### v0.29.0 定版：T 压计算（副本 T 级对玩家的三层影响）（2026-11-29）
+
+交接清单里的「任务 B」按原描述走不通：`damage_cells.json` 里没有任何 T 压/压制格（474 个格里唯一沾 T 的是 `C73 怪物护甲穿透值 = 装备穿透总和 + T级添加`）。T 压真正要的数据在 `databrief_tables.json` 的 4.0.4.x 段，`91-damage.cs` 里 `PenRate/TierValue/ExtraDamage` 已经实现了一半。
+
+- 新增 `build\data\damage_tp_limits.json`（33 条，字段 `dungeon/boss/limitT/defTier/tier/mobType`），由新增的 `tools\gen-tp-limits.py` 从摘要原表还原：4.0.4.1 副本限制 + 4.0.4.2 副本防御。`tools\pack-data.ps1` 白名单已登记。
+- **发现并绕开一份错数据**：旧的 `build\data\dungeon_limits.json` 把合并单元格右侧的首领记到了左侧副本下（17/33 条），例：瓦尔基里被记成暮色森林、海拉被记成遗忘之境、提尔被记成极寒之境。新脚本按单元格位置还原，并用 `damage_dungeons.json` 的 (副本, 首领) 组合逐条校验（32/33 命中；`群星之界·三人本` 在破甲表里没有，运行时标「未收录」）。
+- 新增 `Damage.TPressure`（`src\91-damage.cs`）+ `POST /api/damage/tpressure`（`src\68-routes-calc.cs`）：入参 `dungeon/target/equipT/mainT/fromT`，出参副本限制 T、额外易伤 %、破甲率、跨T增益、副本防御档，`trust=exact`，`steps` 里带每条规则的出处。
+- 规则问答 `intent=t_pressure` 接上（`src\98-ai-rules.cs`）：能抽套装名（复用 `SetTierNoMainHand`，一套 = 头/胸/裤/鞋 4 件）、「T7套」「18T」「主手T8」；副本走全名 → 简称（无尽 → 无尽之海）→ 只报首领名三级回落；「3人」自动归一成「三人」。抽不到就只回 need，不编数。
+- 套装问答的副本表同步换成新表（`_limits` 优先读 `damage_tp_limits.json`，读不到才回落到 `dungeon_limits.json`），「XX套打瓦尔基里够不够」不再查错副本。
+- 验证：`check-build.ps1` 全绿（前端一致 / 凭据闸门 PASS / ui-lint / module-guard PASS / csc + net8 双链 0 错误）；`SelfTest` 从 7 条增到 12 条，新增 4.0.4.4 跨T增益对拍（T1→T2 1.3840 / T6→T7 1.1859 / T7→T8 1.1596，均与表值一致）与 T 压端到端（无尽3人 28T → 额外 5T → 90%）。
+- 真机实测（`build\nkhub.exe`，v0.29.0）：
+  - `POST /api/damage/tpressure {"dungeon":"无尽之海","target":"三人本","equipT":28,"mainT":8}` → 限制 33T、额外 5T、易伤 90%、破甲 25%（boss_T8 × T8）、防御档 T8防御本。
+  - 同接口 `{"dungeon":"米德加德","target":"瓦尔基里","equipT":18,"mainT":8,"fromT":7}` → 破甲 38.78%（boss_T5 × T8）、跨T增益 ×1.1303（= 4.0.4.4 T5级首领 T7→T8）。
+  - `POST /api/ai/ask "毁灭套打无尽3人T压多少"` → 认出毁灭套四件 28T，答额外 5T / +90%；`"T7套打无尽3人T压"` → 按「一套 4 件」折 28T；`"瓦尔基里T压多少"` → 定位到米德加德·瓦尔基里并提示补 T 级。
+- 出包：`dist\nkhub.exe` 99,194,255 字节（`build\nkhub.exe` 已回填），`BUILD OK v0.29.0`。
+- 仍未动：任务 C（nkwiki 数值百科数据）——还等用户在网页 F12 → Network 里给出「数值合集」那条请求的 URL。
+**补充（同日 13:40）：nkwiki 数值百科数据（任务 C 完成）**
+
+- 接口是从 SPA 包里挖出来的（`/assets/article-DtcBZV3i.js`、`category-DyATrUKF.js`，baseURL=`/api`）：
+  `GET /api/v1/categories/tree`、`GET /api/v1/articles?categoryId=<id>&page=1&pageSize=100`（返回含 `contentHtml`）。
+- 全量：12 章 / 400 篇 / 374 张表 / 821 KB HTML。原始抓取留在 `F:\DSH工作区\_nkwiki\raw\all_articles.json`（工作区证据，不进仓库、不镜像网站）。
+- **对比结论（决定不做整包导入）**：网页文章自述版本 8.6.26.10；本地 `databrief_tables.json` 来自 **8.6.26.11** docx（371 表 / 7783 行）。两边 347 个编号重合，抽查 `1.0.1`、`4.0.4.4` 逐值一致；只在本地有的编号（6.1.4.1、6.1.4.2、9.1.7 等）说明网页版旧一个版本。整包镜像 = 重复 + 版本倒退。
+- 新增 `tools\fetch-wiki-num.ps1`（抓取）+ `tools\gen-wiki-num.py`（内化，去 HTML、切表格、对齐本地表编号）→ `build\data\wiki_num.json`（**397 条 / 95 KB**）：章节 / 编号 / 标题 / 说明正文 / 对应本地表编号。
+- 只收本地**真缺**的表：`2.6.2.1`（物理防御 −30%）、`2.6.2.2`（物理防御 −51%）破甲和冲撞宝石增益比例，各 16 行 × T1~T8。
+- 去重规则：同一编号只丢「（未完成）」旧稿；同编号不同标题（2.3.5.1 占星师输出效果 / 2.3.5.1 猎魔人攻击逻辑、4.1.0.2 嫦娥的试炼 / 嫦娥、2.8.2 诅咒之花 / 诅咒之花-44天）全部保留。
+- 新增 `src\92-wiki-num.cs`：`Index`（编号/标题/正文搜索）、`Article`（按编号或 id 取整条）、`Chapters`、`SelfCheck`、`Best/Render`（规则问答用）。3 个只读接口挂进 `67-routes-misc.cs`。
+- 规则问答新增 `intent=wiki_num`，放在「装备信息」**之前**（否则「破甲公式怎么算」会被装备分支当成装备名吞掉）；匹配三档——编号精确 100 / 标题包含 70 / 字符覆盖率 ≥0.6，阈值按问句类型取 40（明说数值百科）/ 45（公式、多少、怎么算）/ 70（其它），不够就继续往下问，不抢别的分支。
+- 数据登记：`pack-data.ps1` 白名单加 `wiki_num.json`；`NkHub.cs` 的 `isStaticMeta` 加 `wiki_num.json` + `damage_tp_limits.json` —— 否则根级 json 走 `PendingUserFiles` 只在首次解到 `%APPDATA%`（已存在不覆盖），发新版永远更新不到。
+- 实测（真 exe）：`/api/wiki/num/chapters` → 397 篇 / 12 章；`/api/wiki/num/article?number=2.6.2.2` → caption + 16 行；`/api/wiki/num?q=2.3.5.1` → 精确 2 条（改掉了按数字乱命中的 47 条）；AI「破甲公式怎么算」→ 4.0.1 公式正文，「4.0.4.4 是什么」→ 章节 + 说明 + 指向本地表，「锋利Ⅰ加多少」→ 1.0.1，「毁灭套能打什么本 / 无尽3人T压 18T / 在线人数」分支不受影响。
+- `nkhub.exe --selftest`：`wiki-num: OK (索引 397 条 / 4.0.4.4→本地表 4.0.4.4 / 2.6.2.2 自带表)`，`RESULT: OK`。
+### v0.30.0 定版：AI 助手新增「轻度联网搜索」（2026-11-29）
+
+之前 AI 面板只有本地规则 + 系统 OCR，`/api/ai/chat`（云模型）写好了但界面没有任何入口，问本地表以外的东西只能回「答不了」。这版补的是「本地优先、答不了才出网」的一层检索。
+
+- 新增 `src\9A-web-search.cs`（`WebSearch`）：`Search(q, limit)` 给接口用、`ToolText(q, limit, sources)` 给模型工具用；`ParseSo` / `ParseBing` 是纯函数，`SelfTest()` 喂固定样本（不联网）。
+- 两个源都只发 GET、不抓正文：**360（`www.so.com/s?q=`，中文攻略站覆盖好）→ 必应 RSS（`cn.bing.com/search?...&format=rss`，兜底）**。实测这台机器上 DuckDuckGo 与 zh.wikipedia 超时（不可达），必应 RSS 对「奶块+主题词」类查询会退化成「奶」的字典结果，所以 360 做主源。
+- 解析：360 取 `h3 > a[data-mdurl]` 的真实地址（`so.com/link` 跳转票直接丢弃）、`res-list-summary` / `res-desc` 摘要与日期；必应取 `<item>` 的 title/link/description/pubDate。问题里含「奶块」时按标题+摘要过滤一次不相关结果（一条都没有就不硬滤）。
+- 限流与缓存：同一问题 5 分钟缓存；两次外发最小间隔 1.2 秒；单次响应上限 1 MB；只把 `查询词 / 来源 / 条数` 写 `data\web-search.log`，正文不落盘。
+- `src\30-net.cs` 加 `Net.GetTextAs(url, maxBytes, timeoutMs, ua)`：仍在 `Allowed()` 白名单内，只是允许搜索这一路换浏览器 UA（搜索引擎会拦 `NkHub/x.x`）。
+- `src\68-routes-calc.cs`：新增 `POST /api/ai/websearch`；`POST /api/ai/ask` 支持 `rulesOnly=true`（前端已有模型/联网兜底时，别再白等本机 9B）。
+- `src\97-ai-chat.cs`：`web_search` 进云模型与本机模型两套工具表；`ExecTool`/`ExecLocalTool` 增加 `sources` 收集，`Chat`/`ChatLocal` 把来源带回前端（`sources` 字段）。
+- 前端 `ui\src\js\95-ai.js` + `ui\src\skeleton.html`：AI 面板加「联网」勾选（默认开，存 `localStorage.nk.aiWeb`）和「模型」配置抽屉（baseUrl / model / key，Key 走 DPAPI，界面只显示掩码；「用本机 Ollama」一键探测填入）。流程：本地规则 → 有 Key 走模型（带 `web_search`）→ 都没答上来才出网，结果显示成带来源链接的卡片。
+- **与 v0.29 交接清单第 4 条（不暴露 baseUrl/model/key）的偏离是用户明确要求的**：模型配置是**可选**项，不配也能用联网搜索。
+- 验证：`check-build.ps1` 全绿（前端一致 / 凭据闸门 PASS / ui-lint 433 函数 / module-guard PASS / csc + net8 双链 0 错误）；`SelfTest` 增 `web-search` 一条（360 1 条 + 必应 1 条样本解析，URL/摘要/日期逐字段断言）；本次 `--selftest` 没跑起来（启动被权限/实例问题拦住），解析逻辑以接口实测为准。
+- 真机实测：`POST /api/ai/websearch {"q":"奶块毁灭套","limit":5}` → 4 条（4399 / B 站）；`{"q":"奶块海拉怎么打"}` → B 站视频攻略。前端流程（规则 ok=false → /api/ai/websearch → 卡片）已接好；卡片本身没截图，靠 ui-lint + 页面零控制台错误 + DOM 检查覆盖。
+
+### v0.30.1 修复：AI 助手答非所问（wiki 摘句 + 联网上下文）（2026-11-29）
+
+用户在真机上问「钻石怎么获得」「海拉技能都有什么」「建筑等级」，拿到的是一坨「nkwiki 全站检索（原文摘录）」：问钻石回「跟宠经验获取」，问海拉技能混进「传说武器被动技能」和「轮回塔」，问建筑等级直接搜出一堆无关论坛页。
+
+- 根因一：`WikiSite` 用 2 字片段（bigram）打分，「技能」「获得」这种词在 444 篇里到处都是，命中一个就 +3 分，没有任何阈值；`Df(技能)=151/444`、`Df(等级)=136/444`。
+- 根因二：摘要是「从第一个命中词前 60 字开始截 240 字」，经常截到表格流水账或半句话。
+- 根因三：联网搜索原样发问，不补「奶块」，也不过滤不含奶块的站点（99.com 论坛之类）。
+- 改法（`src\90-wiki-site.cs` 重写匹配层）：
+  - 权重 `w = ln(1 + 444/df)`，稀有词值钱、通用词几乎不算分；
+  - **标题必须沾边**才答（标题命中记双分）；
+  - 极稀有词（≤8 篇，如「建筑」「钻石」）必须真出现在标题里，挡住「等级」误配；
+  - 摘句按句切分、按权重选句，目录行/章节面包屑降权 0.45，小标题接下一段，限 110 字；
+  - 最高分 < 2.0 直接返回 null（上层转联网/说没收录），不再硬答。
+- `src\9A-web-search.cs`：游戏词（套装/副本/建筑/等级/钻石/精灵…）自动补「奶块」再搜；补过上下文时，结果标题+摘要不含「奶块」的一律丢弃；`/api/ai/websearch` 多返回 `searched` 字段。
+- `src\98-ai-rules.cs`：unknown 分支最后再做一次高阈值 wiki 查询（原来只有特定意图才查 wiki）。
+- 验证：离线用 `build\data\wiki_site.json` 复刻同一套规则逐条对拍（`F:\DSH工作区\build-test\wiki-probe.py`）——钻石→未收录、建筑等级→未收录、海拉技能→2 条均为海拉相关、精灵技能→精灵套装/面板、传说技能→「传说之剑Ⅳ阶/Ⅴ阶 女神之怒」、海拉机制/副本掉落正常；`check-build.ps1` 全绿；`SelfTest` 增 `wiki-answer` 一条。
+- 出包：`dist\nkhub.exe` / `build\nkhub.exe`（v0.30.1）。
+
+### v0.30.2 两个未完成功能加显著提示（2026-11-30）
+
+AI 助手、伤害/破甲计算都被实测发现「数据会偏」，但页面没有任何提示，用户容易当成准的用。
+
+- `ui\src\skeleton.html`：`#tool-ai`、`#tool-damage` 顶部各加一条横幅「⚠️ 未完成功能：数据存在偏差，仅供参考。」
+- `ui\src\css\10-base.css`：新增 `.devWarn`（橙色警示条，跟现有 `.chatTip.warn` 同一套色），不引新依赖、不写内联样式。
+- 版本 `0.30.2`；公告、README 同步。
+- 验证：`build-ui.ps1` 生成成功；`check-build.ps1` 全绿；页面里两张工具页都能取到 `.devWarn`（DOM 校验），截图确认横幅在两张页签顶部。
+
