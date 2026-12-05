@@ -1,10 +1,10 @@
 <Window x:Class="NkHubNative.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="奶块中枢 · 覆盖层" Width="1280" Height="800" MinWidth="980" MinHeight="640"
+        Title="奶块中枢" Width="1280" Height="800" MinWidth="980" MinHeight="640"
         WindowStartupLocation="CenterScreen"
-        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        Topmost="True" ResizeMode="NoResize" ShowInTaskbar="True"
+        Background="{StaticResource NkBgBrush}"
+        ShowInTaskbar="True"
         FontFamily="{StaticResource NkUiFont}" FontSize="13"
         TextOptions.TextFormattingMode="Ideal"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
@@ -17,30 +17,8 @@
         <SolidColorBrush x:Key="OvOrange" Color="#F59E0B"/>
         <SolidColorBrush x:Key="OvBlue" Color="#3B82F6"/>
 
-        <!-- 呼出：从右侧滑入 -->
-        <Storyboard x:Key="OverlayInSb">
-            <DoubleAnimation Storyboard.TargetName="RootShell" Storyboard.TargetProperty="Opacity"
-                             From="0" To="1" Duration="0:0:0.22">
-                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-            <DoubleAnimation Storyboard.TargetName="RootShell"
-                             Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
-                             From="120" To="0" Duration="0:0:0.28">
-                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-        </Storyboard>
 
-        <!-- 隐藏：滑回右侧（Completed 里真正 Hide） -->
-        <Storyboard x:Key="OverlayOutSb">
-            <DoubleAnimation Storyboard.TargetName="RootShell" Storyboard.TargetProperty="Opacity"
-                             From="1" To="0" Duration="0:0:0.18"/>
-            <DoubleAnimation Storyboard.TargetName="RootShell"
-                             Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
-                             From="0" To="120" Duration="0:0:0.20">
-                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseIn"/></DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-        </Storyboard>
-    </Window.Resources>
+</Window.Resources>
 
     <!-- ============ 启动动画：左侧导航滑入，右侧内容延迟上浮 ============ -->
     <Window.Triggers>
@@ -76,14 +54,7 @@
     </Window.Triggers>
 
     <!-- ============ 覆盖层根：圆角深灰面板 ============ -->
-    <Grid x:Name="RootShell" Opacity="1">
-        <Grid.RenderTransform>
-            <TranslateTransform X="0"/>
-        </Grid.RenderTransform>
-
-        <Border CornerRadius="12" Background="#1C1C1C" BorderBrush="#2A2A2A" BorderThickness="1"
-                ClipToBounds="True">
-    <Grid Background="Transparent">
+    <Grid Background="{StaticResource NkBgBrush}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="188"/>
             <ColumnDefinition Width="*"/>
@@ -236,9 +207,7 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center"
-                                    Background="Transparent" MouseLeftButtonDown="HeaderDrag_MouseDown"
-                                    ToolTip="按住标题拖动窗口">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                             <Border Width="4" Height="24" CornerRadius="2" VerticalAlignment="Center"
                                     Background="{StaticResource OvOrange}" Margin="0,0,14,0"/>
                             <TextBlock x:Name="ShTitle" Text="" FontSize="24" FontWeight="Bold"
@@ -277,8 +246,6 @@
                                     Click="BtnMore_Click"/>
                             <Button Content="宝石高亮" Style="{StaticResource NkBtnGhost}" Margin="0,0,4,0"
                                     Click="BtnGemHi_Click"/>
-                            <Button Content="隐藏 · F2" Style="{StaticResource NkBtnGhost}"
-                                    Foreground="{StaticResource OvOrange}" Click="HideOverlay_Click"/>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -418,7 +385,5 @@
         </Grid>
         <!-- 顶层弹窗宿主：铺满整个窗口，不参与布局 -->
         <Grid x:Name="TopOverlayHost" Grid.ColumnSpan="2" Panel.ZIndex="60"/>
-    </Grid>
-        </Border>
     </Grid>
 </Window>

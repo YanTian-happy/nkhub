@@ -1,11 +1,8 @@
 using System.IO;
 using System.Net.Http;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
@@ -15,22 +12,6 @@ namespace NkHubNative;
 
 public partial class MainWindow : Window
 {
-    // ===== 覆盖层：全局热键 / 自动隐藏 =====
-    const int WM_HOTKEY = 0x0312;
-    const int HotkeyId = 0x4E4B;          // 'NK'
-    const uint MOD_NOREPEAT = 0x4000;
-    const uint VK_F2 = 0x71;              // 呼出/隐藏热键：F2（想换 Alt+C 改这里：0x43 + MOD_ALT=0x1 去掉 NOREPEAT）
-
-    [DllImport("user32.dll", SetLastError = true)]
-    static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
-
-    [DllImport("user32.dll")]
-    static extern bool UnregisterHotKey(IntPtr hWnd, int id);
-
-    IntPtr _hwnd;
-    HwndSource? _hwndSource;
-    bool _hiding;
-
     readonly Dictionary<string, FrameworkElement> _views = new();
     readonly Dictionary<string, RadioButton> _navs = new();
     string _current = "";
@@ -47,117 +28,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Loaded += OnLoaded;
-        SourceInitialized += OnSourceInitialized;
-        Deactivated += OnDeactivated;
-        Closed += OnClosed;
+        Closed += (_, _) => Sse.Stop();
         PreviewKeyDown += OnPreviewKeyDown;
-    }
-
-    // ============ 覆盖层：热键与显隐 ============
-
-    void OnSourceInitialized(object? sender, EventArgs e)
-    {
-        _hwnd = new WindowInteropHelper(this).Handle;
-        _hwndSource = HwndSource.FromHwnd(_hwnd);
-        _hwndSource?.AddHook(WndProc);
-
-        if (!RegisterHotKey(_hwnd, HotkeyId, MOD_NOREPEAT, VK_F2))
-            Diag.Warn("全局热键 F2 注册失败（可能被其他程序占用），可用标题栏右侧「隐藏」按钮");
-    }
-
-    IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
-    {
-        if (msg == WM_HOTKEY && wParam.ToInt32() == HotkeyId)
-        {
-            ToggleOverlay();
-            handled = true;
-        }
-        return IntPtr.Zero;
-    }
-
-    void OnClosed(object? sender, EventArgs e)
-    {
-        try { UnregisterHotKey(_hwnd, HotkeyId); } catch { }
-        _hwndSource?.RemoveHook(WndProc);
-        Sse.Stop();
-    }
-
-    /// <summary>点击游戏画面（窗口失焦）→ 自动隐藏。延迟 150ms 再判断，
-    /// 避免打开编辑弹窗时（弹窗还没显示）把主窗口一起藏掉；有其它可见窗口时不隐藏。</summary>
-    void OnDeactivated(object? sender, EventArgs e)
-    {
-        if (AppArgs.Current.Shot is { Length: > 0 }) return;   // 无头截图模式不自动隐藏
-        if (_hiding || !IsVisible) return;
-
-        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
-        t.Tick += (_, _) =>
-        {
-            t.Stop();
-            if (!IsActive && IsVisible && !_hiding && !HasOtherVisibleWindow())
-                HideOverlayAnimated();
-        };
-        t.Start();
-    }
-
-    bool HasOtherVisibleWindow()
-    {
-        var wins = Application.Current?.Windows;
-        if (wins == null) return false;
-        foreach (Window w in wins)
-            if (!ReferenceEquals(w, this) && w.IsVisible) return true;
-        return false;
-    }
-
-    void ToggleOverlay()
-    {
-        if (IsVisible && IsActive) HideOverlayAnimated();
-        else ShowOverlayAnimated();
-    }
-
-    void ShowOverlayAnimated()
-    {
-        _hiding = false;
-        Show();
-        Topmost = true;
-        Activate();
-
-        var sb = ((Storyboard)FindResource("OverlayInSb")).Clone();
-        // 收尾兜底：动画被打断/快速连按时把面板锁回最终状态
-        sb.Completed += (_, _) => ResetOverlayTransform();
-        sb.Begin(this);
-    }
-
-    void ResetOverlayTransform()
-    {
-        RootShell.BeginAnimation(OpacityProperty, null);
-        RootShell.Opacity = 1;
-        if (RootShell.RenderTransform is TranslateTransform tt)
-        {
-            tt.BeginAnimation(TranslateTransform.XProperty, null);
-            tt.X = 0;
-        }
-    }
-
-    void HideOverlayAnimated()
-    {
-        if (!IsVisible || _hiding) return;
-        _hiding = true;
-
-        var sb = ((Storyboard)FindResource("OverlayOutSb")).Clone();
-        sb.Completed += (_, _) =>
-        {
-            Hide();
-            _hiding = false;
-        };
-        sb.Begin(this);
-    }
-
-    void HideOverlay_Click(object sender, RoutedEventArgs e) => HideOverlayAnimated();
-
-    void HeaderDrag_MouseDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.LeftButton != MouseButtonState.Pressed) return;
-        try { DragMove(); } catch { }
     }
 
     void OnLoaded(object sender, RoutedEventArgs e)
