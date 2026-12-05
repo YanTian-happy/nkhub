@@ -104,6 +104,21 @@ namespace NkHub
         }
 
         /// <summary>
+        /// v0.30：带浏览器 UA 的 GET（仍然过 Allowed 白名单）。
+        /// 搜索引擎会按 UA 拦「NkHub/x.x (Windows)」，所以搜索这一路单独传 UA；其余调用仍走 GetText。
+        /// </summary>
+        public static string GetTextAs(string url, int maxBytes, int timeoutMs, string userAgent)
+        {
+            if (!Allowed(url)) throw new Exception("只允许 https 地址：" + url);
+            var req = Make(url, "GET", timeoutMs);
+            if (!string.IsNullOrEmpty(userAgent)) req.UserAgent = userAgent;
+            req.Accept = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+            try { req.Headers["Accept-Language"] = "zh-CN,zh;q=0.9"; } catch { Diag.Swallowed++; }
+            using (var resp = req.GetResponse())
+                return Encoding.UTF8.GetString(ReadCapped(resp, maxBytes));
+        }
+
+        /// <summary>
         /// 同一个文件的多个下载地址（v3.41）：
         ///   raw.githubusercontent.com 在国内经常连不上/超时，所以自动加镜像：
         ///   ghfast.top（代理，实测 6.7MB / 6 秒）、jsDelivr（只适合小文件，有缓存）
@@ -203,7 +218,7 @@ namespace NkHub
     /// </summary>
     public static class Online
     {
-        public const string Version = "0.27.1";
+        public const string Version = "0.30.2";
 
         public static string ExePath()
         {

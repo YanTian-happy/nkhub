@@ -289,7 +289,7 @@ namespace NkHub
                 w.WriteLine("# filterIp=" + FilterIp + " port=" + FilterPort + " all=" + AllTraffic);
                 w.Flush();
                 var q = new BlockingCollection<string>(new ConcurrentQueue<string>(), 20000);
-                lock (_dumpLock) { _dump = w; _dumpQ = q; _dumpError = ""; _dumpDropped = 0; }
+                lock (_dumpLock) { _dump = w; _dumpQ = q; _dumpError = ""; _dumpDropped = 0; _dumpWritten = 0; }
                 _dumpTh = new Thread(() => DumpLoop(w, q)) { IsBackground = true, Name = "nk-dump" };
                 _dumpTh.Start();
             }
@@ -377,6 +377,7 @@ namespace NkHub
                         continue;
                     }
                     w.WriteLine(line);
+                    Interlocked.Increment(ref _dumpWritten);
                     if (++n % 200 == 0) w.Flush();
                 }
                 w.Flush();

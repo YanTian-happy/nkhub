@@ -744,7 +744,7 @@ namespace NkHub
             lock (AccountInstanceLock) { AccountInstance[acc] = pid; }
         }
 
-        static bool AutoLoginSequence(string acc, string pwd, bool dryRun, bool forceNew, out string how)
+        internal static bool AutoLoginSequence(string acc, string pwd, bool dryRun, bool forceNew, out string how)
         {
             how = "";
             LoginLog("=== start acc=" + acc + " forceNew=" + forceNew + " pids=" + NetcraftPids().Count);
@@ -1563,6 +1563,7 @@ q.focus();
             BuildRoutesAccount();
             BuildRoutesCapture();
             BuildRoutesMisc();
+            BuildRoutesCalc();
         }
 
 

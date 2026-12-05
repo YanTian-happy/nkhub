@@ -1,0 +1,200 @@
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace NkHubNative.Views;
+
+/// <summary>
+/// 货架（对齐 0.30.2 的 page-shelf / 90-shelf.js）：
+/// 统计 + 搜索/在售筛选 + 商品台账（图标、位置、售价、状态、属性、更新、删除）。
+/// </summary>
+public partial class ShelvesView : UserControl, IRefreshable
+{
+    readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    List<ShelfLine> _all = new();
+    string _seg = "";
+
+    public ShelvesView()
+    {
+        InitializeComponent();
+        _debounce.Tick += (_, _) => { _debounce.Stop(); Load(); };
+        Loaded += (_, _) => Load();
+    }
+
+    public void OnShown()
+    {
+        Api.Probe();
+        Load();
+    }
+
+    void Load()
+    {
+        if (SfList == null) return;   // InitializeComponent 期间 IsChecked 会先触发一次
+        if (!Api.Probe()) { SfHint.Text = "后端未连接"; return; }
+        var json = Api.Get("/api/shelves?q=" + Uri.EscapeDataString(SfQ.Text.Trim()));
+        var lines = new List<ShelfLine>();
+
+        try
+        {
+            using var doc = JsonDocument.Parse(string.IsNullOrEmpty(json) ? "{}" : json);
+            var r = doc.RootElement;
+
+            // 统计
+            if (r.TryGetProperty("stats", out var st))
+            {
+                SfCount.Text = Long(st, "shelves").ToString("N0");
+                SfItems.Text = Long(st, "items").ToString("N0");
+                SfSale.Text = Long(st, "sale").ToString("N0");
+                SfSold.Text = Long(st, "sold").ToString("N0");
+            }
+
+            if (r.TryGetProperty("rows", out var rows) && rows.ValueKind == JsonValueKind.Array)
+                foreach (var s in rows.EnumerateArray())
+                {
+                    string coord = Str(s, "coord");
+                    string worldName = Str(s, "worldName");
+                    int worldNo = Int(s, "worldNo");
+                    int worldId = Int(s, "world");
+                    string where = (worldName.Length > 0 ? worldName : worldNo > 0 ? "世界" + worldNo : "世界未知")
+                                   + " · " + coord;
+                    string lastText = Str(s, "lastText");
+
+                    if (!s.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array) continue;
+                    foreach (var it in items.EnumerateArray())
+                    {
+                        bool sold = it.TryGetProperty("sold", out var so) && so.ValueKind == JsonValueKind.True;
+                        if (_seg == "sale" && sold) continue;
+                        if (_seg == "sold" && !sold) continue;
+
+                        int slot = Int(it, "slot");
+                        long priceCount = Long(it, "priceCount");
+                        string priceName = Str(it, "priceName");
+
+                        var attrs = new List<AttrChip>();
+                        if (it.TryGetProperty("enchants", out var en) && en.ValueKind == JsonValueKind.Array)
+                            foreach (var e in en.EnumerateArray())
+                            {
+                                string nm = Str(e, "name");
+                                if (nm.Length > 0) attrs.Add(new AttrChip { Text = nm, Brush = Ink() });
+                            }
+                        bool hasDur = it.TryGetProperty("hasDurability", out var hd) && hd.ValueKind == JsonValueKind.True;
+                        if (hasDur)
+                        {
+                            long worn = Long(it, "durableWorn");
+                            long max = Long(it, "durableMax");
+                            attrs.Add(new AttrChip
+                            {
+                                Text = "耐久 " + worn.ToString("N0") + (max > 0 ? " / " + max.ToString("N0") : ""),
+                                Brush = Gray(),
+                            });
+                        }
+                        if (it.TryGetProperty("gemList", out var gl) && gl.ValueKind == JsonValueKind.Array)
+                            foreach (var g in gl.EnumerateArray())
+                            {
+                                string gn = Str(g, "name");
+                                if (gn.Length > 0)
+                                    attrs.Add(new AttrChip { Text = gn, Brush = Blue(), Kind = "gem" });
+                                if (g.TryGetProperty("effects", out var eff) && eff.ValueKind == JsonValueKind.Array)
+                                    foreach (var e in eff.EnumerateArray())
+                                    {
+                                        string en2 = Str(e, "name");
+                                        if (en2.Length > 0)
+                                            attrs.Add(new AttrChip
+                                            {
+                                                Text = en2 + (Int(e, "level") > 0 ? Int(e, "level").ToString() : ""),
+                                                Brush = Blue(),
+                                                Kind = "gemEff",
+                                            });
+                                    }
+                            }
+
+                        lines.Add(new ShelfLine
+                        {
+                            Coord = coord,
+                            WorldId = worldId,
+                            WorldNo = worldNo,
+                            WorldNoSrc = Str(s, "worldNoSrc"),
+                            IconUrl = IconUrl(Str(it, "icon")),
+                            CountText = Long(it, "count").ToString("N0"),
+                            Name = Str(it, "name"),
+                            Where = where + " · 槽" + (slot > 0 ? slot.ToString() : "-"),
+                            PriceText = priceCount > 0 ? priceCount.ToString("N0") + " " + priceName : "价格未知",
+                            PriceIconUrl = priceCount > 0 ? IconUrl(Str(it, "priceIcon")) : "",
+                            Sold = sold,
+                            Attrs = attrs,
+                            LastText = lastText,
+                        });
+                    }
+                }
+        }
+        catch (Exception ex)
+        {
+            Diag.Warn("货架解析失败: " + ex.Message);
+            SfHint.Text = "解析失败：" + ex.Message;
+        }
+
+        _all = lines;
+        SfList.ItemsSource = null;
+        SfList.ItemsSource = _all;
+        SfEmpty.Visibility = _all.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    static Brush Ink() => new SolidColorBrush(Color.FromRgb(0x8A, 0x5A, 0x1F));
+    static Brush Gray() => new SolidColorBrush(Color.FromRgb(0x76, 0x76, 0x76));
+    static Brush Blue() => new SolidColorBrush(Color.FromRgb(0x1B, 0x4F, 0xD8));
+
+    static string IconUrl(string icon)
+    {
+        if (!Api.Online) return "";
+        var name = string.IsNullOrEmpty(icon) ? "no_icon.png" : icon;
+        return $"{Api.BaseUrl}/icon/{Uri.EscapeDataString(name)}?k=20261113a";
+    }
+
+    // ==================== 交互 ====================
+
+    void SfQ_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        SfQHint.Visibility = SfQ.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _debounce.Stop();
+        _debounce.Start();
+    }
+
+    void Seg_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton rb && rb.Tag is string v)
+        {
+            _seg = v;
+            Load();
+        }
+    }
+
+    void Refresh_Click(object sender, RoutedEventArgs e) => Load();
+
+    void DeleteShelf_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement fe || fe.Tag is not ShelfLine line) return;
+        if (MessageBox.Show(Window.GetWindow(this)!,
+                $"删除这个摊位（{line.Where}）的货架记录？\n\n坐标相同的商品会一起删掉。", "确认",
+                MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+
+        var resp = Api.PostJson("/api/shelves/delete", new { coord = line.Coord });
+        Msg(Api.MessageOf(resp) is { Length: > 0 } m ? m : "已删除");
+        Load();
+    }
+
+    void Msg(string text)
+    {
+        if (Window.GetWindow(this) is MainWindow mw) mw.Toast(text);
+    }
+
+    static string Str(JsonElement e, string key) =>
+        e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+
+    static int Int(JsonElement e, string key) =>
+        e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : 0;
+
+    static long Long(JsonElement e, string key) =>
+        e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var i) ? i : 0;
+}

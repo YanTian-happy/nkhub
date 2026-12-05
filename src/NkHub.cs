@@ -200,7 +200,9 @@ namespace NkHub
                          key == "enchant_map.json" || key == "gem_names.json" || key == "gem_effect_names.json" || key == "equip_meta.json" ||
                          key == "items_extra.json" || key == "items_seen.json" || key == "elf_suits.json" || key == "enchant_desc.json" || key == "gem_inlay.json" ||
                          key == "enchant_num.json" || key == "legendary.json" || key == "summon.json" || key == "jobbase.json" ||
-                         key == "catalog_rules.json" || key == "items_zh.json" || key == "world_names.json");
+                         key == "catalog_rules.json" || key == "items_zh.json" || key == "world_names.json" ||
+                         key == "wiki_num.json" || key == "damage_tp_limits.json" || key == "wiki_site.json" ||
+                         key == "ocr.ps1");
                     bool isUserData = (rel.IndexOf('/') < 0) && !isStaticMeta &&
                                       key.EndsWith(".json") && key != "accounts.json";
                     bool isUsersDir = rel.StartsWith("users/");
@@ -387,12 +389,16 @@ namespace NkHub
             }
         }
 
+
+        /// <summary>--data-dir 指定的独立数据目录（副板/多实例用）；空 = 默认 %APPDATA%\NkHub\data</summary>
+        public static string DataDirOverride = "";
+
         [STAThread]
         static void Main(string[] args)
         {
             // 先注册程序集解析器，再释放原生 DLL，最后交给真正的入口
             AppDomain.CurrentDomain.AssemblyResolve += ResolveEmbeddedAsm;
-            ExtractNativeLoader();
+            // 原生界面不再需要 WebView2 loader
             // 原生启动画面：放在读静态资源（30MB zip）之前，双击后立刻有反馈。
             // 命令行模式（自检 / 刷新字典 / 浮窗）不弹画面。
             // 注意顺序：线程异常模式必须在建第一个窗口（启动画面）之前设好，否则会抛
@@ -414,6 +420,15 @@ namespace NkHub
         static void RealMain(string[] args)
         {
             Program.StartupArgs = args ?? new string[0];
+            // --data-dir=<路径>：把用户数据换到别的目录，用于副板/多实例并行测试
+            for (int ai = 0; ai < Program.StartupArgs.Length; ai++)
+            {
+                string a = Program.StartupArgs[ai];
+                if (a.StartsWith("--data-dir=", StringComparison.OrdinalIgnoreCase))
+                    DataDirOverride = a.Substring("--data-dir=".Length).Trim().Trim('"');
+                else if (a.Equals("--data-dir", StringComparison.OrdinalIgnoreCase) && ai + 1 < Program.StartupArgs.Length)
+                    DataDirOverride = Program.StartupArgs[ai + 1].Trim().Trim('"');
+            }
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
             string crashLog = Path.Combine(Store.DataDir, "startup.log");
             try
@@ -507,6 +522,7 @@ namespace NkHub
                 Capture.InitStorage(baseDir);
                 Store.LoadChat(Store.ChatDir);
                 AppLog(crashLog, "数据载入完成");
+
                 if (!miniOnly) SplashForm.Status(68, "启动本地服务…");
 
                 RunServer(baseDir, crashLog);
@@ -548,46 +564,6 @@ namespace NkHub
             return SystemIcons.Application;
         }
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        /// <summary>v0.21：浮窗点条目 → 主窗口打开箱子页并定位到这个箱子</summary>
-        internal static void JumpToChestFromMini(string coord, int slot)
-        {
-            try
-            {
-                var w = Capture.MainWindow;
-                if (w == null) return;
-                if (w.WindowState == FormWindowState.Minimized) w.WindowState = FormWindowState.Normal;
-                w.Show();
-                w.Activate();
-                w.BringToFront();
-                var nk = w as NkWindow;
-                if (nk == null) return;
-                string safe = new string((coord ?? "").Where(ch => char.IsDigit(ch) || ch == ',' || ch == '-').ToArray());
-                if (safe.Length == 0) return;
-                // 页面内部实现集中在 ui\src\js\05-bridge.js 的 window.nk；这里只传坐标
-                nk.Eval("try{window.nk&&window.nk.jumpChest('" + safe + "')}catch(e){console.error(e)}");
-            }
-            catch { Diag.Swallowed++; }
-        }
-
-        /// <summary>v0.21.5：浮窗点「全部物品」里的条目 → 主窗口按物品检索</summary>
-        internal static void JumpToItemFromMini(string itemId)
-        {
-            try
-            {
-                var w = Capture.MainWindow;
-                if (w == null) return;
-                if (w.WindowState == FormWindowState.Minimized) w.WindowState = FormWindowState.Normal;
-                w.Show(); w.Activate(); w.BringToFront();
-                var nk = w as NkWindow;
-                if (nk == null) return;
-                string safe = new string((itemId ?? "").Where(ch => char.IsLetterOrDigit(ch) || ch == ':' || ch == '_' || ch == '.' || ch == '-').ToArray());
-                if (safe.Length == 0) return;
-                // 同上：物品检索的实现细节在 05-bridge.js，C# 只传 itemId
-                nk.Eval("try{window.nk&&window.nk.searchItem('" + safe + "')}catch(e){console.error(e)}");
-            }
-            catch { Diag.Swallowed++; }
-        }
-
         static void RunServer(string baseDir, string crashLog)
         {
             for (int i = 0; i < 40; i++)
@@ -597,123 +573,40 @@ namespace NkHub
                 {
                     var srv = new Server(baseDir, p);
                     srv.Start();
-                    // v3.47：开软件即抓包（管理员权限下才成功，失败静默）
                     try { Capture.AutoStart(); } catch { Diag.Swallowed++; }
-                    string url = "http://127.0.0.1:" + p + "/";
-
-                    SplashForm.Status(76, "准备界面…");
-                    var win = new NkWindow(url);
-                    // 网页首帧到达 → 收掉原生启动画面（页面自己的 #splash 接力）
-                    win.PageReady = delegate { SplashForm.Status(100, "完成"); SplashForm.CloseSplash(); };
-                    SplashForm.Status(88, "加载界面…");
-                    // v0.21：置顶浮窗 + 全局热键（D 项）
-                    var mini = new MiniWindow(url);
-                    // v0.28：游戏栏（启动条 + 独立小窗）；2026-11-28 按用户要求先隐藏，
-                    // WidgetHost.GameBarEnabled 改 true 即可恢复（条 / 热键 / 托盘一起回来）
-                    if (WidgetHost.GameBarEnabled) WidgetHost.Init(url);
-                    win.HotkeyPressed = id =>
-                    {
-                        if (id == Hotkeys.ID_MINI) mini.Toggle();
-                        else if (id == Hotkeys.ID_SEARCH) { if (!mini.Visible) mini.Show(); mini.BringToFront(); mini.FocusSearch(); }
-                        else if (id == Hotkeys.ID_PALETTE && WidgetHost.GameBarEnabled) WidgetHost.ToggleBar();
-                    };
-                    string hkMsg = Hotkeys.Register(win.Handle);
-                    var tray = new NotifyIcon
-                    {
-                        Icon = AppIcon(16),
-                        Text = "奶块中枢  ·  " + url,
-                        Visible = true
-                    };
-                    var menu = new ContextMenuStrip();
-                    string hkMiniTip = string.IsNullOrEmpty(Capture.HkMini) ? "浮窗" : "浮窗（" + Capture.HkMini + "）";
-                    string hkPalTip = string.IsNullOrEmpty(Capture.HkPalette) ? "快速搜索" : "快速搜索（" + Capture.HkPalette + "）";
-                    menu.Items.Add("打开界面", null, (s, e) => win.EnsureVisible());
-                    menu.Items.Add(hkMiniTip, null, (s, e) => mini.Toggle());
-                    if (WidgetHost.GameBarEnabled)
-                        menu.Items.Add(hkPalTip.Replace("快速搜索", "游戏栏"), null, (s, e) => WidgetHost.ToggleBar());
-                    menu.Items.Add("停止采集", null, (s, e) => Capture.Stop());
-                    menu.Items.Add(new ToolStripSeparator());
-                    menu.Items.Add("退出", null, (s, e) => Capture.ExitApp());
-                    tray.ContextMenuStrip = menu;
-                    tray.DoubleClick += (s, e) => win.EnsureVisible();
-
-                    // v0.27：聊天雷达的托盘气泡。回调来自抓包线程，NotifyIcon 没有 UI 线程亲和，
-                    // 失败（比如系统关了通知）就静默，声音仍然会响。
-                    ChatRadar.Tray = (title, text) =>
-                    {
-                        try { tray.ShowBalloonTip(3000, title, text, ToolTipIcon.Info); }
-                        catch { Diag.Swallowed++; }
-                    };
-
-                    // 关窗口行为：由设置里的「最小化到托盘」决定
-                    bool showedHint = false;
-                    win.FormClosing += (s, e) =>
-                    {
-                        if (Capture.ExitRequested) return;
-
-                        // 设置成「直接退出」时，真的退出程序
-                        if (!Capture.MinimizeToTray)
-                        {
-                            e.Cancel = true;              // 先拦下，走统一的退出流程
-                            Capture.ExitApp();
-                            return;
-                        }
-
-                        e.Cancel = true;
-                        win.Hide();
-                        if (!showedHint)
-                        {
-                            showedHint = true;
-                            try { tray.ShowBalloonTip(2000, "奶块中枢", "已最小化到托盘，双击图标可重新打开", ToolTipIcon.Info); }
-                            catch { Diag.Swallowed++; }
-                        }
-                    };
-
-                    // 供设置面板调用
-                    Capture.MainWindow = win;
-                    mini.FormClosing += (s, e) => mini.SaveBounds();
-                    AppLog(crashLog, "参数: " + string.Join(" ", Program.StartupArgs) + " | 浮窗: " + hkMsg);
-                    // --mini：只开浮窗（主窗口最小化），方便挂在游戏旁边。
-                    // 必须等消息循环起来再 Show，否则在 Application.Run 之前 Show 的窗口会拿不到自己的循环。
-                    if (Program.StartupArgs.Any(a => a.Equals("--mini", StringComparison.OrdinalIgnoreCase)))
-                    {
-                        win.WindowState = FormWindowState.Minimized;
-                        win.Shown += (s, e) =>
-                        {
-                            try { mini.Show(); mini.BringToFront(); AppLog(crashLog, "浮窗已显示"); }
-                            catch (Exception ex) { AppLog(crashLog, "浮窗显示失败: " + ex.Message); }
-                        };
-                        win.BeginInvoke((Action)(() =>
-                        {
-                            try
-                            {
-                                if (!mini.Visible) mini.Show();
-                                mini.BringToFront();
-                                AppLog(crashLog, "浮窗已显示（BeginInvoke）");
-                            }
-                            catch (Exception ex) { AppLog(crashLog, "浮窗显示失败: " + ex.Message); }
-                        }));
-                    }
 
                     var saver = new System.Windows.Forms.Timer { Interval = 5000 };
                     saver.Tick += (s2, e2) => Capture.Save();
                     saver.Start();
 
-                    Application.Run(win);
+                    AppLog(crashLog, "参数: " + string.Join(" ", Program.StartupArgs) + " | 原生界面");
+
+                    // ---- 原生界面（WPF）：同一进程里起服务后直接显示窗口 ----
+                    NkHubNative.Api.UseBaseUrl("http://127.0.0.1:" + p);
+                    NkHubNative.AppArgs.Current = NkHubNative.CmdArgs.Parse(Program.StartupArgs ?? new string[0]);
+
+                    var app = new NkHubNative.App();
+                    app.InitializeComponent();
+                    app.ShutdownMode = System.Windows.ShutdownMode.OnMainWindowClose;
+
+                    SplashForm.Status(88, "加载界面…");
+                    var win = new NkHubNative.MainWindow();
+                    SplashForm.Status(100, "完成");
+                    SplashForm.CloseSplash();
+
+                    app.Run(win);
+
                     Capture.Save(true);
                     Capture.Stop();
-                    tray.Visible = false;
-                    tray.Dispose();
                     return;
-
                 }
                 catch (HttpListenerException)
                 {
                     // 端口占用，试下一个
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
-                    // 其他异常也尝试下一端口
+                    try { AppLog(crashLog, "界面启动失败: " + ex); } catch { }
                 }
             }
             SplashForm.CloseSplash();

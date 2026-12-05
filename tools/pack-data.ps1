@@ -19,8 +19,8 @@ New-Item -ItemType Directory -Path $stage -Force | Out-Null
 # 允许打包的根级 json（纯静态元数据）
 $allowRootJson = @(
     "items_meta.json", "items_manual.json", "items_extra.json", "items_seen.json", "elf_suits.json", "enchant_desc.json", "gem_effects.json",
-    "enchant_map.json", "gem_names.json", "gem_effect_names.json", "equip_meta.json", "gem_inlay.json", "enchant_num.json", "legendary.json", "summon.json",
-    "jobbase.json", "catalog_rules.json", "items_zh.json", "world_names.json"
+    "enchant_map.json", "gem_names.json", "gem_effect_names.json", "equip_meta.json", "gem_inlay.json", "enchant_num.json", "enchant_game.json", "databrief_tables.json", "legendary.json", "summon.json",
+    "jobbase.json", "catalog_rules.json", "items_zh.json", "world_names.json", "damage_constants.json", "damage_equipment.json", "damage_dungeons.json", "damage_pens.json", "damage_bosses.json", "damage_pets.json", "damage_spirits.json", "damage_skills.json", "damage_lookup.json", "damage_cells.json", "damage_inputs.json", "damage_equip_alias.json", "damage_equip_inject.json", "equip_unobtainable.json", "equip_sets.json", "dungeon_limits.json", "damage_tp_limits.json", "wiki_num.json", "wiki_site.json", "ocr.ps1", "slang.json", "equip_names_memory.json", "damage_formulas.json"
 )
 
 $copied = 0

@@ -66,6 +66,35 @@ namespace NkHub
                 // v0.27：聊天雷达匹配逻辑（关键词/玩家/正则/非法正则）
                 sb.AppendLine(ChatRadar.SelfCheck());
 
+                // v0.29：数值百科索引（nkwiki 抓取内化）——编号对齐 + 缺口表自带数据
+                try { sb.AppendLine(WikiNum.SelfCheck()); }
+                catch (Exception ex) { sb.AppendLine("wiki-num: FAIL " + ex.Message); }
+
+                // v0.29.1：规则问答意图覆盖（模糊问法不能再一律回「答不了」）
+                try { sb.AppendLine(AiRules.SelfTest()); }
+                catch (Exception ex) { sb.AppendLine("ai-rules: FAIL " + ex.Message); }
+
+                // v0.29.1：nkwiki 全站知识库（444 篇全文检索）
+                try { sb.AppendLine(WikiSite.SelfCheck()); }
+                catch (Exception ex) { sb.AppendLine("wiki-site: FAIL " + ex.Message); }
+
+                // v0.30：联网搜索解析（不联网，只喂固定样本）
+                try { sb.AppendLine("web-search: " + WebSearch.SelfTest()); }
+                catch (Exception ex) { sb.AppendLine("web-search: FAIL " + ex.Message); }
+
+                // v0.30.1：wiki 摘句质量——「钻石」不能被「跟宠经验」抢走
+                try
+                {
+                    string w1 = WikiSite.Render("钻石怎么获得", 3);
+                    string w2 = WikiSite.Render("海拉技能都有什么", 3);
+                    bool ok1 = w1 == null || w1.IndexOf("钻石", StringComparison.Ordinal) >= 0;
+                    bool ok2 = w2 != null && w2.IndexOf("海拉", StringComparison.Ordinal) >= 0;
+                    sb.AppendLine("wiki-answer: " + (ok1 && ok2 ? "OK" : "FAIL") +
+                                  " 钻石→" + (w1 == null ? "未收录" : (w1.Length > 40 ? w1.Substring(0, 40) + "…" : w1)) +
+                                  " / 海拉→" + (w2 == null ? "未收录" : "有"));
+                }
+                catch (Exception ex) { sb.AppendLine("wiki-answer: FAIL " + ex.Message); }
+
                 // v0.27：快捷键写法解析（Shift+Tab / Ctrl+Alt+X / 拒绝无修饰键的 Tab / F9）
                 try
                 {
