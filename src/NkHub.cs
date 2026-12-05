@@ -623,7 +623,7 @@ namespace NkHub
             SplashForm.Status(88, "加载界面…");
             var win = new NkHubNative.MainWindow();
             SplashForm.Status(100, "完成");
-            SplashForm.CloseSplash();
+            // 启动画面由 MainWindow.OnLoaded 淡出关闭，避免主窗口出现前先黑一下
 
             app.Run(win);
 

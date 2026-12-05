@@ -21,7 +21,7 @@
                                              IsChecked="True"/>
                             </StackPanel>
                         </Grid>
-                        <TextBlock Text="原生版固定暗色科技风（#121212 底 / #1E1E1E 卡片 / 霓虹青高亮）；浅色主题后续再做。图标大小、动效为网页版遗留项，原生版不需要。"
+                        <TextBlock Text="原生版固定极简深灰风（#1C1C1C 底 / #2A2A2A 卡片 / 橙 #F59E0B + 蓝 #3B82F6 高亮）；浅色主题后续再做。图标大小、动效为网页版遗留项，原生版不需要。"
                                    FontSize="11" FontFamily="{StaticResource MonoFont}"
                                    Foreground="{StaticResource Text3Brush}"/>
                     </StackPanel>

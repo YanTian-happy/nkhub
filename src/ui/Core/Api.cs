@@ -135,7 +135,7 @@ public static class Api
     static string MockGet(string path)
     {
         if (path.StartsWith("/api/overview", StringComparison.OrdinalIgnoreCase))
-            return "{\"version\":\"0.20.2\",\"lastSync\":\"" + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "\"," +
+            return "{\"version\":\"0.30.5\",\"lastSync\":\"" + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "\"," +
                    "\"accounts\":35,\"groups\":6,\"chests\":159,\"items\":5187," +
                    "\"itemTypes\":812,\"totalCount\":20134,\"chats\":4621}";
 

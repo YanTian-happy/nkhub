@@ -52,7 +52,6 @@ public sealed class GemPicker : Border
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Padding = new Thickness(16),
-            Effect = (System.Windows.Media.Effects.Effect)Application.Current.FindResource("NkShadow"),
             Child = new StackPanel
             {
                 Children =

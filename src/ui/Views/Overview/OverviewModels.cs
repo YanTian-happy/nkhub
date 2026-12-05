@@ -32,6 +32,9 @@ public sealed class ServerStatusRow : ObservableObject
 
     /// <summary>负荷条满格像素宽（表里负荷列按固定 170px 画，窗口拉宽也不跟着变形）</summary>
     public double LoadBarWidth { get; init; }
+
+    /// <summary>超载警告：负荷占满格 90% 以上时进度条用橙色（纯展示用）</summary>
+    public bool IsOverload { get; init; }
 }
 
 /// <summary>/api/overview 的解析结果（纯数据，不引用任何 UI 类型）。</summary>

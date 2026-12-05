@@ -215,6 +215,7 @@ public sealed class OverviewViewModel : ObservableObject
                     IsOnline = flag,
                     ShareText = pct.ToString("0.0") + "%",
                     OnlineText = online.ToString("N0"),
+                    IsOverload = pct >= 90,
                     LoadBarWidth = Math.Max(2, Math.Round(BarTrackWidth * pct / 100.0)),
                 });
             }

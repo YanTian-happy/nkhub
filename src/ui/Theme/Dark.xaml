@@ -21,18 +21,18 @@
     <!-- ===================== 1. 颜色令牌 ===================== -->
 
     <!-- 背景层级：桌面 → 卡片 → 卡片内凸起（中性黑灰，不带蓝调） -->
-    <Color x:Key="NkBgColor">#121212</Color>
-    <Color x:Key="NkCardColor">#1E1E1E</Color>
-    <Color x:Key="NkCard2Color">#27272A</Color>
-    <Color x:Key="NkWellColor">#18181B</Color>
+    <Color x:Key="NkBgColor">#1C1C1C</Color>
+    <Color x:Key="NkCardColor">#2A2A2A</Color>
+    <Color x:Key="NkCard2Color">#323232</Color>
+    <Color x:Key="NkWellColor">#202020</Color>
 
     <!-- 边框：极细线 -->
     <Color x:Key="NkLineColor">#3F3F46</Color>
     <Color x:Key="NkLine2Color">#27272A</Color>
 
     <!-- 霓虹点缀 -->
-    <Color x:Key="NkNeonColor">#00E5FF</Color>
-    <Color x:Key="NkVioletColor">#8B5CF6</Color>
+    <Color x:Key="NkNeonColor">#F59E0B</Color>
+    <Color x:Key="NkVioletColor">#3B82F6</Color>
 
     <!-- 文字层级 -->
     <Color x:Key="NkTextColor">#E4E4E7</Color>
@@ -56,10 +56,12 @@
 
     <SolidColorBrush x:Key="NkNeonBrush"      Color="{StaticResource NkNeonColor}"/>
     <SolidColorBrush x:Key="NkVioletBrush"    Color="{StaticResource NkVioletColor}"/>
+    <SolidColorBrush x:Key="NkOrangeBrush"   Color="#F59E0B"/>
+    <SolidColorBrush x:Key="NkBlueBrush"     Color="#3B82F6"/>
 
     <!-- 霓虹低透明填充：hover / 选中底 -->
-    <SolidColorBrush x:Key="NkNeonFillDim"    Color="#1400E5FF"/>
-    <SolidColorBrush x:Key="NkNeonFillMid"    Color="#2600E5FF"/>
+    <SolidColorBrush x:Key="NkNeonFillDim"    Color="#14F59E0B"/>
+    <SolidColorBrush x:Key="NkNeonFillMid"    Color="#26F59E0B"/>
     <SolidColorBrush x:Key="NkVioletFillDim"  Color="#148B5CF6"/>
     <SolidColorBrush x:Key="NkVioletFillMid"  Color="#268B5CF6"/>
     <!-- 白色微透明：用于非霓虹的中性 hover -->
@@ -77,21 +79,21 @@
     <!-- 霓虹渐变：进度条 / 强调条 -->
     <LinearGradientBrush x:Key="NkNeonGradBrush" StartPoint="0,0" EndPoint="1,0">
         <GradientStop Color="#8B5CF6" Offset="0"/>
-        <GradientStop Color="#00E5FF" Offset="1"/>
+        <GradientStop Color="#3B82F6" Offset="1"/>
     </LinearGradientBrush>
 
     <LinearGradientBrush x:Key="NkCardGradBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#1E1E1E" Offset="0"/>
-        <GradientStop Color="#18181B" Offset="1"/>
+        <GradientStop Color="#2A2A2A" Offset="0"/>
+        <GradientStop Color="#2A2A2A" Offset="1"/>
     </LinearGradientBrush>
 
     <!-- ===================== 3. 发光特效 =====================
          BlurRadius 10~15 / ShadowDepth 0，即纯正辉光不带偏移。 -->
 
     <DropShadowEffect x:Key="NkGlowNeon" x:Shared="False"
-                      Color="#00E5FF" BlurRadius="12" ShadowDepth="0" Opacity="0.85"/>
+                      Color="#3B82F6" BlurRadius="12" ShadowDepth="0" Opacity="0.85"/>
     <DropShadowEffect x:Key="NkGlowNeonSoft" x:Shared="False"
-                      Color="#00E5FF" BlurRadius="10" ShadowDepth="0" Opacity="0.5"/>
+                      Color="#3B82F6" BlurRadius="10" ShadowDepth="0" Opacity="0.5"/>
     <DropShadowEffect x:Key="NkGlowViolet" x:Shared="False"
                       Color="#8B5CF6" BlurRadius="12" ShadowDepth="0" Opacity="0.85"/>
     <DropShadowEffect x:Key="NkGlowOk" x:Shared="False"
@@ -180,7 +182,7 @@
     <Style x:Key="NkPageRoot" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource NkBgBrush}"/>
         <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Padding" Value="18"/>
+        <Setter Property="Padding" Value="20"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
     </Style>
 
@@ -196,7 +198,7 @@
 
     <!-- 强调卡片：左侧霓虹竖条由内部元素画，这里给微渐变底 -->
     <Style x:Key="NkCardAccent" TargetType="Border" BasedOn="{StaticResource NkCard}">
-        <Setter Property="Background" Value="{StaticResource NkCardGradBrush}"/>
+        <Setter Property="Background" Value="{StaticResource NkCardBrush}"/>
         <Setter Property="BorderBrush" Value="#3D00E5FF"/>
     </Style>
 
@@ -222,7 +224,7 @@
         <Setter Property="Background" Value="{StaticResource NkNeonGradBrush}"/>
         <Setter Property="Width" Value="3"/>
         <Setter Property="CornerRadius" Value="2"/>
-        <Setter Property="Effect" Value="{StaticResource NkGlowNeonSoft}"/>
+        
         <Setter Property="SnapsToDevicePixels" Value="True"/>
     </Style>
 
@@ -275,12 +277,12 @@
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Foreground" Value="{StaticResource NkNeonBrush}"/>
-        <Setter Property="Effect" Value="{StaticResource NkGlowNeonSoft}"/>
+        
     </Style>
 
     <Style x:Key="NkVioletText" TargetType="TextBlock" BasedOn="{StaticResource NkNeonText}">
         <Setter Property="Foreground" Value="{StaticResource NkVioletBrush}"/>
-        <Setter Property="Effect" Value="{StaticResource NkGlowViolet}"/>
+        
     </Style>
 
     <!-- 大数字指标：等宽 + 强发光，KPI 卡用 -->
@@ -289,7 +291,7 @@
         <Setter Property="FontSize" Value="30"/>
         <Setter Property="FontWeight" Value="Bold"/>
         <Setter Property="Foreground" Value="{StaticResource NkNeonBrush}"/>
-        <Setter Property="Effect" Value="{StaticResource NkGlowNeon}"/>
+        
         <Setter Property="LineHeight" Value="34"/>
     </Style>
 
@@ -323,7 +325,7 @@
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="bg" Background="{TemplateBinding Background}"
                             CornerRadius="6" BorderThickness="0"
-                            Effect="{StaticResource NkGlowNeonSoft}">
+                            >
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                           Margin="{TemplateBinding Padding}"
                                           TextElement.Foreground="{TemplateBinding Foreground}"
@@ -331,7 +333,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bg" Property="Background" Value="#5FF0FF"/>
+                            <Setter TargetName="bg" Property="Background" Value="#FFB84D"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="bg" Property="Background" Value="#00B8CC"/>
@@ -369,7 +371,7 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="bg" Property="Background" Value="{StaticResource NkNeonFillDim}"/>
-                            <Setter TargetName="bg" Property="BorderBrush" Value="#8000E5FF"/>
+                            <Setter TargetName="bg" Property="BorderBrush" Value="#80F59E0B"/>
                             <Setter Property="Foreground" Value="{StaticResource NkNeonBrush}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
@@ -501,7 +503,7 @@
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
         <Setter Property="CaretBrush" Value="{StaticResource NkNeonBrush}"/>
-        <Setter Property="SelectionBrush" Value="#5C00E5FF"/>
+        <Setter Property="SelectionBrush" Value="#5CF59E0B"/>
         <Setter Property="Background" Value="{StaticResource NkWellBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource NkLineBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
@@ -525,12 +527,10 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bd" Property="BorderBrush" Value="#5C94A3B8"/>
+                            <Setter TargetName="bd" Property="BorderBrush" Value="#5C71717A"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource NkNeonBrush}"/>
-                            <Setter TargetName="bd" Property="Effect"
-                                    Value="{StaticResource NkGlowNeonSoft}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{StaticResource NkText3Brush}"/>
@@ -576,7 +576,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bd" Property="BorderBrush" Value="#5C94A3B8"/>
+                            <Setter TargetName="bd" Property="BorderBrush" Value="#5C71717A"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource NkNeonBrush}"/>
@@ -686,7 +686,7 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bd" Property="BorderBrush" Value="#5C94A3B8"/>
+                            <Setter TargetName="bd" Property="BorderBrush" Value="#5C71717A"/>
                         </Trigger>
                         <Trigger Property="IsDropDownOpen" Value="True">
                             <Setter TargetName="bd" Property="BorderBrush"
@@ -733,12 +733,10 @@
                                     Value="{StaticResource NkNeonBrush}"/>
                             <Setter TargetName="box" Property="BorderBrush"
                                     Value="{StaticResource NkNeonBrush}"/>
-                            <Setter TargetName="box" Property="Effect"
-                                    Value="{StaticResource NkGlowNeonSoft}"/>
                             <Setter TargetName="check" Property="Visibility" Value="Visible"/>
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="box" Property="BorderBrush" Value="#8000E5FF"/>
+                            <Setter TargetName="box" Property="BorderBrush" Value="#80F59E0B"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{StaticResource NkText3Brush}"/>
@@ -788,10 +786,10 @@
                                             To="#3D00E5FF" Duration="0:0:0.18"/>
                                         <ColorAnimation Storyboard.TargetName="track"
                                             Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
-                                            To="#00E5FF" Duration="0:0:0.18"/>
+                                            To="#3B82F6" Duration="0:0:0.18"/>
                                         <ColorAnimation Storyboard.TargetName="thumb"
                                             Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
-                                            To="#00E5FF" Duration="0:0:0.18"/>
+                                            To="#3B82F6" Duration="0:0:0.18"/>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.EnterActions>
@@ -817,11 +815,9 @@
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.ExitActions>
-                            <Setter TargetName="track" Property="Effect"
-                                    Value="{StaticResource NkGlowNeonSoft}"/>
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="track" Property="BorderBrush" Value="#5C94A3B8"/>
+                            <Setter TargetName="track" Property="BorderBrush" Value="#5C71717A"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4"/>
@@ -849,7 +845,7 @@
                         <Border x:Name="PART_Indicator"
                                 Background="{TemplateBinding Foreground}"
                                 CornerRadius="3" HorizontalAlignment="Left"
-                                Effect="{StaticResource NkGlowNeonSoft}"/>
+                                />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -867,13 +863,13 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                    <Border x:Name="tb" Background="#475569" CornerRadius="3" Margin="2,0"/>
+                    <Border x:Name="tb" Background="#52525B" CornerRadius="3" Margin="2,0"/>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="tb" Property="Background" Value="#71717A"/>
                         </Trigger>
                         <Trigger Property="IsDragging" Value="True">
-                            <Setter TargetName="tb" Property="Background" Value="#7D8DA3"/>
+                            <Setter TargetName="tb" Property="Background" Value="#A1A1AA"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -1028,8 +1024,6 @@
                                     Value="{StaticResource NkNeonFillDim}"/>
                             <Setter TargetName="mark" Property="Width" Value="3"/>
                             <Setter TargetName="mark" Property="Margin" Value="-11,2,8,2"/>
-                            <Setter TargetName="mark" Property="Effect"
-                                    Value="{StaticResource NkGlowNeonSoft}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -1074,7 +1068,7 @@
                     <Grid Background="Transparent">
                         <!-- 三层叠加：hover 底 / 选中底 / 发光竖线。动画只改 Opacity / Width，不重建元素 -->
                         <Border x:Name="hoverOv" Background="#0DFFFFFF" CornerRadius="6" Opacity="0"/>
-                        <Border x:Name="selOv" Background="#1400E5FF" CornerRadius="6" Opacity="0"/>
+                        <Border x:Name="selOv" Background="#26FF8C00" CornerRadius="6" Opacity="0"/>
 
                         <Grid Margin="14,0">
                             <Grid.ColumnDefinitions>
@@ -1082,11 +1076,8 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border x:Name="mark" Grid.Column="0" Width="3" CornerRadius="1.5"
-                                    Background="{StaticResource NkNeonBrush}" Opacity="0"
+                                    Background="{StaticResource NkOrangeBrush}" Opacity="0"
                                     Margin="0,10,10,10" VerticalAlignment="Stretch">
-                                <Border.Effect>
-                                    <DropShadowEffect Color="#00E5FF" BlurRadius="14" ShadowDepth="0" Opacity="0.9"/>
-                                </Border.Effect>
                             </Border>
                             <ContentPresenter Grid.Column="1" VerticalAlignment="Center"
                                               HorizontalAlignment="Left"
@@ -1183,8 +1174,6 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="bg" Property="Background"
                                     Value="{StaticResource NkNeonFillMid}"/>
-                            <Setter TargetName="bg" Property="Effect"
-                                    Value="{StaticResource NkGlowNeonSoft}"/>
                             <Setter Property="Foreground" Value="{StaticResource NkNeonBrush}"/>
                             <Setter Property="FontWeight" Value="SemiBold"/>
                         </Trigger>
@@ -1198,7 +1187,7 @@
 
     <Style x:Key="NkBadge" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource NkNeonFillDim}"/>
-        <Setter Property="BorderBrush" Value="#5C00E5FF"/>
+        <Setter Property="BorderBrush" Value="#5CF59E0B"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="9"/>
         <Setter Property="Padding" Value="8,2"/>
@@ -1218,7 +1207,7 @@
         <Setter Property="Width" Value="8"/>
         <Setter Property="Height" Value="8"/>
         <Setter Property="Fill" Value="{StaticResource NkOkBrush}"/>
-        <Setter Property="Effect" Value="{StaticResource NkGlowOk}"/>
+        
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
 
@@ -1229,7 +1218,7 @@
         <Setter Property="StrokeThickness" Value="1.6"/>
         <Setter Property="StrokeLineJoin" Value="Round"/>
         <Setter Property="Fill" Value="{x:Null}"/>
-        <Setter Property="Effect" Value="{StaticResource NkGlowNeonSoft}"/>
+        
     </Style>
 
     <Style x:Key="NkSparkArea" TargetType="Polygon">
@@ -1255,12 +1244,12 @@
 
     <!-- 指标卡：深色渐变底 + 1px 冷光描边 + 浮起投影 -->
     <Style x:Key="NkKpiCard" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource NkCardGradBrush}"/>
-        <Setter Property="BorderBrush" Value="#333F3F46"/>
+        <Setter Property="Background" Value="{StaticResource NkCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource NkLineBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="10"/>
-        <Setter Property="Padding" Value="18,16,16,14"/>
-        <Setter Property="Effect" Value="{StaticResource NkShadow}"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="14"/>
+        
         <Setter Property="SnapsToDevicePixels" Value="True"/>
     </Style>
 
@@ -1280,7 +1269,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bg" Property="Background" Value="#27272A"/>
+                            <Setter TargetName="bg" Property="Background" Value="#303030"/>
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="bg" Property="Background"
@@ -1338,7 +1327,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bg" Property="Background" Value="#27272A"/>
+                            <Setter TargetName="bg" Property="Background" Value="#303030"/>
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="bg" Property="Background"
@@ -1403,7 +1392,7 @@
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="1" CornerRadius="6"
                             Padding="{TemplateBinding Padding}"
-                            Effect="{StaticResource NkShadow}">
+                           >
                         <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}"/>
                     </Border>
                 </ControlTemplate>
@@ -1429,6 +1418,7 @@
         <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#303030"/>
                 <Trigger.EnterActions>
                     <BeginStoryboard>
                         <Storyboard>
@@ -1453,7 +1443,7 @@
                         </Storyboard>
                     </BeginStoryboard>
                 </Trigger.ExitActions>
-                <Setter Property="Effect" Value="{StaticResource NkGlowNeonSoft}"/>
+                
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -1463,6 +1453,7 @@
         <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#303030"/>
                 <Trigger.EnterActions>
                     <BeginStoryboard>
                         <Storyboard>
@@ -1487,7 +1478,7 @@
                         </Storyboard>
                     </BeginStoryboard>
                 </Trigger.ExitActions>
-                <Setter Property="Effect" Value="{StaticResource NkGlowNeon}"/>
+                
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -1497,7 +1488,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
-                    <Border x:Name="sk" Background="#27272A" CornerRadius="10" Opacity="0.5"
+                    <Border x:Name="sk" Background="#2E2E2E" CornerRadius="8" Opacity="0.5"
                             SnapsToDevicePixels="True"/>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsVisible" Value="True">
@@ -1534,9 +1525,9 @@
                             <RotateTransform Angle="0"/>
                         </Grid.RenderTransform>
                         <Ellipse Stroke="#27272A" StrokeThickness="3"/>
-                        <Ellipse Stroke="#00E5FF" StrokeThickness="3"
+                        <Ellipse Stroke="#3B82F6" StrokeThickness="3"
                                  StrokeDashArray="18 42" StrokeDashCap="Round"/>
-                        <Ellipse Stroke="#8B5CF6" StrokeThickness="3" Opacity="0.8"
+                        <Ellipse Stroke="#F59E0B" StrokeThickness="3" Opacity="0.8"
                                  StrokeDashArray="10 50" StrokeDashOffset="30" StrokeDashCap="Round"/>
                     </Grid>
                     <ControlTemplate.Triggers>

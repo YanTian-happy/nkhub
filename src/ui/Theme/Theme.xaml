@@ -2,16 +2,16 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- ============ 基础设计令牌（中性黑灰暗色） ============
-         深空底 #121212 / 卡片 #1E1E1E / 边框 #3F3F46 / 霓虹青 #00E5FF。
+         深空底 #1C1C1C / 卡片 #2A2A2A / 边框 #3F3F46 / 橙 #F59E0B + 蓝 #3B82F6。
          页面里的旧键名（InkBrush / PaperBrush 系）全部保留，值换成中性暗色。 -->
 
     <Color x:Key="InkColor">#E4E4E7</Color>
     <Color x:Key="MuteColor">#A1A1AA</Color>
-    <Color x:Key="AccentRedColor">#00E5FF</Color>
+    <Color x:Key="AccentRedColor">#F59E0B</Color>
     <Color x:Key="RuleColor">#3F3F46</Color>
     <Color x:Key="Rule2Color">#27272A</Color>
-    <Color x:Key="PaperColor">#121212</Color>
-    <Color x:Key="FaintColor">#1E1E1E</Color>
+    <Color x:Key="PaperColor">#1C1C1C</Color>
+    <Color x:Key="FaintColor">#2A2A2A</Color>
 
     <SolidColorBrush x:Key="InkBrush" Color="{StaticResource InkColor}"/>
     <SolidColorBrush x:Key="Ink2Brush" Color="#D4D4D8"/>
@@ -20,7 +20,7 @@
     <SolidColorBrush x:Key="Accent2Brush" Color="{StaticResource AccentRedColor}"/>
     <SolidColorBrush x:Key="OkBrush" Color="#34D399"/>
     <SolidColorBrush x:Key="BadBrush" Color="#F87171"/>
-    <SolidColorBrush x:Key="InfoBrush" Color="#8B5CF6"/>
+    <SolidColorBrush x:Key="InfoBrush" Color="#3B82F6"/>
     <SolidColorBrush x:Key="BodyBrush" Color="{StaticResource PaperColor}"/>
     <SolidColorBrush x:Key="LineBrush" Color="{StaticResource RuleColor}"/>
     <SolidColorBrush x:Key="Line2Brush" Color="{StaticResource Rule2Color}"/>
@@ -32,7 +32,7 @@
     <SolidColorBrush x:Key="SheetBrush" Color="{StaticResource FaintColor}"/>
     <SolidColorBrush x:Key="Sheet2Brush" Color="{StaticResource FaintColor}"/>
     <SolidColorBrush x:Key="Sheet3Brush" Color="{StaticResource FaintColor}"/>
-    <SolidColorBrush x:Key="AccentFillDim" Color="#2600E5FF"/>
+    <SolidColorBrush x:Key="AccentFillDim" Color="#26F59E0B"/>
     <SolidColorBrush x:Key="HeaderBrush" Color="#18181B"/>
     <SolidColorBrush x:Key="CardBgBrush" Color="{StaticResource FaintColor}"/>
     <SolidColorBrush x:Key="StatBgBrush" Color="{StaticResource FaintColor}"/>
@@ -107,8 +107,8 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bg" Property="Background" Value="#1400E5FF"/>
-                            <Setter TargetName="bg" Property="BorderBrush" Value="#8000E5FF"/>
+                            <Setter TargetName="bg" Property="Background" Value="#26F59E0B"/>
+                            <Setter TargetName="bg" Property="BorderBrush" Value="#80F59E0B"/>
                             <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -238,10 +238,10 @@
     </Style>
 
     <Style x:Key="SearchBox" TargetType="TextBox">
-        <Setter Property="Background" Value="#18181B"/>
+        <Setter Property="Background" Value="#202020"/>
         <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
         <Setter Property="CaretBrush" Value="{StaticResource AccentBrush}"/>
-        <Setter Property="SelectionBrush" Value="#5C00E5FF"/>
+        <Setter Property="SelectionBrush" Value="#5CF59E0B"/>
         <Setter Property="BorderBrush" Value="{StaticResource RuleBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>

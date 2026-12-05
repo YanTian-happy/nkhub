@@ -209,7 +209,7 @@
         <!-- ============ 分组管理弹层 ============ -->
         <Grid x:Name="GroupOverlay" Background="#99000000" Visibility="Collapsed" Panel.ZIndex="9">
             <Border Background="{StaticResource NkCardBrush}" BorderBrush="{StaticResource NkLineBrush}"
-                    BorderThickness="1" CornerRadius="12" Effect="{StaticResource NkShadow}"
+                    BorderThickness="1" CornerRadius="12"
                     HorizontalAlignment="Center" VerticalAlignment="Center" Width="520" Padding="20">
                 <StackPanel>
                     <Grid>
@@ -232,7 +232,7 @@
         <!-- ============ 编辑弹层 ============ -->
         <Grid x:Name="EditorOverlay" Background="#99000000" Visibility="Collapsed" Panel.ZIndex="10">
             <Border Background="{StaticResource NkCardBrush}" BorderBrush="{StaticResource NkLineBrush}"
-                    BorderThickness="1" CornerRadius="12" Effect="{StaticResource NkShadow}"
+                    BorderThickness="1" CornerRadius="12"
                     HorizontalAlignment="Center" VerticalAlignment="Center" Width="560" Padding="20">
                 <StackPanel>
                     <TextBlock x:Name="EditorTitle" Text="编辑账号" FontSize="17" FontWeight="Bold"
