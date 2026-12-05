@@ -26,7 +26,7 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
     List<ChestCard> _chests = new();
     ListBox _sideList = null!;
     TextBlock _sideEmpty = null!;
-    StackPanel _sideHost = null!;
+    Grid _sideHost = null!;
     ChestCard? _cur;
     string _view = "agg";
     string _filter = "";
@@ -71,7 +71,7 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
         _sideList.ItemTemplate = BuildSideTemplate();
         _sideList.SelectionChanged += Side_SelectionChanged;
 
-        _sideHost = new StackPanel();
+        _sideHost = new Grid();
         _sideHost.Children.Add(_sideList);
         _sideHost.Children.Add(_sideEmpty);
         return _sideHost;
