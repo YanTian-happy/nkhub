@@ -72,13 +72,13 @@ public sealed class DamageTool : UserControl, BoxTool
             stats.Children.Add(b);
         }
 
-        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var scroll = new ScrollViewer { Style = (Style)Application.Current.FindResource("NkScrollViewer"), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         var body = new StackPanel { Margin = new Thickness(0, 0, 8, 8) };
 
         var warn = new Border
         {
-            Background = Brush("#FFF7F7"),
-            BorderBrush = (Brush)Application.Current.FindResource("AccentBrush"),
+            Background = Brush("#1FF87171"),
+            BorderBrush = (Brush)Application.Current.FindResource("BadBrush"),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(12, 8, 12, 8),
             Margin = new Thickness(0, 0, 0, 10),
@@ -86,7 +86,7 @@ public sealed class DamageTool : UserControl, BoxTool
             {
                 Text = "⚠ 未完成功能：数据存在偏差，仅供参考。",
                 FontSize = 12,
-                Foreground = (Brush)Application.Current.FindResource("AccentBrush"),
+                Foreground = (Brush)Application.Current.FindResource("BadBrush"),
             },
         };
         body.Children.Add(warn);

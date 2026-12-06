@@ -51,7 +51,7 @@ public sealed class ItemLine
     public string DurabilityText { get; init; } = "";
     public bool ShowDurability { get; init; }
     public double DurabilityBarWidth { get; init; }
-    public string DurabilityColor { get; init; } = "#6FBF5A";
+    public string DurabilityColor { get; init; } = "#34D399";
     public List<string> Enchants { get; init; } = new();
     public List<GemRow> Gems { get; init; } = new();
     public string ElfName { get; init; } = "";

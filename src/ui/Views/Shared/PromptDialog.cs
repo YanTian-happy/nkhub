@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 
 namespace NkHubNative.Views;
@@ -10,6 +11,9 @@ namespace NkHubNative.Views;
 /// </summary>
 public static class PromptDialog
 {
+    /// <summary>取全局暗色资源（Nk* 在 Dark.xaml 里定义）</summary>
+    static Brush R(string key) => (Brush)Application.Current.FindResource(key);
+
     static Window Shell(string title, out StackPanel body)
     {
         var win = new Window
@@ -20,12 +24,14 @@ public static class PromptDialog
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             ResizeMode = ResizeMode.NoResize,
             ShowInTaskbar = false,
-            Background = Brushes.White,
+            Background = R("NkBgBrush"),
             FontFamily = new FontFamily("Microsoft YaHei UI"),
             FontSize = 12.5,
         };
         body = new StackPanel { Margin = new Thickness(18) };
+        TextElement.SetForeground(body, R("NkTextBrush"));
         win.Content = body;
+        DarkTitleBar.Apply(win);
         return win;
     }
 
@@ -37,11 +43,7 @@ public static class PromptDialog
             Width = 76,
             Height = 28,
             Margin = new Thickness(8, 0, 0, 0),
-            Background = primary ? new SolidColorBrush(Color.FromRgb(0x11, 0x11, 0x11)) : Brushes.White,
-            Foreground = primary ? Brushes.White : new SolidColorBrush(Color.FromRgb(0x11, 0x11, 0x11)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0x11, 0x11, 0x11)),
-            BorderThickness = new Thickness(1),
-            Cursor = System.Windows.Input.Cursors.Hand,
+            Style = (Style)Application.Current.FindResource(primary ? "NkBtnPrimarySm" : "NkBtnSm"),
         };
     }
 
@@ -54,7 +56,7 @@ public static class PromptDialog
         body.Children.Add(new TextBlock
         {
             Text = label,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x76, 0x76, 0x76)),
+            Foreground = R("NkText3Brush"),
             Margin = new Thickness(0, 0, 0, 8),
         });
 
@@ -64,8 +66,7 @@ public static class PromptDialog
             Height = 32,
             Padding = new Thickness(8, 0, 8, 0),
             VerticalContentAlignment = VerticalAlignment.Center,
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0x11, 0x11, 0x11)),
-            BorderThickness = new Thickness(1),
+            Style = (Style)Application.Current.FindResource("NkTextBox"),
         };
         body.Children.Add(input);
 
@@ -99,12 +100,12 @@ public static class PromptDialog
     public static readonly (string Name, string Hex)[] Colors =
     {
         ("无", ""),
-        ("红", "#E30613"),
-        ("橙", "#E07A00"),
+        ("红", "#F87171"),
+        ("橙", "#FBBF24"),
         ("金", "#E9C97C"),
-        ("绿", "#1F7A3D"),
-        ("蓝", "#1B4FD8"),
-        ("紫", "#8A4FD8"),
+        ("绿", "#34D399"),
+        ("蓝", "#7CB3FF"),
+        ("紫", "#C792EA"),
     };
 
     /// <summary>选颜色；返回 null = 取消，返回 "" = 清除颜色。</summary>
@@ -117,7 +118,7 @@ public static class PromptDialog
         body.Children.Add(new TextBlock
         {
             Text = "选一个颜色标记（作用在当前选中的箱子上）",
-            Foreground = new SolidColorBrush(Color.FromRgb(0x76, 0x76, 0x76)),
+            Foreground = R("NkText3Brush"),
             Margin = new Thickness(0, 0, 0, 12),
         });
 
@@ -134,9 +135,9 @@ public static class PromptDialog
                 Cursor = System.Windows.Input.Cursors.Hand,
                 Background = hex.Length > 0
                     ? (Brush)new BrushConverter().ConvertFromString(hex)!
-                    : Brushes.White,
-                Foreground = hex.Length > 0 ? Brushes.White : new SolidColorBrush(Color.FromRgb(0x11, 0x11, 0x11)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0x11, 0x11, 0x11)),
+                    : R("NkWellBrush"),
+                Foreground = hex.Length > 0 ? Brushes.Black : R("NkTextBrush"),
+                BorderBrush = R("NkLineBrush"),
                 BorderThickness = new Thickness(current == hex ? 2 : 1),
             };
             b.Click += (_, _) => { result = hex; win.DialogResult = true; };

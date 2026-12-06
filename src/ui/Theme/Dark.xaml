@@ -1,0 +1,1555 @@
+<!--
+    ============================================================================
+    Dark.xaml — 科技暗黑风主题（新模块专用）
+    ============================================================================
+    约定：
+      1. 所有键必须以 Nk 开头。本字典在 App.xaml 中于 Theme.xaml 之后合并，
+         同名键会覆盖旧值；Theme.xaml 的 39 个键（InkBrush / PaperBrush /
+         AccentBrush / Btn / NavButton / MonoFont ...）被现有 8 个白底页面引用，
+         严禁在此重定义，否则老页面视觉全毁。
+      2. 纯原生：只用 System.Windows.Controls / System.Windows.Media，
+         无任何第三方 UI 库、无 WebView。
+      3. Effect 与 Storyboard 资源一律 x:Shared="False"，
+         避免多元素共享同一 Freezable 实例导致的动画串扰。
+      4. 字体不加载外部文件，数字走系统等宽字体（Cascadia Code / Consolas），
+         中文回退到 Microsoft YaHei UI，防止方块字。
+    ============================================================================
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ===================== 1. 颜色令牌 ===================== -->
+
+    <!-- 背景层级：桌面 → 卡片 → 卡片内凸起（中性黑灰，不带蓝调） -->
+    <Color x:Key="NkBgColor">#1C1C1C</Color>
+    <Color x:Key="NkCardColor">#2A2A2A</Color>
+    <Color x:Key="NkCard2Color">#323232</Color>
+    <Color x:Key="NkWellColor">#202020</Color>
+
+    <!-- 边框：极细线 -->
+    <Color x:Key="NkLineColor">#3F3F46</Color>
+    <Color x:Key="NkLine2Color">#27272A</Color>
+
+    <!-- 霓虹点缀 -->
+    <Color x:Key="NkNeonColor">#F59E0B</Color>
+    <Color x:Key="NkVioletColor">#3B82F6</Color>
+
+    <!-- 文字层级 -->
+    <Color x:Key="NkTextColor">#E4E4E7</Color>
+    <Color x:Key="NkText2Color">#A1A1AA</Color>
+    <Color x:Key="NkText3Color">#71717A</Color>
+
+    <!-- 语义色（暗底上提亮，保证对比度） -->
+    <Color x:Key="NkOkColor">#34D399</Color>
+    <Color x:Key="NkWarnColor">#FBBF24</Color>
+    <Color x:Key="NkBadColor">#F87171</Color>
+
+    <!-- ===================== 2. 画刷 ===================== -->
+
+    <SolidColorBrush x:Key="NkBgBrush"        Color="{StaticResource NkBgColor}"/>
+    <SolidColorBrush x:Key="NkCardBrush"      Color="{StaticResource NkCardColor}"/>
+    <SolidColorBrush x:Key="NkCard2Brush"     Color="{StaticResource NkCard2Color}"/>
+    <SolidColorBrush x:Key="NkWellBrush"      Color="{StaticResource NkWellColor}"/>
+
+    <SolidColorBrush x:Key="NkLineBrush"      Color="{StaticResource NkLineColor}"/>
+    <SolidColorBrush x:Key="NkLine2Brush"     Color="{StaticResource NkLine2Color}"/>
+
+    <SolidColorBrush x:Key="NkNeonBrush"      Color="{StaticResource NkNeonColor}"/>
+    <SolidColorBrush x:Key="NkVioletBrush"    Color="{StaticResource NkVioletColor}"/>
+    <SolidColorBrush x:Key="NkOrangeBrush"   Color="#F59E0B"/>
+    <SolidColorBrush x:Key="NkBlueBrush"     Color="#3B82F6"/>
+
+    <!-- 霓虹低透明填充：hover / 选中底 -->
+    <SolidColorBrush x:Key="NkNeonFillDim"    Color="#14F59E0B"/>
+    <SolidColorBrush x:Key="NkNeonFillMid"    Color="#26F59E0B"/>
+    <SolidColorBrush x:Key="NkVioletFillDim"  Color="#148B5CF6"/>
+    <SolidColorBrush x:Key="NkVioletFillMid"  Color="#268B5CF6"/>
+    <!-- 白色微透明：用于非霓虹的中性 hover -->
+    <SolidColorBrush x:Key="NkHoverBrush"     Color="#0DFFFFFF"/>
+    <SolidColorBrush x:Key="NkPressedBrush"   Color="#1AFFFFFF"/>
+
+    <SolidColorBrush x:Key="NkTextBrush"      Color="{StaticResource NkTextColor}"/>
+    <SolidColorBrush x:Key="NkText2Brush"     Color="{StaticResource NkText2Color}"/>
+    <SolidColorBrush x:Key="NkText3Brush"     Color="{StaticResource NkText3Color}"/>
+
+    <SolidColorBrush x:Key="NkOkBrush"        Color="{StaticResource NkOkColor}"/>
+    <SolidColorBrush x:Key="NkWarnBrush"      Color="{StaticResource NkWarnColor}"/>
+    <SolidColorBrush x:Key="NkBadBrush"       Color="{StaticResource NkBadColor}"/>
+
+    <!-- 霓虹渐变：进度条 / 强调条 -->
+    <LinearGradientBrush x:Key="NkNeonGradBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#8B5CF6" Offset="0"/>
+        <GradientStop Color="#3B82F6" Offset="1"/>
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="NkCardGradBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#2A2A2A" Offset="0"/>
+        <GradientStop Color="#2A2A2A" Offset="1"/>
+    </LinearGradientBrush>
+
+    <!-- ===================== 3. 发光特效 =====================
+         BlurRadius 10~15 / ShadowDepth 0，即纯正辉光不带偏移。 -->
+
+    <DropShadowEffect x:Key="NkGlowNeon" x:Shared="False"
+                      Color="#3B82F6" BlurRadius="12" ShadowDepth="0" Opacity="0.85"/>
+    <DropShadowEffect x:Key="NkGlowNeonSoft" x:Shared="False"
+                      Color="#3B82F6" BlurRadius="10" ShadowDepth="0" Opacity="0.5"/>
+    <DropShadowEffect x:Key="NkGlowViolet" x:Shared="False"
+                      Color="#8B5CF6" BlurRadius="12" ShadowDepth="0" Opacity="0.85"/>
+    <DropShadowEffect x:Key="NkGlowOk" x:Shared="False"
+                      Color="#34D399" BlurRadius="10" ShadowDepth="0" Opacity="0.7"/>
+    <DropShadowEffect x:Key="NkGlowBad" x:Shared="False"
+                      Color="#F87171" BlurRadius="10" ShadowDepth="0" Opacity="0.7"/>
+    <!-- 卡片投影：非霓虹，只用于浮起层级 -->
+    <DropShadowEffect x:Key="NkShadow" x:Shared="False"
+                      Color="#000000" BlurRadius="14" ShadowDepth="2"
+                      Direction="270" Opacity="0.45"/>
+
+    <!-- ===================== 4. 字体 ===================== -->
+
+    <!-- 界面字：系统自带，中文回退 YaHei -->
+    <FontFamily x:Key="NkUiFont">Microsoft YaHei UI, Microsoft YaHei, Segoe UI</FontFamily>
+    <!-- 数字字：强制等宽，不加载外部字体文件 -->
+    <FontFamily x:Key="NkMonoFont">Cascadia Code, Cascadia Mono, Consolas, Microsoft YaHei UI</FontFamily>
+
+    <!-- ===================== 5. 动画 Storyboard =====================
+         全部 x:Shared="False"，使用方式：
+             var sb = (Storyboard)FindResource("NkFadeInSb");
+             sb.Begin(rootElement);
+         不写死 TargetName，由 Begin(element) 指定目标，便于复用。 -->
+
+    <!-- 页面/卡片入场：淡入 + 上移 12px -->
+    <Storyboard x:Key="NkFadeInSb" x:Shared="False">
+        <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                         From="0" To="1" Duration="0:0:0.28">
+            <DoubleAnimation.EasingFunction>
+                <CubicEase EasingMode="EaseOut"/>
+            </DoubleAnimation.EasingFunction>
+        </DoubleAnimation>
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                         From="12" To="0" Duration="0:0:0.32">
+            <DoubleAnimation.EasingFunction>
+                <CubicEase EasingMode="EaseOut"/>
+            </DoubleAnimation.EasingFunction>
+        </DoubleAnimation>
+    </Storyboard>
+
+    <!-- 仅淡入（不需要 RenderTransform 的元素用这个） -->
+    <Storyboard x:Key="NkFadeSb" x:Shared="False">
+        <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                         From="0" To="1" Duration="0:0:0.22"/>
+    </Storyboard>
+
+    <!-- 霓虹呼吸：给状态点 / 在线指示器 -->
+    <Storyboard x:Key="NkBreatheSb" x:Shared="False" RepeatBehavior="Forever" AutoReverse="True">
+        <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                         From="1" To="0.35" Duration="0:0:1.1">
+            <DoubleAnimation.EasingFunction>
+                <SineEase EasingMode="EaseInOut"/>
+            </DoubleAnimation.EasingFunction>
+        </DoubleAnimation>
+    </Storyboard>
+
+    <!-- 数值滚动强调：短暂放大回弹，用于数字变化时提示 -->
+    <Storyboard x:Key="NkPopSb" x:Shared="False">
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                         From="1" To="1.12" Duration="0:0:0.10" AutoReverse="True">
+            <DoubleAnimation.EasingFunction>
+                <QuadraticEase EasingMode="EaseOut"/>
+            </DoubleAnimation.EasingFunction>
+        </DoubleAnimation>
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                         From="1" To="1.12" Duration="0:0:0.10" AutoReverse="True">
+            <DoubleAnimation.EasingFunction>
+                <QuadraticEase EasingMode="EaseOut"/>
+            </DoubleAnimation.EasingFunction>
+        </DoubleAnimation>
+    </Storyboard>
+
+    <!-- 扫光：配合一个宽 60、倾斜的渐变条放在卡片内，循环横扫 -->
+    <Storyboard x:Key="NkScanSb" x:Shared="False" RepeatBehavior="Forever">
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                         From="-120" To="520" Duration="0:0:2.6">
+            <DoubleAnimation.EasingFunction>
+                <SineEase EasingMode="EaseInOut"/>
+            </DoubleAnimation.EasingFunction>
+        </DoubleAnimation>
+    </Storyboard>
+
+    <!-- ===================== 6. 容器 ===================== -->
+
+    <!-- 页面根：整块深空灰，盖住白底外壳的内容区 -->
+    <Style x:Key="NkPageRoot" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource NkBgBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="20"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+
+    <!-- 标准卡片 -->
+    <Style x:Key="NkCard" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource NkCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource NkLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="16"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+
+    <!-- 强调卡片：左侧霓虹竖条由内部元素画，这里给微渐变底 -->
+    <Style x:Key="NkCardAccent" TargetType="Border" BasedOn="{StaticResource NkCard}">
+        <Setter Property="Background" Value="{StaticResource NkCardBrush}"/>
+        <Setter Property="BorderBrush" Value="#3D00E5FF"/>
+    </Style>
+
+    <!-- 卡片内凹陷区（表格底 / 输入区底） -->
+    <Style x:Key="NkWell" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource NkWellBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource NkLine2Brush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+
+    <!-- 1px 分隔线（横） -->
+    <Style x:Key="NkDivider" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource NkLineBrush}"/>
+        <Setter Property="Height" Value="1"/>
+        <Setter Property="Margin" Value="0,12"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+
+    <!-- 霓虹竖条：卡片左侧强调 -->
+    <Style x:Key="NkAccentBar" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource NkNeonGradBrush}"/>
+        <Setter Property="Width" Value="3"/>
+        <Setter Property="CornerRadius" Value="2"/>
+        
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+
+    <!-- ===================== 7. 文字 ===================== -->
+
+    <Style x:Key="NkH1" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource NkUiFont}"/>
+        <Setter Property="FontSize" Value="20"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
+    </Style>
+
+    <Style x:Key="NkH2" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource NkUiFont}"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
+    </Style>
+
+    <Style x:Key="NkBody" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource NkUiFont}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
+    </Style>
+
+    <Style x:Key="NkBody2" TargetType="TextBlock" BasedOn="{StaticResource NkBody}">
+        <Setter Property="Foreground" Value="{StaticResource NkText2Brush}"/>
+    </Style>
+
+    <Style x:Key="NkMute" TargetType="TextBlock" BasedOn="{StaticResource NkBody}">
+        <Setter Property="Foreground" Value="{StaticResource NkText3Brush}"/>
+        <Setter Property="FontSize" Value="12"/>
+    </Style>
+
+    <!-- 分组小标题：全大写 + 字距感（用空格模拟，避免依赖排版 API） -->
+    <Style x:Key="NkLabel" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource NkUiFont}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{StaticResource NkText3Brush}"/>
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
+    </Style>
+
+    <!-- 发光关键文字 -->
+    <Style x:Key="NkNeonText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource NkMonoFont}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{StaticResource NkNeonBrush}"/>
+        
+    </Style>
+
+    <Style x:Key="NkVioletText" TargetType="TextBlock" BasedOn="{StaticResource NkNeonText}">
+        <Setter Property="Foreground" Value="{StaticResource NkVioletBrush}"/>
+        
+    </Style>
+
+    <!-- 大数字指标：等宽 + 强发光，KPI 卡用 -->
+    <Style x:Key="NkStatValue" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource NkMonoFont}"/>
+        <Setter Property="FontSize" Value="30"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="{StaticResource NkNeonBrush}"/>
+        
+        <Setter Property="LineHeight" Value="34"/>
+    </Style>
+
+    <!-- 普通数字（不发光，表格内用，避免整屏辉光糊成一片） -->
+    <Style x:Key="NkNum" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource NkMonoFont}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+    </Style>
+
+    <Style x:Key="NkNumMute" TargetType="TextBlock" BasedOn="{StaticResource NkNum}">
+        <Setter Property="Foreground" Value="{StaticResource NkText2Brush}"/>
+    </Style>
+
+    <!-- ===================== 8. 按钮 ===================== -->
+
+    <!-- 主按钮：霓虹青实心 + 发光 -->
+    <Style x:Key="NkBtnPrimary" TargetType="Button">
+        <Setter Property="FontFamily" Value="{StaticResource NkUiFont}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Foreground" Value="#062028"/>
+        <Setter Property="Background" Value="{StaticResource NkNeonBrush}"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="bg" Background="{TemplateBinding Background}"
+                            CornerRadius="6" BorderThickness="0"
+                            >
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Margin="{TemplateBinding Padding}"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"
+                                          TextElement.FontWeight="{TemplateBinding FontWeight}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bg" Property="Background" Value="#FFB84D"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="bg" Property="Background" Value="#00B8CC"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="bg" Property="Background" Value="{StaticResource NkCard2Brush}"/>
+                            <Setter TargetName="bg" Property="Effect" Value="{x:Null}"/>
+                            <Setter Property="Foreground" Value="{StaticResource NkText3Brush}"/>
+                            <Setter Property="Cursor" Value="Arrow"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 次按钮：透明底 + 霓虹描边 -->
+    <Style x:Key="NkBtn" TargetType="Button">
+        <Setter Property="FontFamily" Value="{StaticResource NkUiFont}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="bg" Background="Transparent" CornerRadius="6"
+                            BorderThickness="1" BorderBrush="{StaticResource NkLineBrush}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Margin="{TemplateBinding Padding}"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bg" Property="Background" Value="{StaticResource NkNeonFillDim}"/>
+                            <Setter TargetName="bg" Property="BorderBrush" Value="#80F59E0B"/>
+                            <Setter Property="Foreground" Value="{StaticResource NkNeonBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="bg" Property="Background" Value="{StaticResource NkNeonFillMid}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{StaticResource NkText3Brush}"/>
+                            <Setter Property="Cursor" Value="Arrow"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 紫色次按钮 -->
+    <Style x:Key="NkBtnViolet" TargetType="Button" BasedOn="{StaticResource NkBtn}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="bg" Background="Transparent" CornerRadius="6"
+                            BorderThickness="1" BorderBrush="{StaticResource NkLineBrush}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Margin="{TemplateBinding Padding}"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bg" Property="Background" Value="{StaticResource NkVioletFillDim}"/>
+                            <Setter TargetName="bg" Property="BorderBrush" Value="#808B5CF6"/>
+                            <Setter Property="Foreground" Value="{StaticResource NkVioletBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="bg" Property="Background" Value="{StaticResource NkVioletFillMid}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{StaticResource NkText3Brush}"/>
+                            <Setter Property="Cursor" Value="Arrow"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 幽灵按钮：无边框，hover 才显底 -->
+    <Style x:Key="NkBtnGhost" TargetType="Button">
+        <Setter Property="FontFamily" Value="{StaticResource NkUiFont}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Foreground" Value="{StaticResource NkText2Brush}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="bg" Background="Transparent" CornerRadius="5">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="Center"
+                                          Margin="{TemplateBinding Padding}"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bg" Property="Background" Value="{StaticResource NkHoverBrush}"/>
+                            <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="bg" Property="Background" Value="{StaticResource NkPressedBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{StaticResource NkText3Brush}"/>
+                            <Setter Property="Cursor" Value="Arrow"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 危险按钮 -->
+    <Style x:Key="NkBtnDanger" TargetType="Button" BasedOn="{StaticResource NkBtn}">
+        <Setter Property="Foreground" Value="{StaticResource NkBadBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="bg" Background="Transparent" CornerRadius="6"
+                            BorderThickness="1" BorderBrush="#5CF87171">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Margin="{TemplateBinding Padding}"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bg" Property="Background" Value="#1FF87171"/>
+                            <Setter TargetName="bg" Property="BorderBrush" Value="#A6F87171"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="bg" Property="Background" Value="#33F87171"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{StaticResource NkText3Brush}"/>
+                            <Setter Property="Cursor" Value="Arrow"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 小尺寸变体 -->
+    <Style x:Key="NkBtnSm" TargetType="Button" BasedOn="{StaticResource NkBtn}">
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Padding" Value="10,0"/>
+    </Style>
+
+    <Style x:Key="NkBtnPrimarySm" TargetType="Button" BasedOn="{StaticResource NkBtnPrimary}">
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Padding" Value="10,0"/>
+    </Style>
+
+    <!-- ===================== 9. 输入控件 ===================== -->
+
+    <Style x:Key="NkTextBox" TargetType="TextBox">
+        <Setter Property="FontFamily" Value="{StaticResource NkUiFont}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+        <Setter Property="CaretBrush" Value="{StaticResource NkNeonBrush}"/>
+        <Setter Property="SelectionBrush" Value="#5CF59E0B"/>
+        <Setter Property="Background" Value="{StaticResource NkWellBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource NkLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="bd" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="6">
+                        <ScrollViewer x:Name="PART_ContentHost"
+                                      Margin="{TemplateBinding Padding}"
+                                      VerticalAlignment="Center"
+                                      Focusable="False"
+                                      HorizontalScrollBarVisibility="Hidden"
+                                      VerticalScrollBarVisibility="Hidden"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="#5C71717A"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource NkNeonBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{StaticResource NkText3Brush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 多行输入 -->
+    <Style x:Key="NkTextBoxMulti" TargetType="TextBox" BasedOn="{StaticResource NkTextBox}">
+        <Setter Property="Height" Value="Auto"/>
+        <Setter Property="MinHeight" Value="70"/>
+        <Setter Property="Padding" Value="10,8"/>
+        <Setter Property="VerticalContentAlignment" Value="Top"/>
+        <Setter Property="AcceptsReturn" Value="True"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+
+    <Style x:Key="NkPasswordBox" TargetType="PasswordBox">
+        <Setter Property="FontFamily" Value="{StaticResource NkUiFont}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+        <Setter Property="CaretBrush" Value="{StaticResource NkNeonBrush}"/>
+        <Setter Property="Background" Value="{StaticResource NkWellBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource NkLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="PasswordBox">
+                    <Border x:Name="bd" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="6">
+                        <ScrollViewer x:Name="PART_ContentHost"
+                                      Margin="{TemplateBinding Padding}"
+                                      VerticalAlignment="Center"
+                                      Focusable="False"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="#5C71717A"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource NkNeonBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 下拉框：暗色 + 霓虹选中项 -->
+    <Style x:Key="NkComboItem" TargetType="ComboBoxItem">
+        <Setter Property="FontFamily" Value="{StaticResource NkUiFont}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+        <Setter Property="Padding" Value="10,7"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBoxItem">
+                    <Border x:Name="bg" Background="Transparent" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="bg" Property="Background" Value="{StaticResource NkNeonFillDim}"/>
+                            <Setter Property="Foreground" Value="{StaticResource NkNeonBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="bg" Property="Background" Value="{StaticResource NkNeonFillMid}"/>
+                            <Setter Property="Foreground" Value="{StaticResource NkNeonBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="NkComboBox" TargetType="ComboBox">
+        <Setter Property="FontFamily" Value="{StaticResource NkUiFont}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+        <Setter Property="Background" Value="{StaticResource NkWellBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource NkLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource NkComboItem}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid>
+                        <Border x:Name="bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"/>
+                        <ToggleButton x:Name="toggle" Focusable="False" ClickMode="Press"
+                                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay,
+                                          RelativeSource={RelativeSource TemplatedParent}}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border Background="Transparent">
+                                        <Path x:Name="arrow" Data="M0,0 L8,0 L4,5 Z"
+                                              Fill="{StaticResource NkText2Brush}"
+                                              HorizontalAlignment="Right"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,12,0"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="arrow" Property="Fill"
+                                                    Value="{StaticResource NkNeonBrush}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="arrow" Property="Fill"
+                                                    Value="{StaticResource NkNeonBrush}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <ContentPresenter IsHitTestVisible="False"
+                                          Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="Center"
+                                          Content="{TemplateBinding SelectionBoxItem}"
+                                          ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                          ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                        <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}"
+                               AllowsTransparency="False" Placement="Bottom"
+                               Focusable="False">
+                            <Border Background="{StaticResource NkCardBrush}"
+                                    BorderBrush="{StaticResource NkLineBrush}"
+                                    BorderThickness="1" CornerRadius="6" Margin="0,4,0,0"
+                                    MinWidth="180"
+                                    MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                <!-- NkScrollViewer 定义在第 12 节（本处之后），
+                                     StaticResource 是加载期前向解析会抛 XamlParseException，
+                                     故此处用 DynamicResource 运行时解析。 -->
+                                <ScrollViewer Style="{DynamicResource NkScrollViewer}"
+                                              VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter/>
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="#5C71717A"/>
+                        </Trigger>
+                        <Trigger Property="IsDropDownOpen" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush"
+                                    Value="{StaticResource NkNeonBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{StaticResource NkText3Brush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================== 10. 复选框 / 开关 ===================== -->
+
+    <Style x:Key="NkCheckBox" TargetType="CheckBox">
+        <Setter Property="FontFamily" Value="{StaticResource NkUiFont}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <Border x:Name="box" Width="16" Height="16" CornerRadius="4"
+                                Background="{StaticResource NkWellBrush}"
+                                BorderBrush="{StaticResource NkLineBrush}"
+                                BorderThickness="1" VerticalAlignment="Center">
+                            <Path x:Name="check" Data="M2.5,7.5 L5.5,10.5 L11,3.5"
+                                  Stroke="#062028" StrokeThickness="2"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  Visibility="Collapsed"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="box" Property="Background"
+                                    Value="{StaticResource NkNeonBrush}"/>
+                            <Setter TargetName="box" Property="BorderBrush"
+                                    Value="{StaticResource NkNeonBrush}"/>
+                            <Setter TargetName="check" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="box" Property="BorderBrush" Value="#80F59E0B"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{StaticResource NkText3Brush}"/>
+                            <Setter Property="Cursor" Value="Arrow"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 开关：IsChecked 变化由 Storyboard 驱动滑块位移 -->
+    <Style x:Key="NkToggle" TargetType="ToggleButton">
+        <Setter Property="Width" Value="44"/>
+        <Setter Property="Height" Value="22"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid Background="Transparent">
+                        <Border x:Name="track" CornerRadius="11"
+                                Background="{StaticResource NkWellBrush}"
+                                BorderBrush="{StaticResource NkLineBrush}"
+                                BorderThickness="1"/>
+                        <Border x:Name="thumb" Width="16" Height="16" CornerRadius="8"
+                                Background="{StaticResource NkText3Brush}"
+                                HorizontalAlignment="Left" Margin="3,0,0,0">
+                            <Border.RenderTransform>
+                                <TranslateTransform X="0"/>
+                            </Border.RenderTransform>
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="thumb"
+                                            Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                            To="22" Duration="0:0:0.18">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <ColorAnimation Storyboard.TargetName="track"
+                                            Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                            To="#3D00E5FF" Duration="0:0:0.18"/>
+                                        <ColorAnimation Storyboard.TargetName="track"
+                                            Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
+                                            To="#3B82F6" Duration="0:0:0.18"/>
+                                        <ColorAnimation Storyboard.TargetName="thumb"
+                                            Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                            To="#3B82F6" Duration="0:0:0.18"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="thumb"
+                                            Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                            To="0" Duration="0:0:0.18">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <ColorAnimation Storyboard.TargetName="track"
+                                            Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                            To="#18181B" Duration="0:0:0.18"/>
+                                        <ColorAnimation Storyboard.TargetName="track"
+                                            Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
+                                            To="#3F3F46" Duration="0:0:0.18"/>
+                                        <ColorAnimation Storyboard.TargetName="thumb"
+                                            Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                            To="#71717A" Duration="0:0:0.18"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="track" Property="BorderBrush" Value="#5C71717A"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4"/>
+                            <Setter Property="Cursor" Value="Arrow"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================== 11. 进度条（发光） ===================== -->
+
+    <Style x:Key="NkProgress" TargetType="ProgressBar">
+        <Setter Property="Height" Value="6"/>
+        <Setter Property="Background" Value="{StaticResource NkWellBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource NkNeonGradBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Grid>
+                        <Border x:Name="PART_Track" Background="{TemplateBinding Background}"
+                                CornerRadius="3" ClipToBounds="True"/>
+                        <Border x:Name="PART_Indicator"
+                                Background="{TemplateBinding Foreground}"
+                                CornerRadius="3" HorizontalAlignment="Left"
+                                />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 不确定态（加载扫描线） -->
+    <Style x:Key="NkProgressIndeterminate" TargetType="ProgressBar" BasedOn="{StaticResource NkProgress}">
+        <Setter Property="IsIndeterminate" Value="True"/>
+    </Style>
+
+    <!-- ===================== 12. 滚动条（细·暗色） ===================== -->
+
+    <Style x:Key="NkScrollThumb" TargetType="Thumb">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Border x:Name="tb" Background="#52525B" CornerRadius="3" Margin="2,0"/>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="tb" Property="Background" Value="#71717A"/>
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="tb" Property="Background" Value="#A1A1AA"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 隐藏两端翻页按钮：只留轨道 + 滑块 -->
+    <Style x:Key="NkScrollPageButton" TargetType="RepeatButton">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton">
+                    <Border Background="Transparent"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="NkScrollBar" TargetType="ScrollBar">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Width" Value="8"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Grid Background="Transparent">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton x:Name="pageDecrease"
+                                              Style="{StaticResource NkScrollPageButton}"
+                                              Command="ScrollBar.PageUpCommand"/>
+                            </Track.DecreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Style="{StaticResource NkScrollThumb}"/>
+                            </Track.Thumb>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton x:Name="pageIncrease"
+                                              Style="{StaticResource NkScrollPageButton}"
+                                              Command="ScrollBar.PageDownCommand"/>
+                            </Track.IncreaseRepeatButton>
+                        </Track>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Orientation" Value="Horizontal">
+                            <Setter Property="Width" Value="Auto"/>
+                            <Setter Property="Height" Value="8"/>
+                            <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/>
+                            <!-- 轨道点击翻页：横向必须换成 Left/Right 命令，
+                                 沿用 Up/Down 会导致点击轨道空白处无反应 -->
+                            <Setter TargetName="pageDecrease" Property="Command"
+                                    Value="ScrollBar.PageLeftCommand"/>
+                            <Setter TargetName="pageIncrease" Property="Command"
+                                    Value="ScrollBar.PageRightCommand"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ScrollViewer：引用它即自动获得暗色滚动条，不影响白底老页面 -->
+    <Style x:Key="NkScrollViewer" TargetType="ScrollViewer">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollViewer">
+                    <Grid Background="{TemplateBinding Background}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- 部件名必须是 PART_ScrollContentPresenter：ScrollViewer
+                             靠这个名字在模板里找内容宿主，写成 PART_ContentHost
+                             （TextBox 的部件名）会导致内容不呈现、滚动失效。
+                             该类没有 *ScrollBarVisibility 属性，滚动方向由
+                             CanHorizontallyScroll / CanVerticallyScroll 表达。 -->
+                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                                                Grid.Column="0" Grid.Row="0"
+                                                Margin="{TemplateBinding Padding}"
+                                                Content="{TemplateBinding Content}"
+                                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                CanContentScroll="{TemplateBinding CanContentScroll}"
+                                                CanHorizontallyScroll="False"
+                                                CanVerticallyScroll="False"/>
+
+                        <!-- 横竖滚动条交汇的角落，填暗色避免出现系统灰块 -->
+                        <Border Grid.Column="1" Grid.Row="1" Background="Transparent"/>
+
+                        <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1" Grid.Row="0"
+                                   Style="{StaticResource NkScrollBar}"
+                                   Orientation="Vertical"
+                                   Value="{TemplateBinding VerticalOffset}"
+                                   Maximum="{TemplateBinding ScrollableHeight}"
+                                   Minimum="0"
+                                   ViewportSize="{TemplateBinding ViewportHeight}"
+                                   Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+
+                        <ScrollBar x:Name="PART_HorizontalScrollBar" Grid.Column="0" Grid.Row="1"
+                                   Style="{StaticResource NkScrollBar}"
+                                   Orientation="Horizontal"
+                                   Value="{TemplateBinding HorizontalOffset}"
+                                   Maximum="{TemplateBinding ScrollableWidth}"
+                                   Minimum="0"
+                                   ViewportSize="{TemplateBinding ViewportWidth}"
+                                   Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================== 13. 列表项 ===================== -->
+
+    <Style x:Key="NkListItem" TargetType="ListBoxItem">
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Margin" Value="0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="bg" Background="Transparent"
+                            BorderThickness="0,0,0,1"
+                            BorderBrush="{StaticResource NkLine2Brush}"
+                            Padding="14,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <!-- 选中指示竖条，默认宽度 0 -->
+                            <Border x:Name="mark" Grid.Column="0" Width="0"
+                                    CornerRadius="1.5" Margin="0,0,0,0"
+                                    Background="{StaticResource NkNeonBrush}"/>
+                            <ContentPresenter Grid.Column="1" Margin="0"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bg" Property="Background"
+                                    Value="{StaticResource NkHoverBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="bg" Property="Background"
+                                    Value="{StaticResource NkNeonFillDim}"/>
+                            <Setter TargetName="mark" Property="Width" Value="3"/>
+                            <Setter TargetName="mark" Property="Margin" Value="-11,2,8,2"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="NkListBox" TargetType="ListBox">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource NkListItem}"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBox">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            BorderBrush="{TemplateBinding BorderBrush}">
+                        <ScrollViewer Style="{StaticResource NkScrollViewer}"
+                                      Focusable="False"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <ItemsPresenter/>
+                        </ScrollViewer>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================== 14. 导航项（模块内二级导航） ===================== -->
+
+    <Style x:Key="NkNavButton" TargetType="RadioButton">
+        <Setter Property="FontFamily" Value="{StaticResource NkUiFont}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{StaticResource NkText2Brush}"/>
+        <Setter Property="Height" Value="40"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Background="Transparent">
+                        <!-- 三层叠加：hover 底 / 选中底 / 发光竖线。动画只改 Opacity / Width，不重建元素 -->
+                        <Border x:Name="hoverOv" Background="#0DFFFFFF" CornerRadius="6" Opacity="0"/>
+                        <Border x:Name="selOv" Background="#26FF8C00" CornerRadius="6" Opacity="0"/>
+
+                        <Grid Margin="14,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="mark" Grid.Column="0" Width="3" CornerRadius="1.5"
+                                    Background="{StaticResource NkOrangeBrush}" Opacity="0"
+                                    Margin="0,10,10,10" VerticalAlignment="Stretch">
+                            </Border>
+                            <ContentPresenter Grid.Column="1" VerticalAlignment="Center"
+                                              HorizontalAlignment="Left"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
+                        </Grid>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="hoverOv"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="0:0:0.16">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="hoverOv"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="0:0:0.22"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                            <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+                        </Trigger>
+
+                        <Trigger Property="IsChecked" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="selOv"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="0:0:0.20">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+
+                                        <DoubleAnimation Storyboard.TargetName="mark"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         From="0" To="1" Duration="0:0:0.22"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="selOv"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="0:0:0.18"/>
+
+                                        <DoubleAnimation Storyboard.TargetName="mark"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="0:0:0.18"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                            <Setter Property="Foreground" Value="{StaticResource NkNeonBrush}"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 分段切换（模块内 Tab） -->
+    <Style x:Key="NkSegButton" TargetType="RadioButton">
+        <Setter Property="FontFamily" Value="{StaticResource NkUiFont}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{StaticResource NkText2Brush}"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="bg" Background="Transparent" CornerRadius="5" Padding="14,0">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bg" Property="Background"
+                                    Value="{StaticResource NkHoverBrush}"/>
+                            <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="bg" Property="Background"
+                                    Value="{StaticResource NkNeonFillMid}"/>
+                            <Setter Property="Foreground" Value="{StaticResource NkNeonBrush}"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================== 15. 徽章 / 状态点 ===================== -->
+
+    <Style x:Key="NkBadge" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource NkNeonFillDim}"/>
+        <Setter Property="BorderBrush" Value="#5CF59E0B"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="9"/>
+        <Setter Property="Padding" Value="8,2"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+
+    <Style x:Key="NkBadgeText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource NkMonoFont}"/>
+        <Setter Property="FontSize" Value="10.5"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{StaticResource NkNeonBrush}"/>
+    </Style>
+
+    <!-- 在线状态点：配 NkBreatheSb 做呼吸 -->
+    <Style x:Key="NkStatusDot" TargetType="Ellipse">
+        <Setter Property="Width" Value="8"/>
+        <Setter Property="Height" Value="8"/>
+        <Setter Property="Fill" Value="{StaticResource NkOkBrush}"/>
+        
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <!-- ===================== 16. 图表辅助（纯 Shape 手绘） ===================== -->
+
+    <Style x:Key="NkSparkLine" TargetType="Polyline">
+        <Setter Property="Stroke" Value="{StaticResource NkNeonBrush}"/>
+        <Setter Property="StrokeThickness" Value="1.6"/>
+        <Setter Property="StrokeLineJoin" Value="Round"/>
+        <Setter Property="Fill" Value="{x:Null}"/>
+        
+    </Style>
+
+    <Style x:Key="NkSparkArea" TargetType="Polygon">
+        <Setter Property="Fill" Value="{StaticResource NkNeonFillDim}"/>
+        <Setter Property="Stroke" Value="{x:Null}"/>
+    </Style>
+
+    <Style x:Key="NkGridLine" TargetType="Line">
+        <Setter Property="Stroke" Value="{StaticResource NkLine2Brush}"/>
+        <Setter Property="StrokeThickness" Value="1"/>
+        <Setter Property="StrokeDashArray" Value="2,3"/>
+    </Style>
+
+    <Style x:Key="NkBar" TargetType="Rectangle">
+        <Setter Property="Fill" Value="{StaticResource NkNeonGradBrush}"/>
+        <Setter Property="RadiusX" Value="2"/>
+        <Setter Property="RadiusY" Value="2"/>
+    </Style>
+
+    <!-- ===================== 18. ToolTip ===================== -->
+
+    <!-- ===================== 17. KPI 卡 / 数据表 ===================== -->
+
+    <!-- 指标卡：深色渐变底 + 1px 冷光描边 + 浮起投影 -->
+    <Style x:Key="NkKpiCard" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource NkCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource NkLineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="14"/>
+        
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+
+    <!-- 数据表行：无网格线，hover 整行 #27272A，选中霓虹淡底 -->
+    <Style x:Key="NkTableRow" TargetType="ListViewItem">
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Margin" Value="0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Arrow"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListViewItem">
+                    <Border x:Name="bg" Background="Transparent" CornerRadius="5"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bg" Property="Background" Value="#303030"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="bg" Property="Background"
+                                    Value="{StaticResource NkNeonFillDim}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 数据表容器：透明底 + 细暗滚动条（配合 NkTableRow 用） -->
+    <Style x:Key="NkListView" TargetType="ListView">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource NkTableRow}"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+        <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
+        <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListView">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            BorderBrush="{TemplateBinding BorderBrush}">
+                        <ScrollViewer Style="{StaticResource NkScrollViewer}"
+                                      Focusable="False"
+                                      CanContentScroll="True"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <ItemsPresenter/>
+                        </ScrollViewer>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ 全局数据表（ListBox 版，旧页面统一用这个）============ -->
+
+    <!-- 行：无网格线，hover 整行 #27272A，选中霓虹淡底 -->
+    <Style x:Key="NkDataRow" TargetType="ListBoxItem">
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Margin" Value="0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Arrow"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="bg" Background="Transparent" CornerRadius="5"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bg" Property="Background" Value="#303030"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="bg" Property="Background"
+                                    Value="{StaticResource NkNeonFillDim}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 表体：透明底 + 细暗滚动条 + 虚拟化（页面只写 Style="{StaticResource NkDataTable}"） -->
+    <Style x:Key="NkDataTable" TargetType="ListBox">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource NkDataRow}"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+        <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
+        <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBox">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            BorderBrush="{TemplateBinding BorderBrush}">
+                        <ScrollViewer Style="{StaticResource NkScrollViewer}"
+                                      Focusable="False"
+                                      CanContentScroll="True"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <ItemsPresenter/>
+                        </ScrollViewer>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ 全局默认皮肤（页面里没写 Style 的控件也走暗色）============ -->
+
+    <!-- 复选框 -->
+    <Style TargetType="CheckBox" BasedOn="{StaticResource NkCheckBox}"/>
+
+    <!-- 输入框：页面里没写 Style 的 TextBox（宝石点数表的数字格等）也走暗色 -->
+    <Style TargetType="TextBox" BasedOn="{StaticResource NkTextBox}"/>
+
+    <!-- 下拉框：模板已去掉透明层和阴影，避免这台机器上 Popup 卡死 -->
+    <Style TargetType="ComboBox" BasedOn="{StaticResource NkComboBox}"/>
+
+    <Style x:Key="NkToolTip" TargetType="ToolTip">
+        <Setter Property="FontFamily" Value="{StaticResource NkUiFont}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
+        <Setter Property="Background" Value="{StaticResource NkCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource NkLineBrush}"/>
+        <Setter Property="Padding" Value="10,7"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToolTip">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="6"
+                            Padding="{TemplateBinding Padding}"
+                           >
+                        <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- 工具提示（定义完 NkToolTip 之后再挂默认皮肤） -->
+    <Style TargetType="ToolTip" BasedOn="{StaticResource NkToolTip}"/>
+
+    <!-- ============ 21. 微交互 / 骨架屏 / 环形加载器 ============ -->
+
+    <!--
+        悬浮放大卡片：使用前元素必须自带 TransformGroup，且第二个子项是 ScaleTransform：
+            <Border.RenderTransform>
+                <TransformGroup>
+                    <TranslateTransform/>
+                    <ScaleTransform ScaleX="1" ScaleY="1"/>
+                </TransformGroup>
+            </Border.RenderTransform>
+        动画只挂一个元素、一个特效，不会给列表子项加无限循环。
+    -->
+    <Style x:Key="NkHoverCard" TargetType="Border">
+        <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#303030"/>
+                <Trigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleX)"
+                                             To="1.02" Duration="0:0:0.18">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleY)"
+                                             To="1.02" Duration="0:0:0.18">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </Trigger.EnterActions>
+                <Trigger.ExitActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleX)"
+                                             To="1" Duration="0:0:0.22"/>
+                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleY)"
+                                             To="1" Duration="0:0:0.22"/>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </Trigger.ExitActions>
+                
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 指标卡 + 悬浮微交互（总览页四张 KPI 用；同样要求 TransformGroup） -->
+    <Style x:Key="NkKpiCardHover" TargetType="Border" BasedOn="{StaticResource NkKpiCard}">
+        <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#303030"/>
+                <Trigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleX)"
+                                             To="1.02" Duration="0:0:0.18">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleY)"
+                                             To="1.02" Duration="0:0:0.18">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </Trigger.EnterActions>
+                <Trigger.ExitActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleX)"
+                                             To="1" Duration="0:0:0.22"/>
+                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleY)"
+                                             To="1" Duration="0:0:0.22"/>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </Trigger.ExitActions>
+                
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 骨架屏卡片：深灰圆角块 + 0.3~0.8 呼吸闪烁（无限循环，只挂在骨架实例上） -->
+    <Style x:Key="NkSkeletonCard" TargetType="ContentControl">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Border x:Name="sk" Background="#2E2E2E" CornerRadius="8" Opacity="0.5"
+                            SnapsToDevicePixels="True"/>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsVisible" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                        <DoubleAnimation Storyboard.TargetName="sk"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         From="0.3" To="0.8" Duration="0:0:0.9">
+                                            <DoubleAnimation.EasingFunction>
+                                                <SineEase EasingMode="EaseInOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 赛博环形加载器：两段不规则青/紫圆弧 + 细暗轨道，整圈旋转 -->
+    <Style x:Key="NkRingLoader" TargetType="Control">
+        <Setter Property="Width" Value="56"/>
+        <Setter Property="Height" Value="56"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Control">
+                    <Grid x:Name="ring" Width="{TemplateBinding Width}" Height="{TemplateBinding Height}"
+                          RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform>
+                            <RotateTransform Angle="0"/>
+                        </Grid.RenderTransform>
+                        <Ellipse Stroke="#27272A" StrokeThickness="3"/>
+                        <Ellipse Stroke="#3B82F6" StrokeThickness="3"
+                                 StrokeDashArray="18 42" StrokeDashCap="Round"/>
+                        <Ellipse Stroke="#F59E0B" StrokeThickness="3" Opacity="0.8"
+                                 StrokeDashArray="10 50" StrokeDashOffset="30" StrokeDashCap="Round"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsVisible" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard RepeatBehavior="Forever">
+                                        <DoubleAnimation Storyboard.TargetName="ring"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                         From="0" To="360" Duration="0:0:1.6">
+                                            <DoubleAnimation.EasingFunction>
+                                                <SineEase EasingMode="EaseInOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

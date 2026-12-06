@@ -11,7 +11,7 @@ public sealed class ChatLine
     public string Uid { get; init; } = "";
     public string Server { get; init; } = "";
     public string Content { get; init; } = "";
-    public Brush ChannelBrush { get; init; } = Brushes.Black;
+    public Brush ChannelBrush { get; init; } = Brushes.Gray;
 }
 
 /// <summary>聊天雷达规则（/api/chat/radar 的 rules[]）。</summary>

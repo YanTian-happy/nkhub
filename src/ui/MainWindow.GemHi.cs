@@ -62,7 +62,7 @@ public partial class MainWindow
                 FontSize = 12,
                 FontWeight = FontWeights.Bold,
                 Margin = new Thickness(2, 8, 0, 6),
-                Foreground = (Brush)FindResource("InkBrush"),
+                Foreground = (Brush)FindResource("NkTextBrush"),
             });
 
             var wrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
@@ -75,7 +75,7 @@ public partial class MainWindow
             {
                 Text = "没有匹配的宝石属性",
                 FontSize = 12,
-                Foreground = (Brush)FindResource("Text3Brush"),
+                Foreground = (Brush)FindResource("NkText3Brush"),
                 Margin = new Thickness(2, 8, 0, 0),
             });
     }
@@ -83,25 +83,34 @@ public partial class MainWindow
     FrameworkElement GemChip(string name)
     {
         string hex = GemHighlight.HexOf(name);
-        var chip = new Button
+        bool colored = hex.Length > 0;
+
+        var text = new TextBlock
         {
-            Content = name,
+            Text = name,
             FontSize = 12,
-            Padding = new Thickness(9, 4, 9, 4),
-            Margin = new Thickness(0, 0, 6, 6),
-            Cursor = System.Windows.Input.Cursors.Hand,
-            Background = hex.Length > 0
-                ? GemHighlight.TintOf(name, 0x2E) ?? Brushes.White
-                : Brushes.White,
-            BorderBrush = hex.Length > 0
-                ? GemHighlight.BrushOf(name) ?? (Brush)FindResource("LineBrush")
-                : (Brush)FindResource("LineBrush"),
-            BorderThickness = new Thickness(hex.Length > 0 ? 2 : 1),
-            Foreground = hex.Length > 0
-                ? GemHighlight.BrushOf(name) ?? (Brush)FindResource("InkBrush")
-                : (Brush)FindResource("InkBrush"),
+            Foreground = colored
+                ? GemHighlight.BrushOf(name) ?? (Brush)FindResource("NkTextBrush")
+                : (Brush)FindResource("NkTextBrush"),
         };
-        chip.Click += (_, _) =>
+
+        var chip = new Border
+        {
+            Child = text,
+            Padding = new Thickness(10, 5, 10, 5),
+            Margin = new Thickness(0, 0, 6, 6),
+            CornerRadius = new CornerRadius(6),
+            Cursor = System.Windows.Input.Cursors.Hand,
+            Background = colored
+                ? GemHighlight.TintOf(name, 0x2E) ?? (Brush)FindResource("NkWellBrush")
+                : (Brush)FindResource("NkWellBrush"),
+            BorderBrush = colored
+                ? GemHighlight.BrushOf(name) ?? (Brush)FindResource("NkLineBrush")
+                : (Brush)FindResource("NkLineBrush"),
+            BorderThickness = new Thickness(colored ? 1.6 : 1),
+        };
+
+        chip.MouseLeftButtonUp += (_, _) =>
         {
             // 金 → 紫 → 浅蓝 → 无 循环
             string cur = GemHighlight.HexOf(name);

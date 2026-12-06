@@ -120,7 +120,6 @@ public partial class MainWindow
 
         _palette = list;
         PaletteList.ItemsSource = list;
-        PaletteList.DisplayMemberPath = "Title";
         if (list.Count > 0) PaletteList.SelectedIndex = 0;
     }
 
@@ -182,8 +181,8 @@ public partial class MainWindow
         {
             Text = title,
             FontSize = 10,
-            FontFamily = (System.Windows.Media.FontFamily)FindResource("MonoFont"),
-            Foreground = (System.Windows.Media.Brush)FindResource("AccentBrush"),
+            FontFamily = (System.Windows.Media.FontFamily)FindResource("NkMonoFont"),
+            Foreground = (System.Windows.Media.Brush)FindResource("NkNeonBrush"),
             Margin = new Thickness(10, 8, 0, 4),
         });
     }
@@ -191,7 +190,12 @@ public partial class MainWindow
     void AddMoreItem(string title, string tail, Action? action)
     {
         var sp = new StackPanel { Orientation = Orientation.Horizontal };
-        sp.Children.Add(new System.Windows.Controls.TextBlock { Text = title, FontSize = 12.5 });
+        sp.Children.Add(new System.Windows.Controls.TextBlock
+        {
+            Text = title,
+            FontSize = 12.5,
+            Foreground = (System.Windows.Media.Brush)FindResource("NkTextBrush"),
+        });
         if (tail.Length > 0)
             sp.Children.Add(new System.Windows.Controls.TextBlock
             {
@@ -199,17 +203,18 @@ public partial class MainWindow
                 FontSize = 10,
                 Margin = new Thickness(8, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                Foreground = (System.Windows.Media.Brush)FindResource("Text3Brush"),
+                MaxWidth = 150,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Foreground = (System.Windows.Media.Brush)FindResource("NkText3Brush"),
             });
 
         var btn = new Button
         {
             Content = sp,
+            Style = (Style)FindResource("NkBtnGhost"),
             HorizontalContentAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 0, 0, 2),
-            Padding = new Thickness(10, 7, 10, 7),
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0),
+            Padding = new Thickness(10, 6, 10, 6),
             Cursor = action == null ? Cursors.Arrow : Cursors.Hand,
             Opacity = action == null ? 0.55 : 1,
         };

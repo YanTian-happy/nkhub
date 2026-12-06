@@ -20,8 +20,8 @@ public sealed class AccountRow
     public string SecondText => HasSecondPwd ? "••••" : "-";
     public Brush GroupBrush => Group switch
     {
-        "主号" => new SolidColorBrush(Color.FromRgb(0x1B, 0x4F, 0xD8)),
-        "挂机号" => new SolidColorBrush(Color.FromRgb(0x1F, 0x7A, 0x3D)),
-        _ => new SolidColorBrush(Color.FromRgb(0x76, 0x76, 0x76)),
+        "主号" => new SolidColorBrush(Color.FromRgb(0x7C, 0xB3, 0xFF)),
+        "挂机号" => new SolidColorBrush(Color.FromRgb(0x34, 0xD3, 0x99)),
+        _ => new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8)),
     };
 }

@@ -478,10 +478,10 @@ public partial class ChatsView : UserControl, IRefreshable
 
     static Brush ChannelBrush(string ch) => ch switch
     {
-        "公屏" => new SolidColorBrush(Color.FromRgb(0x1B, 0x4F, 0xD8)),
-        "附近" => new SolidColorBrush(Color.FromRgb(0x1F, 0x7A, 0x3D)),
-        "私聊" => new SolidColorBrush(Color.FromRgb(0x8A, 0x4F, 0xD8)),
-        _ => new SolidColorBrush(Color.FromRgb(0x76, 0x76, 0x76)),
+        "公屏" => new SolidColorBrush(Color.FromRgb(0x7C, 0xB3, 0xFF)),
+        "附近" => new SolidColorBrush(Color.FromRgb(0x34, 0xD3, 0x99)),
+        "私聊" => new SolidColorBrush(Color.FromRgb(0xC7, 0x92, 0xEA)),
+        _ => new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8)),
     };
 
     static string Str(JsonElement e, string key) =>

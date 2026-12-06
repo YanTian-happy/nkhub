@@ -1,8 +1,9 @@
 <UserControl x:Class="NkHubNative.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid>
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             TextElement.Foreground="{StaticResource NkTextBrush}">
+    <Grid Margin="24">
+        <ScrollViewer Style="{StaticResource NkScrollViewer}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="0,0,8,8" MaxWidth="920" HorizontalAlignment="Left">
 
                 <!-- 01 外观 -->
@@ -14,12 +15,13 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="界面底" FontSize="12" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                <RadioButton Content="白" Style="{StaticResource SegButton}" GroupName="theme" IsChecked="True"/>
-                                <RadioButton Content="黑" Style="{StaticResource SegButton}" IsEnabled="False"
-                                             ToolTip="原生版当前固定白底（方案 D）"/>
+                                <RadioButton Content="白" Style="{StaticResource SegButton}" GroupName="theme"
+                                             IsEnabled="False" ToolTip="暗色科技风已固定，浅色主题暂未提供"/>
+                                <RadioButton Content="黑" Style="{StaticResource SegButton}" GroupName="theme"
+                                             IsChecked="True"/>
                             </StackPanel>
                         </Grid>
-                        <TextBlock Text="原生版固定方案 D（白底黑字），不提供深色主题；图标大小、动效为网页版遗留项，原生版不需要。"
+                        <TextBlock Text="原生版固定极简深灰风（#1C1C1C 底 / #2A2A2A 卡片 / 橙 #F59E0B + 蓝 #3B82F6 高亮）；浅色主题后续再做。图标大小、动效为网页版遗留项，原生版不需要。"
                                    FontSize="11" FontFamily="{StaticResource MonoFont}"
                                    Foreground="{StaticResource Text3Brush}"/>
                     </StackPanel>
@@ -115,7 +117,8 @@
 
         <!-- 版本管理弹层 -->
         <Grid x:Name="VerOverlay" Background="#66000000" Visibility="Collapsed">
-            <Border Background="White" BorderBrush="#40111111" BorderThickness="1" Width="560" Height="460"
+            <Border Background="{StaticResource NkCardBrush}" BorderBrush="{StaticResource NkLineBrush}"
+                    BorderThickness="1" CornerRadius="10" Width="560" Height="460"
                     HorizontalAlignment="Center" VerticalAlignment="Center" Padding="18">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -128,8 +131,7 @@
                         <Button Content="✕" Style="{StaticResource InlineClearButton}" HorizontalAlignment="Right"
                                 Click="VerClose_Click"/>
                     </Grid>
-                    <ListBox x:Name="VerList" Grid.Row="1" Margin="0,10" Background="Transparent"
-                             BorderThickness="0" ItemContainerStyle="{StaticResource ChatRowStyle}">
+                    <ListBox x:Name="VerList" Grid.Row="1" Margin="0,10" Style="{StaticResource NkDataTable}">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Border BorderBrush="{StaticResource Rule2Brush}" BorderThickness="0,0,0,1" Padding="0,6">

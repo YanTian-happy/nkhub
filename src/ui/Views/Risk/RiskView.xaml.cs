@@ -13,8 +13,8 @@ public sealed class SiteRow
     public bool Fast { get; init; }
     public string StateText => Fast ? "已打补丁" : "原版";
     public Brush StateBrush => Fast
-        ? new SolidColorBrush(Color.FromRgb(0xE3, 0x06, 0x13))
-        : new SolidColorBrush(Color.FromRgb(0x76, 0x76, 0x76));
+        ? new SolidColorBrush(Color.FromRgb(0xF8, 0x71, 0x71))
+        : new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8));
 }
 
 /// <summary>

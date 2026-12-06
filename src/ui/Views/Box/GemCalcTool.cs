@@ -33,7 +33,7 @@ public sealed class GemCalcTool : UserControl, BoxTool
     readonly Dictionary<(string part, int idx, string gem), int> _slots = new();
 
     readonly TextBlock _stSockets = Num("0"), _stUsed = Num("0"), _stTotal = Num("0"), _stNeed = Num("0");
-    readonly Grid _table = new() { Background = Brushes.White };
+    readonly Grid _table = new() { Background = (Brush)Application.Current.FindResource("NkCardBrush") };
     int _pickerCol = -1;
 
     readonly List<string> _gemNames = new();
@@ -98,7 +98,7 @@ public sealed class GemCalcTool : UserControl, BoxTool
 
         // 表格
         var scroll = new ScrollViewer
-        {
+        { Style = (Style)Application.Current.FindResource("NkScrollViewer"),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = _table,
@@ -298,7 +298,7 @@ public sealed class GemCalcTool : UserControl, BoxTool
             var tb = NumberBox(_targets.TryGetValue(col, out var t) ? t.ToString() : "0");
             tb.LostFocus += (_, _) => { _targets[col] = ParseInt(tb.Text); RenderSummary(); };
             tb.KeyDown += (s, e) => { if (e.Key == Key.Enter) { RenderSummary(); } };
-            AddCell(tb, i + 1, row, bg: GemHighlight.TintOf(col, 0x14) ?? Brush("#0A111111"));
+            AddCell(tb, i + 1, row, bg: GemHighlight.TintOf(col, 0x14) ?? Brush("#0FFFFFFF"));
         }
         AddCell(Text("0", 12, mono: true, name: "TargetSum"), cols + 1, row);
         AddCell(Text("", 12), cols + 2, row);
@@ -344,7 +344,7 @@ public sealed class GemCalcTool : UserControl, BoxTool
                         RenderSummary();
                     };
                     tb.KeyDown += (_, e) => { if (e.Key == Key.Enter) Keyboard.ClearFocus(); };
-                    AddCell(tb, ci + 1, row, bg: GemHighlight.TintOf(col, 0x10) ?? Brush("#08111111"));
+                    AddCell(tb, ci + 1, row, bg: GemHighlight.TintOf(col, 0x10) ?? Brush("#0DFFFFFF"));
                 }
 
                 int rowSum = _slots
@@ -405,10 +405,10 @@ public sealed class GemCalcTool : UserControl, BoxTool
     {
         var border = new Border
         {
-            BorderBrush = Brush("#18111111"),
+            BorderBrush = Brush("#1AFFFFFF"),
             BorderThickness = new Thickness(0, 0, 1, 1),
             Padding = new Thickness(6, 5, 6, 5),
-            Background = bg ?? (tint ? Brush("#06111111") : Brushes.Transparent),
+            Background = bg ?? (tint ? Brush("#0DFFFFFF") : Brushes.Transparent),
             Child = el,
         };
         Grid.SetColumn(border, col);
@@ -485,8 +485,8 @@ public sealed class GemCalcTool : UserControl, BoxTool
             {
                 diffTb.Text = diff == 0 ? "0" : (diff > 0 ? "+" + diff : diff.ToString());
                 diffTb.Foreground = diff >= 0
-                    ? Brush("#1B4FD8")
-                    : Brush("#E30613");
+                    ? Brush("#7CB3FF")
+                    : Brush("#F87171");
             }
         }
 

@@ -86,7 +86,7 @@ public sealed class GemInlayTool : UserControl, BoxTool
             stats.Children.Add(b);
         }
 
-        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var scroll = new ScrollViewer { Style = (Style)Application.Current.FindResource("NkScrollViewer"), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         var body = new StackPanel { Margin = new Thickness(0, 0, 8, 8) };
 
         // 成品
@@ -118,7 +118,7 @@ public sealed class GemInlayTool : UserControl, BoxTool
             RenderAll();
         }, 6));
         var matBox = (StackPanel)matPanel;
-        var matRow = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var matRow = new ScrollViewer { Style = (Style)Application.Current.FindResource("NkScrollViewer"), HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
         matRow.Content = _matCards;
         _matCards.Orientation = Orientation.Horizontal;
         matBox.Children.Add(matRow);
@@ -459,7 +459,7 @@ public sealed class GemInlayTool : UserControl, BoxTool
     {
         var v = Verdict(_prod, gem);
         bool chosen = _swallow == idx;
-        var brush = !v.CanTake ? "#111111" : v.Percent >= 60 ? "#1B7A3D" : "#B36A1F";
+        var brush = !v.CanTake ? "#94A3B8" : v.Percent >= 60 ? "#34D399" : "#FBBF24";
 
         var box = new StackPanel { Width = 300, Margin = new Thickness(0, 0, 10, 0) };
         var head = new Grid { Margin = new Thickness(0, 0, 0, 6), Cursor = Cursors.Hand };
@@ -499,7 +499,7 @@ public sealed class GemInlayTool : UserControl, BoxTool
 
         var track = new Border
         {
-            Height = 6, Background = Brush("#14111111"), Margin = new Thickness(0, 4, 0, 4),
+            Height = 6, Background = Brush("#1AFFFFFF"), Margin = new Thickness(0, 4, 0, 4),
         };
         track.Child = new Border
         {
@@ -518,10 +518,10 @@ public sealed class GemInlayTool : UserControl, BoxTool
 
         return new Border
         {
-            BorderBrush = Brush(chosen ? "#E30613" : "#24111111"),
+            BorderBrush = Brush(chosen ? "#F87171" : "#26FFFFFF"),
             BorderThickness = new Thickness(chosen ? 2 : 1),
             Padding = new Thickness(12, 10, 12, 10),
-            Background = Brushes.White,
+            Background = (Brush)Application.Current.FindResource("NkCardBrush"),
             Child = box,
         };
     }
@@ -557,7 +557,7 @@ public sealed class GemInlayTool : UserControl, BoxTool
             });
             line.Inlines.Add(new System.Windows.Documents.Run(v.CanTake ? $"{v.Percent}%（{v.Label}）" : "不可顶掉 ")
             {
-                Foreground = v.CanTake ? Brush("#1B7A3D") : Brush("#E30613"),
+                Foreground = v.CanTake ? Brush("#34D399") : Brush("#F87171"),
             });
             line.Inlines.Add(new System.Windows.Documents.Run(" " + v.Reason)
             {

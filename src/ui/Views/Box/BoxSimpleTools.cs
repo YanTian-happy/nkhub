@@ -45,7 +45,7 @@ public sealed class PhrasesTool : UserControl, BoxTool
         Grid.SetColumn(add, 1);
         top.Children.Add(add);
 
-        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var scroll = new ScrollViewer { Style = (Style)Application.Current.FindResource("NkScrollViewer"), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         scroll.Content = _list;
 
         Grid.SetRow(top, 0);
@@ -225,7 +225,7 @@ public sealed class VillageTool : UserControl, BoxTool
 
         var header = BuildRow(new[] { "排名", "村庄", "世界", "坐标", "贡献值" }, null, true);
 
-        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var scroll = new ScrollViewer { Style = (Style)Application.Current.FindResource("NkScrollViewer"), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         scroll.Content = _rows;
         _rows.Children.Add(new TextBlock
         {
