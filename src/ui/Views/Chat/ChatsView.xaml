@@ -47,8 +47,6 @@
                     <StackPanel VerticalAlignment="Center">
                         <CheckBox x:Name="ChkAuto" Content="开机自动抓包" FontSize="13" IsChecked="True"
                                   Checked="ChkAuto_Changed" Unchecked="ChkAuto_Changed"/>
-                        <TextBlock Text="启动时自动抓包聊天" FontSize="11" FontFamily="{StaticResource MonoFont}"
-                                   Foreground="{StaticResource Text3Brush}" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>
             </Grid>
