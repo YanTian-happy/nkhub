@@ -108,9 +108,10 @@ namespace NkHub
                 try
                 {
                     // 剪贴板必须在 STA 线程里操作，而且要在同一个线程里判断是否成功
+                    // 2026-12-07：改走 NkHubNative.Clip（Win32 直写，不依赖 OLE，抢不到会短退避重试）
                     var th = new Thread(() =>
                     {
-                        try { System.Windows.Forms.Clipboard.SetText(text); copied = true; }
+                        try { copied = NkHubNative.Clip.TrySetText(text); }
                         catch { copied = false; }
                     });
                     th.SetApartmentState(ApartmentState.STA);

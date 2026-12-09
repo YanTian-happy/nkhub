@@ -50,6 +50,45 @@ public static class Api
         return false;
     }
 
+    /// <summary>上次探测失败的时刻（TickCount64），0 表示没失败过。</summary>
+    static long _probeFailMs;
+
+    /// <summary>
+    /// 离线时的重探冷却：后端没起来时，Probe 要把 40 个端口挨个连一遍才死心，
+    /// 而切页 / 3 秒状态轮询 / 页面 OnShown 都会触发它。不冷却的话界面线程被反复占住，
+    /// 表现就是"导航点一下顿一下"。冷却期内直接认离线，不再扫。
+    /// </summary>
+    const long ProbeRetryMs = 3000;
+
+    /// <summary>
+    /// Probe 的异步版：扫端口挪到线程池，界面线程不阻塞。
+    /// 页面取数前一律用这个，别用同步 Probe()。
+    /// 同一时刻只允许一次探测：并发调用共享同一个 Task，避免多页同时切进来时
+    /// 各扫 40 个端口。
+    /// </summary>
+    static Task<bool>? _probeInflight;
+    static readonly object _probeLock = new();
+
+    public static Task<bool> ProbeAsync()
+    {
+        if (Mock || Online) return Task.FromResult(true);
+        lock (_probeLock)
+        {
+            long now = Environment.TickCount64;
+            if (_probeFailMs != 0 && now - _probeFailMs < ProbeRetryMs) return Task.FromResult(false);
+            if (_probeInflight is { IsCompleted: false }) return _probeInflight;
+            _probeInflight = ProbeCoreAsync();
+            return _probeInflight;
+        }
+    }
+
+    static async Task<bool> ProbeCoreAsync()
+    {
+        bool ok = await Task.Run(Probe).ConfigureAwait(false);
+        _probeFailMs = ok ? 0 : Environment.TickCount64;
+        return ok;
+    }
+
     public static string Get(string path)
     {
         if (Mock) return MockGet(path);
@@ -135,7 +174,7 @@ public static class Api
     static string MockGet(string path)
     {
         if (path.StartsWith("/api/overview", StringComparison.OrdinalIgnoreCase))
-            return "{\"version\":\"0.30.5\",\"lastSync\":\"" + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "\"," +
+            return "{\"version\":\"0.30.8\",\"lastSync\":\"" + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "\"," +
                    "\"accounts\":35,\"groups\":6,\"chests\":159,\"items\":5187," +
                    "\"itemTypes\":812,\"totalCount\":20134,\"chats\":4621}";
 
@@ -160,7 +199,94 @@ public static class Api
         if (path.StartsWith("/api/settings", StringComparison.OrdinalIgnoreCase))
             return "{\"ok\":true}";
 
+        // 版本管理：mock 下给三条本地备份，形状和后端 Versions.List() 完全一致
+        // （文件名/版本/大小/时间/是否当前），用来验证列表渲染和「当前运行」置灰
+        if (path.StartsWith("/api/versions", StringComparison.OrdinalIgnoreCase))
+            return "{\"ok\":true,\"current\":\"0.30.8\",\"dir\":\"C:\\\\Users\\\\Administrator\\\\AppData\\\\Roaming\\\\NkHub\\\\data\\\\versions\"," +
+                   "\"exe\":\"C:\\\\奶块中枢\\\\build\\\\nkhub.exe\",\"rows\":[" +
+                   "{\"file\":\"nkhub-0.30.8.exe\",\"version\":\"0.30.8\",\"size\":99229744,\"time\":\"2026-12-10 01:51\",\"current\":true}," +
+                   "{\"file\":\"nkhub-0.30.6.exe\",\"version\":\"0.30.6\",\"size\":99221200,\"time\":\"2026-12-09 14:06\",\"current\":false}," +
+                   "{\"file\":\"nkhub-0.30.5.exe\",\"version\":\"0.30.5\",\"size\":99188032,\"time\":\"2026-12-07 23:18\",\"current\":false}]}";
+
+        // 2026-12-10：抓包状态在 mock 下按「只有单向」给样例，方便验证顶部方向灯和排查提示
+        // （真实场景就是只收到本机发出的包，服务器下发为 0，箱子永远识别不到）
+        if (path.StartsWith("/api/capture/status", StringComparison.OrdinalIgnoreCase))
+            return "{\"running\":true,\"oneWay\":true,\"inFrames\":0,\"outFrames\":326," +
+                   "\"inBytes\":0,\"outBytes\":41872,\"localIp\":\"10.6.12.116\",\"elapsed\":412," +
+                   "\"oneWayHint\":\"只抓到了本机发出的包，服务器下发的包一帧都没收到 —— 箱子内容走的是下发方向，所以识别不到箱子。\"}";
+
+        // 箱子页/聚合卡片在 mock 下也要有数据，否则没法验证卡片流、滚动和虚拟化
+        if (path.StartsWith("/api/chests", StringComparison.OrdinalIgnoreCase)) return MockChests();
+        if (path.StartsWith("/api/chest/items", StringComparison.OrdinalIgnoreCase)) return MockChestItems();
+        if (path.StartsWith("/api/rank", StringComparison.OrdinalIgnoreCase)) return MockRank();
+
+        // 常用词组：mock 下给几条，方便验证「点文字直接复制」
+        if (path.StartsWith("/api/phrases", StringComparison.OrdinalIgnoreCase))
+            return "[\"ASP院长||附近:\",\"ASP院长||私信【】：\",\"匿名||附近:\",\"旋转300\",\"解除匿名\",\"2颗闪光弹 2颗信号弹\"]";
+
         return "";
+    }
+
+    // ==================== mock 示例：箱子页（40 箱 / 每箱 30 件 / 400 种聚合） ====================
+
+    static string MockChests()
+    {
+        var sb = new StringBuilder("[");
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        for (int i = 0; i < 40; i++)
+        {
+            if (i > 0) sb.Append(',');
+            int slots = 10 + (i * 7) % 30;
+            sb.Append("{\"coord\":\"w1,").Append(i * 3).Append(',').Append(i * 5)
+              .Append("\",\"label\":\"仓库").Append((char)('A' + i % 8)).Append(i)
+              .Append("\",\"slotCount\":").Append(slots)
+              .Append(",\"capacity\":40,\"itemEntries\":").Append(5 + i % 25)
+              .Append(",\"color\":\"").Append(i % 3 == 0 ? "#3B82F6" : "")
+              .Append("\",\"lastSeenMs\":").Append(now - i * 60000L)
+              .Append('}');
+        }
+        return sb.Append(']').ToString();
+    }
+
+    static string MockChestItems()
+    {
+        var sb = new StringBuilder("[");
+        for (int i = 0; i < 30; i++)
+        {
+            if (i > 0) sb.Append(',');
+            bool equip = i % 3 == 0;   // 每三件一个装备，带附魔/宝石/耐久，验证芯片渲染
+            sb.Append("{\"slot\":").Append(i)
+              .Append(",\"name\":\"").Append(equip ? "测试装备" : "测试物品").Append(i % 10)
+              .Append("\",\"itemId\":\"").Append(equip ? "weaponry:test_" : "item_").Append(i % 12)
+              .Append("\",\"count\":").Append(equip ? 1 : 1 + i % 64)
+              .Append(",\"icon\":\"\"");
+            if (equip)
+            {
+                sb.Append(",\"enchants\":[{\"name\":\"锋利\",\"text\":\"锋利Ⅲ\"}]")
+                  .Append(",\"gemList\":[{\"name\":\"穿刺宝石\",\"effects\":[{\"name\":\"穿刺\",\"level\":3}]}]")
+                  .Append(",\"durableWorn\":").Append(65535 - (i * 1000) % 30000);
+            }
+            sb.Append('}');
+        }
+        return sb.Append(']').ToString();
+    }
+
+    static string MockRank()
+    {
+        var sb = new StringBuilder("[");
+        for (int i = 0; i < 400; i++)
+        {
+            if (i > 0) sb.Append(',');
+            sb.Append("{\"itemId\":\"item_").Append(i)
+              .Append("\",\"name\":\"测试物品").Append(i)
+              .Append("\",\"icon\":\"\",\"total\":").Append(100 + (i * 37) % 9900)
+              .Append(",\"slots\":").Append(10 + i % 30)
+              .Append(",\"chests\":").Append(1 + i % 12)
+              .Append(",\"stackable\":").Append(i % 5 != 0 ? "true" : "false")
+              .Append(",\"gems\":").Append(i % 7 == 0 ? 2 : 0)
+              .Append('}');
+        }
+        return sb.Append(']').ToString();
     }
 }
 
