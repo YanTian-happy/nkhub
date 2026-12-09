@@ -30,7 +30,7 @@
     <Product>NkHub</Product>
     <Company>NkHub</Company>
     <Copyright>NkHub</Copyright>
-    <Version>0.30.5</Version>
+    <Version>0.30.8</Version>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <ErrorReport>none</ErrorReport>

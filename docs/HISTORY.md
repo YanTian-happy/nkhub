@@ -6052,3 +6052,63 @@ AI 助手、伤害/破甲计算都被实测发现「数据会偏」，但页面�
 - 总览页重写为紧凑数据看板：4 张 KPI 卡、无网格线 34px 行高表格、骨架屏 + 环形加载器；账号 / 聊天 / 箱子 / 百宝箱等页统一 24 留白与卡片化布局。
 - 动效：启动错峰淡入、页面切换淡入上浮、导航选中/悬浮过渡、卡片 hover 1.02；Splash 改为 WPF 极简窗（独立 STA 线程、淡入淡出、进度平滑增长）。
 - 版本号 `0.30.2 → 0.30.5`（常量 / csproj / README / 内置 mock 版本）。
+
+### v0.30.6 修复：箱子要开好几次才记上（TCP 乱序/漏段重组）（2026-12-09）
+
+**现象**：同一个箱子经常要开两三次才可能进「箱子内容」，150 格大体量箱子更明显；抓包状态里 `msgGapResets` 很大、`msgContainers` 很小。
+
+**根因**：一条 0x0234 箱子报文按 TCP 拆成多段（实测 4 格小箱 = 1412 + 309 字节两段，满箱十几段）。`Feed` 以前严格按序拼接，序号一对不上就把正在拼的报文整条作废；比 `NextSeq` 小的段一律当重传丢掉，可它正是缺口那一段。于是只能靠反复开箱碰一次「一段不丢」的完整报文。
+
+**改动**：
+- `src\50-capture.cs`：`StreamBuf` 增加 `Pending`（TCP 序号→暂存段）/ `PendingBytes` / `GapSince`；新增 `MsgReordered / MsgRescued / MsgGapPartial / MsgTooLarge` 诊断计数。
+- `src\56-capture-persist.cs`：`Feed` 改为按序号重组——乱序段先暂存，缺口被迟到/重传段补齐后按序追加；重叠重传只取新尾巴；缺口 600ms 补不上或暂存超 1MB 才强制跳过。强制跳过前先落已收到的半包，`MsgScan` 推到缓冲区末尾重新同步，绝不把不连续字节拼成假报文。
+- `src\51-chest-msg.cs`：抽出 `TryEmitPartialTail`，末尾半包和强制跳过共用；容器报文长度上限 30000 → 65000（满箱装备/宝石可能超过旧上限）。
+- `src\59-capture-shell.cs`：`/api/capture/status` 增加 4 个重组诊断字段。
+- `src\71-selftest.cs`：新增两条用例——报文拆 3 段按 1→3→2 乱序喂应拼出 3 格；中间段永久丢失时先落半包、后续完整报文仍能解析。
+
+**验证**：`check-build.ps1` 全绿（module-guard PASS / 0 错误）；`--selftest` 新增 `msg-reorder: slots=3 OK` / `msg-gap-partial: 已收 1 + 后续 1 OK` / `msg-gap-counters: rescued+1 OK`，`RESULT: OK`。
+
+**风险**：有漏段时聊天/世界号解析最多晚 600ms；每流暂存上限 1MB，超限立即跳过。`Feed` 是箱子/聊天/货架共用入口，但只是让字节流更完整。
+### v0.30.7 抓包单向可见 + 诊断包补全 + 链路层/多网卡抓包（2026-12-10）
+
+**起因**：用户反馈「识别不到箱子」，诊断包显示 `matched=0`、`storeChests=0`、连 `chests.json` 都没有。核对 `flows.txt` 发现 42 条流**全是**「本地:端口>远端:端口」，服务器下行 0 帧 —— 箱子报文（msgid 0x0234）只存在于下发方向，所以永远抓不到。这类失败以前在界面上完全看不出来（一直显示「抓包中」）。
+
+**改动**：
+- `src/50-capture.cs`：新增分方向计数 `InFrames/OutFrames/InBytes/OutBytes`、`LocalIp`，以及 `OneWay` 判定（启动 20 秒 / 40 帧内不判，避免误报）与 `OneWayHint` 排查提示。
+- `src/56-capture-persist.cs`：`Loop()` 抽出 `ProcessPacket(buf, ip, n)` 供两种后端共用；方向标记改按「是不是本机地址」判（以前拿 FilterIp 比，全量抓包时永远打成 `C>S`）；日志写盘改为「每 200 行或每 1 秒」双驱动 Flush，并加 `FlushDump()` 排空屏障。
+- 新增 `src/5A-capture-npcap.cs`：装了 Npcap 就优先走链路层抓包（以太网 / 802.1Q / 裸 IP / 回环都能算 IP 头偏移），没有则回落原始套接字；原始套接字改成**每块本机网卡各开一个**，避免多网卡抓错网卡导致的单向。后端与网卡名进状态接口/诊断包。
+- `src/43-store-account.cs`：诊断包新增 `tcp in/out`、`localIp`、`oneWay`、`backend`、`dump dropped/written/error`、`frameErrors`；`capture.log` 也打包进去；**修 `ZipAddFile`**——原来用 `File.OpenRead` 打开正被 StreamWriter 写着的日志，共享冲突被吞掉，zip 里只留 0 字节空条目（这就是以前诊断包里日志为空的原因）。
+- `src/59-capture-shell.cs`：`/api/capture/status` 增加上述字段。
+- `src/ui/MainWindow.xaml(.cs)`：标题栏新增「抓包」状态灯，单向时显示 `抓包·只有单向`（警示色 + 悬停提示），首次发现时弹一次 Toast。
+- `src/ui/Core/Api.cs`：mock 模式下 `/api/capture/status` 给「单向」样例，方便无头截图验收。
+- `src/71-selftest.cs`：新增 4 个用例 —— `capture-dir`（单向判定）、`diag-zip`（句柄开着时打包日志不能是 0 字节）、`status-json`+`diag-e2e`（状态字段与 info.txt/日志条目端到端）、`link-offset`（以太网/802.1Q/ARP 拒绝/裸 IP/回环）。
+- 版本号 `0.30.6 → 0.30.7`。
+
+**验证**：`check-build.ps1` 全流程（module-guard PASS / 0 错误）；`--selftest` 新增用例全部 OK，`RESULT: OK`；`--mock --page=chests --shot` 截图确认顶部出现「抓包·只有单向」与 Toast。Npcap 分支本机未装 Npcap，只验证了「加载失败自动回落」与 IP 头偏移解析，真机链路层抓包待用户环境验证。
+
+**风险**：原始套接字现在会为本机每块网卡各开一个（日志里可能有同一帧多份，来自不同网卡的情况一般不会重复）；Npcap 打开失败会静默回落，原因写在 `backendNote` 里。
+
+### v0.30.8 界面：深浅两套主题可切换 + 一批 UI 修正（2026-12-10）
+
+**起因**：用户截图指出多处界面问题：顶部状态胶囊文字偏上、统计区「物品种类」和「物品总件数」永远显示同一个数、左侧列表和右侧卡片区两条滚动条观感不一致、卡片区留白过多且窗口一窄右侧空一条、窄窗口「呼吸口」太大；另外希望界面底色可以在黑白之间切换，并反馈「版本管理里一个版本都看不到」。
+
+**根因**
+- 版本管理空白（真 BUG）：`/api/versions` 返回的是 `rows`，前端只认 `items` / `files`，所以本机 3 个备份一个都读不到，永远显示「还没有备份」。
+- 两个 5,188：落库时 `chest.slotCount` 和 `chest.itemEntries` 被写成同一个数，两个统计必然相等；全仓真正的数量总和早就在 `/api/overview` 的 `totalCount` 里。
+- 胶囊文字偏上：三个状态胶囊的 Border 没设垂直对齐，被同一行更高的按钮拉伸，里面的 TextBlock 文字贴顶。
+- 滚动条不一致：箱子侧栏是代码里 new 出来的 ListBox，没套滚动条模板，退回系统默认带箭头滚动条。
+- 右侧空一条：虚拟化换行面板按 `floor(视口宽/卡片宽)` 算列数，余数全丢在最右边。
+- 主题做不了「就地改色」：调色板的 76 个画刷被样式/模板冻结，`Color` 改不动，只能换字典重建。
+
+**改动**
+- 主题：新增 `Theme/Palette.Dark.xaml` / `Palette.Light.xaml` 两个调色板（所有 Color/Brush 的唯一来源），Theme.xaml / Dark.xaml 只留样式；新增 `Core/Theme.cs` 负责切换与持久化（`%APPDATA%\NkHub\native\theme.json`）；设置页「01 外观 → 界面底色」白/黑两档可切，切换即时生效并记住；标题栏跟随深浅；新增启动参数 `--theme=light|dark`（不落盘，截图验收用）。
+- 调色板化：8 个页面和两个样式字典里约 120 处写死的十六进制收进 20 个语义键（行分隔、下陷面板、附魔芯片、宝石芯片、滚动条滑块、开关关态等），浅色下不再出现「浅字浅底」。
+- 版本管理：兼容 `rows` 返回形状，列表显示版本号 / 时间 / 大小 / 「当前运行·可回滚」角标，当前版本的「回滚」置灰，顶部显示当前版本和版本库路径。
+- 箱子页：`物品总件数` 改取 `/api/overview` 的 `totalCount`（全仓数量总和）；侧栏列表套统一滚动条样式；页面留白 24→18、卡片区 Padding 12→8、卡间距 12→10。
+- 虚拟化面板：列宽按视口均分、卡片在单元内居中，窗口变窄不再在右侧留死空。
+- 页头三个状态胶囊垂直居中。
+- `--view=versions` 无头截图入口 + `/api/versions` 的 mock 数据，便于以后回归验收。
+
+**验证**：`check-build.ps1` 0 错误；`--mock --theme=dark|light --page=<8 页> --shot` 逐页截图，深浅两套共 16 张全部正常出图（无 err.txt），版本管理弹层截图确认 3 个版本正确列出、当前版本置灰。
+
+**风险**：切换主题会重建主窗口，当前页保留但页面内的滚动位置/输入内容会重来一次（颜色值本身不重来，字典换成新的）。浅色档是新配色，个别位置可能需要再微调对比度。启动画面仍固定深色（独立线程，不跟主题）。
