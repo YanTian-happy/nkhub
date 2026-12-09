@@ -12,28 +12,29 @@
     -->
 
     <UserControl.Resources>
-        <!-- 蓝色主按钮（刷新数据） -->
+        <!-- 主按钮（刷新数据）：统一用橙色主操作色，
+             原来这里是蓝色 #3B82F6，和箱子页的橙色"刷新箱子"同义不同色 -->
         <Style x:Key="OvPrimaryBtn" TargetType="Button">
             <Setter Property="FontFamily" Value="{StaticResource NkUiFont}"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="Height" Value="28"/>
             <Setter Property="Padding" Value="14,0"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Foreground" Value="#062028"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="#3B82F6" CornerRadius="6">
+                        <Border x:Name="bd" Background="{StaticResource NkNeonBrush}" CornerRadius="6">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                               Margin="{TemplateBinding Padding}"
                                               TextElement.Foreground="{TemplateBinding Foreground}"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#2563EB"/>
+                                <Setter TargetName="bd" Property="Background" Value="#FFB84D"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#1D4ED8"/>
+                                <Setter TargetName="bd" Property="Background" Value="#C47E0A"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -53,14 +54,14 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="bd" Background="Transparent" CornerRadius="6"
-                                BorderBrush="#3F3F46" BorderThickness="1">
+                                BorderBrush="{StaticResource NkLineBrush}" BorderThickness="1">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                               Margin="{TemplateBinding Padding}"
                                               TextElement.Foreground="{TemplateBinding Foreground}"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#303030"/>
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource NkCard2Brush}"/>
                                 <Setter Property="Foreground" Value="{StaticResource NkTextBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -70,62 +71,9 @@
         </Style>
     </UserControl.Resources>
 
-    <UserControl.Triggers>
-        <!-- 进场：标题 → 四张 KPI 卡错峰 → 表格卡（保留原动画） -->
-        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-            <BeginStoryboard>
-                <Storyboard>
-                    <DoubleAnimation Storyboard.TargetName="HeaderStrip" Storyboard.TargetProperty="Opacity"
-                                     From="0" To="1" Duration="0:0:0.28"/>
-                    <DoubleAnimation Storyboard.TargetName="HeaderStrip"
-                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(TranslateTransform.Y)"
-                                     From="10" To="0" Duration="0:0:0.30">
-                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-                    </DoubleAnimation>
-
-                    <DoubleAnimation Storyboard.TargetName="CardAccounts" Storyboard.TargetProperty="Opacity"
-                                     From="0" To="1" Duration="0:0:0.28" BeginTime="0:0:0.05"/>
-                    <DoubleAnimation Storyboard.TargetName="CardAccounts"
-                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(TranslateTransform.Y)"
-                                     From="14" To="0" Duration="0:0:0.32" BeginTime="0:0:0.05">
-                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-                    </DoubleAnimation>
-
-                    <DoubleAnimation Storyboard.TargetName="CardChests" Storyboard.TargetProperty="Opacity"
-                                     From="0" To="1" Duration="0:0:0.28" BeginTime="0:0:0.10"/>
-                    <DoubleAnimation Storyboard.TargetName="CardChests"
-                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(TranslateTransform.Y)"
-                                     From="14" To="0" Duration="0:0:0.32" BeginTime="0:0:0.10">
-                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-                    </DoubleAnimation>
-
-                    <DoubleAnimation Storyboard.TargetName="CardItems" Storyboard.TargetProperty="Opacity"
-                                     From="0" To="1" Duration="0:0:0.28" BeginTime="0:0:0.15"/>
-                    <DoubleAnimation Storyboard.TargetName="CardItems"
-                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(TranslateTransform.Y)"
-                                     From="14" To="0" Duration="0:0:0.32" BeginTime="0:0:0.15">
-                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-                    </DoubleAnimation>
-
-                    <DoubleAnimation Storyboard.TargetName="CardChats" Storyboard.TargetProperty="Opacity"
-                                     From="0" To="1" Duration="0:0:0.28" BeginTime="0:0:0.20"/>
-                    <DoubleAnimation Storyboard.TargetName="CardChats"
-                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(TranslateTransform.Y)"
-                                     From="14" To="0" Duration="0:0:0.32" BeginTime="0:0:0.20">
-                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-                    </DoubleAnimation>
-
-                    <DoubleAnimation Storyboard.TargetName="TableCard" Storyboard.TargetProperty="Opacity"
-                                     From="0" To="1" Duration="0:0:0.32" BeginTime="0:0:0.24"/>
-                    <DoubleAnimation Storyboard.TargetName="TableCard"
-                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(TranslateTransform.Y)"
-                                     From="12" To="0" Duration="0:0:0.34" BeginTime="0:0:0.24">
-                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-                    </DoubleAnimation>
-                </Storyboard>
-            </BeginStoryboard>
-        </EventTrigger>
-    </UserControl.Triggers>
+    <!-- 进场动效已挪到 OverviewView.PlayIntro()：
+         XAML 的 EventTrigger/Storyboard 读不到系统「减少动画」开关，
+         也没法统一走 Motion 的时长/缓动，所以改由 C# 播。 -->
 
     <Border Style="{StaticResource NkPageRoot}" Padding="20">
         <Grid>
@@ -178,7 +126,7 @@
                     </Grid.ColumnDefinitions>
 
                     <Border Grid.Column="0" Width="3" CornerRadius="2" Margin="0,2,12,2"
-                            Background="#F59E0B"/>
+                            Background="{StaticResource NkNeonBrush}"/>
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding HeaderTitle}" FontSize="20" FontWeight="Bold"
@@ -224,13 +172,13 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Width="2" CornerRadius="1" Margin="0,2,0,2"
-                                    Background="#F59E0B"/>
+                                    Background="{StaticResource NkNeonBrush}"/>
                             <StackPanel Grid.Column="1" Margin="10,0,0,0">
                                 <TextBlock Text="{Binding Label}" FontSize="10.5"
                                            Foreground="{StaticResource NkText3Brush}"/>
                                 <TextBlock Text="{Binding Value}" FontSize="30" FontWeight="SemiBold"
                                            FontFamily="{StaticResource NkMonoFont}"
-                                           Foreground="#F59E0B" Margin="0,6,0,0"/>
+                                           Foreground="{StaticResource NkNeonBrush}" Margin="0,6,0,0"/>
                                 <TextBlock Text="{Binding Sub}" FontSize="10.5"
                                            FontFamily="{StaticResource NkMonoFont}"
                                            Foreground="{StaticResource NkText3Brush}"
@@ -255,13 +203,13 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Width="2" CornerRadius="1" Margin="0,2,0,2"
-                                    Background="#3B82F6"/>
+                                    Background="{StaticResource NkVioletBrush}"/>
                             <StackPanel Grid.Column="1" Margin="10,0,0,0">
                                 <TextBlock Text="{Binding Label}" FontSize="10.5"
                                            Foreground="{StaticResource NkText3Brush}"/>
                                 <TextBlock Text="{Binding Value}" FontSize="30" FontWeight="SemiBold"
                                            FontFamily="{StaticResource NkMonoFont}"
-                                           Foreground="#3B82F6" Margin="0,6,0,0"/>
+                                           Foreground="{StaticResource NkVioletBrush}" Margin="0,6,0,0"/>
                                 <TextBlock Text="{Binding Sub}" FontSize="10.5"
                                            FontFamily="{StaticResource NkMonoFont}"
                                            Foreground="{StaticResource NkText3Brush}"
@@ -286,13 +234,13 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Width="2" CornerRadius="1" Margin="0,2,0,2"
-                                    Background="#F59E0B"/>
+                                    Background="{StaticResource NkNeonBrush}"/>
                             <StackPanel Grid.Column="1" Margin="10,0,0,0">
                                 <TextBlock Text="{Binding Label}" FontSize="10.5"
                                            Foreground="{StaticResource NkText3Brush}"/>
                                 <TextBlock Text="{Binding Value}" FontSize="30" FontWeight="SemiBold"
                                            FontFamily="{StaticResource NkMonoFont}"
-                                           Foreground="#F59E0B" Margin="0,6,0,0"/>
+                                           Foreground="{StaticResource NkNeonBrush}" Margin="0,6,0,0"/>
                                 <TextBlock Text="{Binding Sub}" FontSize="10.5"
                                            FontFamily="{StaticResource NkMonoFont}"
                                            Foreground="{StaticResource NkText3Brush}"
@@ -317,13 +265,13 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Width="2" CornerRadius="1" Margin="0,2,0,2"
-                                    Background="#3B82F6"/>
+                                    Background="{StaticResource NkVioletBrush}"/>
                             <StackPanel Grid.Column="1" Margin="10,0,0,0">
                                 <TextBlock Text="{Binding Label}" FontSize="10.5"
                                            Foreground="{StaticResource NkText3Brush}"/>
                                 <TextBlock Text="{Binding Value}" FontSize="30" FontWeight="SemiBold"
                                            FontFamily="{StaticResource NkMonoFont}"
-                                           Foreground="#3B82F6" Margin="0,6,0,0"/>
+                                           Foreground="{StaticResource NkVioletBrush}" Margin="0,6,0,0"/>
                                 <TextBlock Text="{Binding Sub}" FontSize="10.5"
                                            FontFamily="{StaticResource NkMonoFont}"
                                            Foreground="{StaticResource NkText3Brush}"
@@ -368,7 +316,7 @@
                         </Grid>
 
                         <!-- 表头：无网格线，深一档底 -->
-                        <Border Grid.Row="1" Background="#242424" Height="30"
+                        <Border Grid.Row="1" Background="{StaticResource NkWellBrush}" Height="30"
                                 BorderBrush="{StaticResource NkLineBrush}" BorderThickness="0,1,0,1"
                                 Padding="16,0">
                             <Grid>
@@ -429,7 +377,7 @@
                                                        VerticalAlignment="Center">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="#34D399"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource NkOkBrush}"/>
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsOnline}" Value="False">
                                                                 <Setter Property="Foreground" Value="{StaticResource NkText3Brush}"/>
@@ -446,15 +394,15 @@
                                             <Grid Grid.Column="3" VerticalAlignment="Center" Margin="0,0,10,0">
                                                 <Grid Width="170" Height="6" HorizontalAlignment="Left"
                                                       VerticalAlignment="Center">
-                                                    <Border CornerRadius="3" Background="#303030"/>
+                                                    <Border CornerRadius="3" Background="{StaticResource NkCard2Brush}"/>
                                                     <Border CornerRadius="3" HorizontalAlignment="Left"
                                                             Width="{Binding LoadBarWidth}">
                                                         <Border.Style>
                                                             <Style TargetType="Border">
-                                                                <Setter Property="Background" Value="#3B82F6"/>
+                                                                <Setter Property="Background" Value="{StaticResource NkVioletBrush}"/>
                                                                 <Style.Triggers>
                                                                     <DataTrigger Binding="{Binding IsOverload}" Value="True">
-                                                                        <Setter Property="Background" Value="#F59E0B"/>
+                                                                        <Setter Property="Background" Value="{StaticResource NkNeonBrush}"/>
                                                                     </DataTrigger>
                                                                     <DataTrigger Binding="{Binding IsOnline}" Value="False">
                                                                         <Setter Property="Background" Value="{StaticResource NkText3Brush}"/>

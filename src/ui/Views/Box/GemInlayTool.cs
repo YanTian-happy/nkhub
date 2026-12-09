@@ -213,17 +213,23 @@ public sealed class GemInlayTool : UserControl, BoxTool
 
     // ==================== 数据 ====================
 
-    public void OnOpen()
+    public void OnOpen() => _ = OpenAsync();
+
+    async Task OpenAsync()
     {
-        Api.Probe();
-        LoadAttrNames();
-        Load();
+        await Api.ProbeAsync();
+        await LoadAttrNamesAsync();
+        await LoadAsync();
     }
 
-    void LoadAttrNames()
+    void LoadAttrNames() => _ = LoadAttrNamesAsync();
+
+    async Task LoadAttrNamesAsync()
     {
+        string json;
+        try { json = await Task.Run(() => Api.Get("/api/gem/effects")); }
+        catch (Exception ex) { Diag.Warn("镶嵌属性取数失败: " + ex.Message); return; }
         _attrNames.Clear();
-        var json = Api.Get("/api/gem/effects");
         try
         {
             using var doc = JsonDocument.Parse(string.IsNullOrEmpty(json) ? "[]" : json);
@@ -237,9 +243,13 @@ public sealed class GemInlayTool : UserControl, BoxTool
         catch (Exception ex) { Diag.Warn("镶嵌属性解析失败: " + ex.Message); }
     }
 
-    void Load()
+    void Load() => _ = LoadAsync();
+
+    async Task LoadAsync()
     {
-        var json = Api.Get("/api/gem/inlay");
+        string json;
+        try { json = await Task.Run(() => Api.Get("/api/gem/inlay")); }
+        catch (Exception ex) { Diag.Warn("镶嵌数据取数失败: " + ex.Message); return; }
         if (!string.IsNullOrEmpty(json))
         {
             try
@@ -459,7 +469,8 @@ public sealed class GemInlayTool : UserControl, BoxTool
     {
         var v = Verdict(_prod, gem);
         bool chosen = _swallow == idx;
-        var brush = !v.CanTake ? "#94A3B8" : v.Percent >= 60 ? "#34D399" : "#FBBF24";
+        Brush brush = !v.CanTake ? Theme.Brush("NkText3Brush")
+            : v.Percent >= 60 ? Theme.Brush("NkOkBrush") : Theme.Brush("NkWarnBrush");
 
         var box = new StackPanel { Width = 300, Margin = new Thickness(0, 0, 10, 0) };
         var head = new Grid { Margin = new Thickness(0, 0, 0, 6), Cursor = Cursors.Hand };
@@ -487,7 +498,7 @@ public sealed class GemInlayTool : UserControl, BoxTool
         {
             Text = v.CanTake ? v.Percent + "%" : "—",
             FontSize = 15, FontWeight = FontWeights.Bold,
-            Foreground = Brush(brush),
+            Foreground = brush,
         });
         top.Children.Add(new TextBlock
         {
@@ -499,13 +510,13 @@ public sealed class GemInlayTool : UserControl, BoxTool
 
         var track = new Border
         {
-            Height = 6, Background = Brush("#1AFFFFFF"), Margin = new Thickness(0, 4, 0, 4),
+            Height = 6, Background = Theme.Brush("NkBarTrack"), Margin = new Thickness(0, 4, 0, 4),
         };
         track.Child = new Border
         {
             Height = 6,
             Width = v.CanTake ? Math.Max(2, 260.0 * v.Percent / 100) : 0,
-            Background = Brush(brush),
+            Background = brush,
             HorizontalAlignment = HorizontalAlignment.Left,
         };
         prob.Children.Add(track);
@@ -518,7 +529,7 @@ public sealed class GemInlayTool : UserControl, BoxTool
 
         return new Border
         {
-            BorderBrush = Brush(chosen ? "#F87171" : "#26FFFFFF"),
+            BorderBrush = chosen ? Theme.Brush("NkBadBrush") : Theme.Brush("NkSep2"),
             BorderThickness = new Thickness(chosen ? 2 : 1),
             Padding = new Thickness(12, 10, 12, 10),
             Background = (Brush)Application.Current.FindResource("NkCardBrush"),
@@ -557,7 +568,7 @@ public sealed class GemInlayTool : UserControl, BoxTool
             });
             line.Inlines.Add(new System.Windows.Documents.Run(v.CanTake ? $"{v.Percent}%（{v.Label}）" : "不可顶掉 ")
             {
-                Foreground = v.CanTake ? Brush("#34D399") : Brush("#F87171"),
+                Foreground = v.CanTake ? Theme.Brush("NkOkBrush") : Theme.Brush("NkBadBrush"),
             });
             line.Inlines.Add(new System.Windows.Documents.Run(" " + v.Reason)
             {

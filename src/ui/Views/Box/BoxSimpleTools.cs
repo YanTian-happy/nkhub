@@ -55,12 +55,14 @@ public sealed class PhrasesTool : UserControl, BoxTool
         Content = root;
     }
 
-    public void OnOpen() => Load();
+    public void OnOpen() => _ = LoadAsync();
 
-    void Load()
+    async Task LoadAsync()
     {
+        string json;
+        try { json = await Task.Run(() => Api.Get("/api/phrases")); }
+        catch (Exception ex) { Diag.Warn("词组取数失败: " + ex.Message); return; }
         _items.Clear();
-        var json = Api.Get("/api/phrases");
         try
         {
             using var doc = JsonDocument.Parse(string.IsNullOrEmpty(json) ? "[]" : json);
@@ -86,30 +88,28 @@ public sealed class PhrasesTool : UserControl, BoxTool
             var row = new Grid { Margin = new Thickness(0, 0, 0, 6) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            var label = new TextBlock
+            // 词组本身就是按钮：点文字直接复制（原来要点右侧的「复制」按钮，多一步）
+            var hit = new Border
             {
-                Text = text,
-                FontSize = 13,
-                TextWrapping = TextWrapping.Wrap,
-                VerticalAlignment = VerticalAlignment.Center,
+                Background = Brushes.Transparent,
+                Cursor = Cursors.Hand,
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(5, 3, 5, 3),
+                ToolTip = "点击复制",
+                Child = new TextBlock
+                {
+                    Text = text,
+                    FontSize = 13,
+                    TextWrapping = TextWrapping.Wrap,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
             };
-            Grid.SetColumn(label, 0);
-            row.Children.Add(label);
-
-            var copy = new Button
-            {
-                Content = "复制",
-                Style = (Style)Application.Current.FindResource("MiniButton"),
-                Margin = new Thickness(8, 0, 0, 0),
-            };
-            copy.Click += (_, _) =>
-            {
-                if (NkHubNative.Clip.TrySetText(text)) Msg("已复制"); else Msg("复制失败：剪贴板被占用");
-            };
-            Grid.SetColumn(copy, 1);
-            row.Children.Add(copy);
+            hit.MouseEnter += (_, _) => hit.Background = (Brush)Application.Current.FindResource("NkHoverBrush");
+            hit.MouseLeave += (_, _) => hit.Background = Brushes.Transparent;
+            hit.MouseLeftButtonDown += (_, _) => CopyAsync(text);
+            Grid.SetColumn(hit, 0);
+            row.Children.Add(hit);
 
             var del = new Button
             {
@@ -118,7 +118,7 @@ public sealed class PhrasesTool : UserControl, BoxTool
                 Margin = new Thickness(6, 0, 0, 0),
             };
             del.Click += (_, _) => { _items.Remove(text); Save(); };
-            Grid.SetColumn(del, 2);
+            Grid.SetColumn(del, 1);
             row.Children.Add(del);
 
             _list.Children.Add(row);
@@ -137,7 +137,16 @@ public sealed class PhrasesTool : UserControl, BoxTool
     void Save()
     {
         Render();
-        Api.PostJson("/api/phrases/save", new { list = _items });
+        var list = _items.ToList();
+        _ = Task.Run(() => Api.PostJson("/api/phrases/save", new { list }));
+    }
+
+    // 剪贴板重试循环会阻塞调用线程（最坏 880ms），必须走独立 STA 线程，
+    // 否则点「复制」界面就"卡住一会"。
+    async void CopyAsync(string text)
+    {
+        if (await NkHubNative.Clip.TrySetTextAsync(text)) Msg("已复制");
+        else Msg("复制失败：剪贴板被占用，再点一次试试");
     }
 
     void Msg(string text)
@@ -288,15 +297,14 @@ public sealed class VillageTool : UserControl, BoxTool
         return grid;
     }
 
-    public void OnOpen()
-    {
-        LoadZones();
-    }
+    public void OnOpen() => _ = LoadZonesAsync();
 
-    void LoadZones()
+    async Task LoadZonesAsync()
     {
         if (_zones.Children.Count > 0) return;
-        var json = Api.Get("/api/servers/status");
+        string json;
+        try { json = await Task.Run(() => Api.Get("/api/servers/status")); }
+        catch (Exception ex) { Diag.Warn("区服列表取数失败: " + ex.Message); return; }
         var list = new List<(int id, string name)>();
         try
         {
@@ -331,14 +339,16 @@ public sealed class VillageTool : UserControl, BoxTool
         if (_zoneId == 0) _zoneId = list[0].id;
     }
 
-    void Query()
+    async void Query()
     {
         string uid = _uid.Text.Trim();
         if (uid.Length == 0) { _state.Text = "先填 UID"; return; }
         if (_zoneId == 0) { _state.Text = "先选区服"; return; }
 
         _state.Text = "查询中…";
-        var json = Api.Get($"/api/village?uid={Uri.EscapeDataString(uid)}&zone={_zoneId}");
+        string json;
+        try { json = await Task.Run(() => Api.Get($"/api/village?uid={Uri.EscapeDataString(uid)}&zone={_zoneId}")); }
+        catch (Exception ex) { _state.Text = "取数失败：" + ex.Message; return; }
         if (string.IsNullOrEmpty(json)) { _state.Text = "后端无响应"; return; }
 
         var rows = new List<VillageRow>();

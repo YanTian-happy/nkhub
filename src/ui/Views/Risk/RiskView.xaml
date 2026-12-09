@@ -5,7 +5,7 @@
     <Grid Margin="24">
         <!-- 风险确认闸门 -->
         <Border x:Name="Gate" Background="Transparent">
-            <Border BorderBrush="#33FFFFFF" BorderThickness="1" VerticalAlignment="Top" Padding="0">
+            <Border BorderBrush="{StaticResource NkSep2}" BorderThickness="1" VerticalAlignment="Top" Padding="0">
                 <StackPanel>
                     <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,10">
                         <StackPanel Orientation="Horizontal">

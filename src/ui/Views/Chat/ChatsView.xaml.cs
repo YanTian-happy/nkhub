@@ -43,7 +43,6 @@ public partial class ChatsView : UserControl, IRefreshable
 
     public void OnShown()
     {
-        Api.Probe();
         LoadRadar();
         Load();
         _poll.Start();
@@ -51,30 +50,38 @@ public partial class ChatsView : UserControl, IRefreshable
 
     // ==================== 取数 ====================
 
-    void Load()
+    // 2 秒轮询 / 切频道 / 搜索都会触发，必须异步：
+    // 同步 HTTP 占着 UI 线程时，页面入场动画和表格重绘都会"顿一下、再一跳"。
+    void Load() => _ = LoadAsync();
+
+    async Task LoadAsync()
     {
         if (_loading || !IsLoaded) return;
-        if (!Api.Probe())
-        {
-            ChatSub.Text = "后端未连接";
-            _poll.Stop();
-            return;
-        }
         _loading = true;
         try
         {
+            if (!await Api.ProbeAsync())
+            {
+                ChatSub.Text = "后端未连接";
+                _poll.Stop();
+                return;
+            }
+
             string url = _source switch
             {
                 "tail" => "/api/chat/tail?" + Query(),
                 "log" => "/api/chat?" + Query(),
                 _ => "/api/chat/live?limit=1500&" + Query(),
             };
-            var json = Api.Get(url);
+
+            string json;
+            try { json = await Task.Run(() => Api.Get(url)); }
+            catch (Exception ex) { Diag.Warn("聊天取数失败: " + ex.Message); return; }
+
             if (string.IsNullOrEmpty(json)) return;
             _historyMode = _source != "live";
             Render(json, _historyMode ? "历史记录" : "实时");
         }
-        catch (Exception ex) { Diag.Warn("聊天取数失败: " + ex.Message); }
         finally { _loading = false; }
     }
 
@@ -241,13 +248,14 @@ public partial class ChatsView : UserControl, IRefreshable
     // ==================== 历史搜索 ====================
 
     void HistSearch_Click(object sender, RoutedEventArgs e) => LoadHistory();
-    void LoadHistory()
+    async void LoadHistory()
     {
-        if (!Api.Probe()) return;
         string kw = HistQ.Text.Trim();
         string url = "/api/chat?limit=500&channel=" + Uri.EscapeDataString(_channel) +
                      "&q=" + Uri.EscapeDataString(kw);
-        var json = Api.Get(url);
+        string json;
+        try { json = await Task.Run(() => Api.Get(url)); }
+        catch (Exception ex) { Diag.Warn("历史搜索失败: " + ex.Message); return; }
         if (string.IsNullOrEmpty(json)) { HistResult.Text = "没有结果"; return; }
         _source = "log";
         SrcLog.IsChecked = true;
@@ -257,9 +265,18 @@ public partial class ChatsView : UserControl, IRefreshable
 
     // ==================== 聊天雷达 ====================
 
-    void LoadRadar()
+    int _radarGen;
+
+    void LoadRadar() => _ = LoadRadarAsync();
+
+    async Task LoadRadarAsync()
     {
-        var json = Api.Get("/api/chat/radar?after=0");
+        int gen = ++_radarGen;
+        string json;
+        try { json = await Task.Run(() => Api.Get("/api/chat/radar?after=0")); }
+        catch (Exception ex) { Diag.Warn("雷达取数失败: " + ex.Message); return; }
+        if (gen != _radarGen) return;
+
         _radar = new List<RadarRule>();
         string topic = "";
         string hits = "";
@@ -299,14 +316,15 @@ public partial class ChatsView : UserControl, IRefreshable
         RadarHits.Text = hits.Length > 0 ? hits : "还没有命中";
     }
 
-    void SaveRadar()
+    async void SaveRadar()
     {
         var rules = _radar.Select(r => new
         {
             id = r.Id, kind = r.Kind, pattern = r.Pattern,
             enabled = r.Enabled, sound = r.Sound, voice = r.Voice, push = r.Push,
         }).ToList();
-        var resp = Api.PostJson("/api/chat/radar/save", new { topic = RadarTopic.Text.Trim(), rules });
+        string topic = RadarTopic.Text.Trim();
+        var resp = await Task.Run(() => Api.PostJson("/api/chat/radar/save", new { topic, rules }));
         if (!Api.OkOf(resp)) Msg("雷达保存失败");
         LoadRadar();
     }
@@ -355,9 +373,9 @@ public partial class ChatsView : UserControl, IRefreshable
         SaveRadar();
     }
 
-    void RadarTest_Click(object sender, RoutedEventArgs e)
+    async void RadarTest_Click(object sender, RoutedEventArgs e)
     {
-        var r = Api.PostJson("/api/chat/radar/test", new { });
+        var r = await Task.Run(() => Api.PostJson("/api/chat/radar/test", new { }));
         Msg(Api.MessageOf(r) is { Length: > 0 } m ? m : "已触发");
     }
 
@@ -365,9 +383,13 @@ public partial class ChatsView : UserControl, IRefreshable
 
     // ==================== 屏蔽词 ====================
 
-    void LoadBlockWords()
+    void LoadBlockWords() => _ = LoadBlockWordsAsync();
+
+    async Task LoadBlockWordsAsync()
     {
-        var json = Api.Get("/api/chat/blockwords");
+        string json;
+        try { json = await Task.Run(() => Api.Get("/api/chat/blockwords")); }
+        catch (Exception ex) { Diag.Warn("屏蔽词取数失败: " + ex.Message); return; }
         _block = new List<string>();
         try
         {
@@ -387,10 +409,11 @@ public partial class ChatsView : UserControl, IRefreshable
         BlkList.ItemsSource = _block.ToList();
     }
 
-    void SaveBlockWords()
+    async void SaveBlockWords()
     {
         RenderBlockWords();
-        Api.PostJson("/api/chat/blockwords/save", new { list = _block });
+        var list = _block.ToList();
+        await Task.Run(() => Api.PostJson("/api/chat/blockwords/save", new { list }));
         Load();
     }
 
@@ -425,9 +448,13 @@ public partial class ChatsView : UserControl, IRefreshable
 
     // ==================== 诊断 / 开关 ====================
 
-    void LoadDiag()
+    void LoadDiag() => _ = LoadDiagAsync();
+
+    async Task LoadDiagAsync()
     {
-        var json = Api.Get(Routes.CaptureStatus);
+        string json;
+        try { json = await Task.Run(() => Api.Get(Routes.CaptureStatus)); }
+        catch (Exception ex) { Diag.Warn("诊断取数失败: " + ex.Message); return; }
         if (string.IsNullOrEmpty(json)) { DiagText.Text = "后端未连接"; return; }
         try
         {
@@ -445,9 +472,13 @@ public partial class ChatsView : UserControl, IRefreshable
         catch (Exception ex) { DiagText.Text = "解析失败：" + ex.Message; }
     }
 
-    void LoadBootSwitch()
+    void LoadBootSwitch() => _ = LoadBootSwitchAsync();
+
+    async Task LoadBootSwitchAsync()
     {
-        var json = Api.Get(Routes.Settings);
+        string json;
+        try { json = await Task.Run(() => Api.Get(Routes.Settings)); }
+        catch (Exception ex) { Diag.Warn("开关状态取数失败: " + ex.Message); return; }
         if (string.IsNullOrEmpty(json)) return;
         try
         {
@@ -462,10 +493,11 @@ public partial class ChatsView : UserControl, IRefreshable
         catch { }
     }
 
-    void ChkAuto_Changed(object sender, RoutedEventArgs e)
+    async void ChkAuto_Changed(object sender, RoutedEventArgs e)
     {
         if (_bootLoading || !Api.Online) return;
-        var r = Api.PostJson("/api/settings/save", new { autoCaptureChat = ChkAuto.IsChecked == true });
+        bool on = ChkAuto.IsChecked == true;
+        var r = await Task.Run(() => Api.PostJson("/api/settings/save", new { autoCaptureChat = on }));
         if (!Api.OkOf(r)) Msg("保存失败");
     }
 

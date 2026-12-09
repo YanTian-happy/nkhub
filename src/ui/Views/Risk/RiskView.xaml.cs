@@ -37,11 +37,7 @@ public partial class RiskView : UserControl, IRefreshable
         };
     }
 
-    public void OnShown()
-    {
-        Api.Probe();
-        Refresh();
-    }
+    public void OnShown() => Refresh();
 
     // ==================== 闸门 ====================
 
@@ -64,12 +60,17 @@ public partial class RiskView : UserControl, IRefreshable
 
     // ==================== 状态 ====================
 
-    void Refresh()
+    void Refresh() => _ = RefreshAsync();
+
+    async Task RefreshAsync()
     {
         if (Main.Visibility != Visibility.Visible) return;
-        if (!Api.Probe()) { DbTip.Text = "后端未连接"; return; }
+        if (!await Api.ProbeAsync()) { DbTip.Text = "后端未连接"; return; }
 
-        var json = Api.Get("/api/digboost/status");
+        // 同步 HTTP 挪到线程池：原来在 UI 线程上取数，切到这一页时会卡住入场动画
+        string json;
+        try { json = await Task.Run(() => Api.Get("/api/digboost/status")); }
+        catch (Exception ex) { Diag.Warn("全秒状态取数失败: " + ex.Message); return; }
         if (string.IsNullOrEmpty(json)) { DbTip.Text = "后端无响应"; return; }
 
         var sites = new List<SiteRow>();

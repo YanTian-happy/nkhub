@@ -85,7 +85,7 @@
                                 </Grid.ColumnDefinitions>
                                 <local:AsyncImage Grid.Column="0" Url="{Binding IconUrl}" Width="32" Height="32"
                                                   VerticalAlignment="Top"
-                                                  RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                                  RenderOptions.BitmapScalingMode="HighQuality"/>
                                 <StackPanel Grid.Column="1" Margin="8,0,0,0">
                                     <TextBlock Text="{Binding Name}" FontSize="12" TextWrapping="Wrap"
                                                MaxHeight="34" TextTrimming="CharacterEllipsis"/>

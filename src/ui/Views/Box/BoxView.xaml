@@ -34,7 +34,7 @@
                                     </Grid.RowDefinitions>
                                     <local:AsyncImage Grid.Row="0" Url="{Binding IconUrl}" Width="34" Height="34"
                                                       HorizontalAlignment="Left"
-                                                      RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                                      RenderOptions.BitmapScalingMode="HighQuality"/>
                                     <TextBlock Grid.Row="1" Text="{Binding Name}" FontSize="14" FontWeight="Bold"
                                                Margin="0,8,0,0"/>
                                     <TextBlock Grid.Row="2" Text="{Binding Desc}" FontSize="11" TextWrapping="Wrap"

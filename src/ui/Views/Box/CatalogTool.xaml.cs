@@ -33,17 +33,27 @@ public partial class CatalogTool : UserControl, BoxTool
         _debounce.Tick += (_, _) => { _debounce.Stop(); _page = 1; Load(); };
     }
 
-    public void OnOpen()
+    public void OnOpen() => _ = OpenAsync();
+
+    async Task OpenAsync()
     {
-        Api.Probe();
-        Load();
+        await Api.ProbeAsync();
+        await LoadAsync();
     }
 
-    void Load()
-    {
-        if (!Api.Probe()) { PageText.Text = "后端未连接"; return; }
+    int _loadGen;
 
-        var json = Api.Get($"/api/catalog?cat={Uri.EscapeDataString(_cat)}&q={Uri.EscapeDataString(CatQ.Text.Trim())}&page={_page}&size=120");
+    void Load() => _ = LoadAsync();
+
+    async Task LoadAsync()
+    {
+        int gen = ++_loadGen;
+        string url = $"/api/catalog?cat={Uri.EscapeDataString(_cat)}&q={Uri.EscapeDataString(CatQ.Text.Trim())}&page={_page}&size=120";
+
+        string json;
+        try { json = await Task.Run(() => Api.Get(url)); }
+        catch (Exception ex) { PageText.Text = "取数失败：" + ex.Message; return; }
+        if (gen != _loadGen) return;
         if (string.IsNullOrEmpty(json)) { PageText.Text = "后端无响应"; return; }
 
         var items = new List<CatalogItem>();

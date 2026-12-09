@@ -13,17 +13,18 @@
                     <StackPanel>
                         <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="界面底" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="0" Text="界面底色" FontSize="12" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                <RadioButton Content="白" Style="{StaticResource SegButton}" GroupName="theme"
-                                             IsEnabled="False" ToolTip="暗色科技风已固定，浅色主题暂未提供"/>
-                                <RadioButton Content="黑" Style="{StaticResource SegButton}" GroupName="theme"
-                                             IsChecked="True"/>
+                                <!-- 切换会整窗重建（换调色板 + 重建主窗口），所以两档都用真值驱动 -->
+                                <RadioButton x:Name="ThemeLight" Content="白" Style="{StaticResource SegButton}"
+                                             GroupName="theme" Checked="Theme_Checked"/>
+                                <RadioButton x:Name="ThemeDark" Content="黑" Style="{StaticResource SegButton}"
+                                             GroupName="theme" Checked="Theme_Checked"/>
                             </StackPanel>
                         </Grid>
-                        <TextBlock Text="原生版固定极简深灰风（#1C1C1C 底 / #2A2A2A 卡片 / 橙 #F59E0B + 蓝 #3B82F6 高亮）；浅色主题后续再做。图标大小、动效为网页版遗留项，原生版不需要。"
+                        <TextBlock Text="两套完整配色：深色（#1C1C1C 底 / #2A2A2A 卡片）与浅色（#F4F4F6 底 / #FFFFFF 卡片），橙蓝强调色同步压暗一档保证白底可读。切换后立即生效，选择会记住。"
                                    FontSize="11" FontFamily="{StaticResource MonoFont}"
-                                   Foreground="{StaticResource Text3Brush}"/>
+                                   Foreground="{StaticResource Text3Brush}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
 
@@ -61,7 +62,7 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="版本" FontSize="12" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                <TextBlock x:Name="SetVersion" Text="v0.30.2" FontSize="12"
+                                <TextBlock x:Name="SetVersion" Text="v0.0.0" FontSize="12"
                                            FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center"/>
                                 <Button Content="版本管理（备份 / 回滚）" Style="{StaticResource MiniButton}"
                                         Margin="10,0,0,0" Click="BtnVersions_Click"/>
@@ -123,6 +124,7 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
@@ -131,30 +133,54 @@
                         <Button Content="✕" Style="{StaticResource InlineClearButton}" HorizontalAlignment="Right"
                                 Click="VerClose_Click"/>
                     </Grid>
-                    <ListBox x:Name="VerList" Grid.Row="1" Margin="0,10" Style="{StaticResource NkDataTable}">
+                    <TextBlock x:Name="VerPath" Grid.Row="1" Text="" FontSize="11" Margin="0,6,0,0"
+                               FontFamily="{StaticResource MonoFont}"
+                               Foreground="{StaticResource Text3Brush}"
+                               TextTrimming="CharacterEllipsis"/>
+                    <ListBox x:Name="VerList" Grid.Row="2" Margin="0,10" Style="{StaticResource NkDataTable}">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Border BorderBrush="{StaticResource Rule2Brush}" BorderThickness="0,0,0,1" Padding="0,6">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12"
-                                                   FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding SizeText}" FontSize="11"
+                                        <TextBlock Grid.Column="0" Text="{Binding Version}" FontSize="12.5"
+                                                   FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center"
+                                                   MinWidth="72"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                                            <TextBlock Text="{Binding Time}" FontSize="11"
+                                                       Foreground="{StaticResource Text2Brush}"/>
+                                            <TextBlock Text="{Binding BadgeText}" FontSize="10.5"
+                                                       Foreground="{StaticResource Text3Brush}"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="11"
                                                    FontFamily="{StaticResource MonoFont}"
                                                    Foreground="{StaticResource Text3Brush}" VerticalAlignment="Center"
                                                    Margin="0,0,10,0"/>
-                                        <Button Grid.Column="2" Content="回滚" Style="{StaticResource MiniButton}"
-                                                Tag="{Binding}" Click="VerRestore_Click"/>
+                                        <Button Grid.Column="3" Content="回滚"
+                                                Tag="{Binding}" Click="VerRestore_Click">
+                                            <Button.Style>
+                                                <!-- 当前运行的版本没什么可回滚的，置灰避免误点 -->
+                                                <Style TargetType="Button" BasedOn="{StaticResource MiniButton}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                            <Setter Property="IsEnabled" Value="False"/>
+                                                            <Setter Property="Opacity" Value="0.4"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
                                     </Grid>
                                 </Border>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <StackPanel Grid.Row="2" Orientation="Horizontal">
+                    <StackPanel Grid.Row="3" Orientation="Horizontal">
                         <Button Content="立即备份" Style="{StaticResource MiniButtonPrimary}" Click="VerBackup_Click"/>
                         <TextBlock x:Name="VerHint" Text="" FontSize="11" FontFamily="{StaticResource MonoFont}"
                                    Foreground="{StaticResource Text3Brush}" Margin="10,0,0,0"

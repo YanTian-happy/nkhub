@@ -244,7 +244,7 @@ public sealed class GemSimTool : UserControl, BoxTool
         _editor = new Border
         {
             Background = (Brush)Application.Current.FindResource("NkCardBrush"),
-            BorderBrush = Brush("#33FFFFFF"),
+            BorderBrush = Theme.Brush("NkSep2"),
             BorderThickness = new Thickness(1),
             Width = 420,
             Padding = new Thickness(18),
@@ -313,18 +313,24 @@ public sealed class GemSimTool : UserControl, BoxTool
 
     // ==================== 数据 / 持久化 ====================
 
-    public void OnOpen()
+    public void OnOpen() => _ = OpenAsync();
+
+    async Task OpenAsync()
     {
-        Api.Probe();
-        LoadAttrPool();
+        await Api.ProbeAsync();
+        await LoadAttrPoolAsync();
         Load();
         Render();
     }
 
-    void LoadAttrPool()
+    void LoadAttrPool() => _ = LoadAttrPoolAsync();
+
+    async Task LoadAttrPoolAsync()
     {
+        string json;
+        try { json = await Task.Run(() => Api.Get("/api/gem/inlay/meta")); }
+        catch (Exception ex) { Diag.Warn("模拟属性池取数失败: " + ex.Message); return; }
         _attrPool.Clear();
-        var json = Api.Get("/api/gem/inlay/meta");
         try
         {
             using var doc = JsonDocument.Parse(string.IsNullOrEmpty(json) ? "{}" : json);
@@ -642,7 +648,7 @@ public sealed class GemSimTool : UserControl, BoxTool
 
         var border = new Border
         {
-            BorderBrush = Brush(selected ? "#F87171" : "#26FFFFFF"),
+            BorderBrush = selected ? Theme.Brush("NkBadBrush") : Theme.Brush("NkSep2"),
             BorderThickness = new Thickness(selected ? 2 : 1),
             Background = (Brush)Application.Current.FindResource("NkCardBrush"),
             Padding = new Thickness(10, 8, 8, 8),
@@ -665,7 +671,7 @@ public sealed class GemSimTool : UserControl, BoxTool
             {
                 _slotHost.Children.Add(new Border
                 {
-                    BorderBrush = Brush("#26FFFFFF"),
+                    BorderBrush = Theme.Brush("NkSep2"),
                     BorderThickness = new Thickness(1),
                     Background = (Brush)Application.Current.FindResource("NkCardBrush"),
                     Padding = new Thickness(12, 10, 12, 10),
@@ -703,7 +709,7 @@ public sealed class GemSimTool : UserControl, BoxTool
 
             var border = new Border
             {
-                BorderBrush = Brush(target ? "#F87171" : "#26FFFFFF"),
+                BorderBrush = target ? Theme.Brush("NkBadBrush") : Theme.Brush("NkSep2"),
                 BorderThickness = new Thickness(target ? 2 : 1),
                 Background = (Brush)Application.Current.FindResource("NkCardBrush"),
                 Padding = new Thickness(12, 10, 12, 10),

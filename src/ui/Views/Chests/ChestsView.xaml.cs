@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -21,7 +22,17 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     readonly DispatcherTimer _searchDebounce = new() { Interval = TimeSpan.FromMilliseconds(350) };
-    readonly DispatcherTimer _reloadDebounce = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    // 抓包事件很密：自动刷新最多 2 秒一次，避免页面被反复重建
+    readonly DispatcherTimer _sseThrottle = new() { Interval = TimeSpan.FromSeconds(2) };
+
+    // 聚合卡片：先建前 120 张，其余点「显示全部」再补；分批往 UI 里加，别一次把 UI 线程卡住
+    const int AggFirstPage = 120;
+    const int AggBatch = 20;
+    readonly ObservableCollection<AggCard> _aggItems = new();
+    List<AggCard> _aggAll = new();
+    CancellationTokenSource? _aggCts;
+    int _aggGen;
+    bool _aggDirty = true, _aggComplete, _showAllAgg, _ssePending;
 
     List<ChestCard> _chests = new();
     ListBox _sideList = null!;
@@ -35,8 +46,15 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
     public ChestsView()
     {
         InitializeComponent();
+        AggFlow.ItemsSource = _aggItems;
         _searchDebounce.Tick += (_, _) => { _searchDebounce.Stop(); RunSearch(); };
-        _reloadDebounce.Tick += (_, _) => { _reloadDebounce.Stop(); LoadAll(); };
+        _sseThrottle.Tick += (_, _) =>
+        {
+            _sseThrottle.Stop();
+            if (!_ssePending) return;
+            _ssePending = false;
+            LoadAll();
+        };
         SearchBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { _searchDebounce.Stop(); RunSearch(); } };
         Loaded += (_, _) => LoadBootSwitch();
     }
@@ -63,11 +81,16 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
         {
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
+            Style = (Style)Application.Current.FindResource("NkSideList"),
             ItemContainerStyle = (Style)Application.Current.FindResource("SideItem"),
         };
         ScrollViewer.SetHorizontalScrollBarVisibility(_sideList, ScrollBarVisibility.Disabled);
         VirtualizingPanel.SetIsVirtualizing(_sideList, true);
         VirtualizingPanel.SetVirtualizationMode(_sideList, VirtualizationMode.Recycling);
+        // 关键一行：WPF 虚拟化列表默认按"项"滚动（ScrollUnit=Item，.NET 8 仍是默认），
+        // 滚轮一格跳一整行，看起来一顿一顿；改 Pixel 才是连续滚动。
+        // 这是桌面特有的坑：Web 的 overflow:auto 天生像素滚动，WPF 不是。
+        VirtualizingPanel.SetScrollUnit(_sideList, ScrollUnit.Pixel);
         _sideList.ItemTemplate = BuildSideTemplate();
         _sideList.SelectionChanged += Side_SelectionChanged;
 
@@ -157,13 +180,24 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
 
     public void OnServerEvent(string name)
     {
-        if (name.Contains("chest", StringComparison.OrdinalIgnoreCase) ||
-            name.Contains("box", StringComparison.OrdinalIgnoreCase))
-            _reloadDebounce.Start();
+        if (!name.Contains("chest", StringComparison.OrdinalIgnoreCase) &&
+            !name.Contains("box", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        // 只标记待刷新，由 2 秒节流统一触发：开箱事件很密，直接重载会把页面反复重建
+        _ssePending = true;
+        if (!_sseThrottle.IsEnabled) _sseThrottle.Start();
     }
 
-    void LoadAll()
+    // 加载代际：SSE 事件/连点刷新会反复触发，只认最后一次的结果，
+    // 避免旧请求晚回来把新数据覆盖掉（后台线程回 UI 的经典竞态）。
+    int _loadGen;
+
+    void LoadAll() => _ = LoadAllAsync();
+
+    async Task LoadAllAsync()
     {
+        int gen = ++_loadGen;
         Api.Probe();
         if (!Api.Online)
         {
@@ -171,7 +205,19 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
             return;
         }
 
-        var json = Api.Get(Routes.Chests);
+        // Api.Get 内部是 GetAwaiter().GetResult()（同步阻塞），必须挪到线程池。
+        // 放在 UI 线程会把页面渲染和动画一起卡住——这就是切页/刷新"卡一下"的根因。
+        // 同时取 /api/overview：它已经有全仓数量总和（totalCount = Σ每件物品数量），
+        // 不用在界面上自己再求和，也不会和后端口径不一致。
+        string json = "", ovJson = "";
+        try
+        {
+            (json, ovJson) = await Task.Run(() => (Api.Get(Routes.Chests), Api.Get(Routes.Overview)));
+        }
+        catch (Exception ex) { Diag.Warn("箱子列表请求失败: " + ex.Message); return; }
+
+        if (gen != _loadGen) return;   // 期间又发起了新的加载，这次结果作废
+
         var list = new List<ChestCard>();
         long types = 0, total = 0;
         try
@@ -205,14 +251,29 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
         _chests = list.OrderByDescending(c => c.LastSeenMs).ToList();
         ChCount.Text = Fmt(_chests.Count);
         ChTypes.Text = Fmt(types);
-        ChTotal.Text = Fmt(total);
+
+        // 物品总件数 = 全仓数量总和。以前这里取 ΣslotCount，而落库时
+        // itemEntries 和 slotCount 被写成同一个数（57-capture-import.cs），
+        // 于是「物品种类」和「物品总件数」永远显示成一样的两个数字。
+        long totalQty = 0;
+        try
+        {
+            using var ov = JsonDocument.Parse(string.IsNullOrEmpty(ovJson) ? "{}" : ovJson);
+            if (ov.RootElement.TryGetProperty("totalCount", out var tc) &&
+                tc.ValueKind == JsonValueKind.Number)
+                tc.TryGetInt64(out totalQty);
+        }
+        catch (Exception ex) { Diag.Warn("总览统计解析失败: " + ex.Message); }
+        ChTotal.Text = Fmt(totalQty > 0 ? totalQty : total);
 
         var keep = _cur != null ? _chests.FirstOrDefault(c => c.Coord == _cur.Coord) : null;
         _cur = keep ?? _chests.FirstOrDefault();
 
+        _aggDirty = true;
         RenderSide();
-        LoadAgg();
-        if (_view == "one" && _cur != null) LoadItems();
+        // 只有当前是聚合视图才建聚合卡片；单箱/检索视图不再白建 400 张卡
+        if (_view == "agg") LoadAgg();
+        else if (_view == "one" && _cur != null) LoadItems();
     }
 
     void RenderSide()
@@ -231,9 +292,105 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
         _syncing = false;
     }
 
+    // ==================== 聚合卡片（分批建，避免一次卡住 UI） ====================
+
     void LoadAgg()
     {
-        var json = Api.Get("/api/rank?limit=400");
+        _aggDirty = false;
+        _aggComplete = false;
+
+        _aggCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _aggCts = cts;
+        int gen = ++_aggGen;
+
+        AggFooter.Visibility = Visibility.Visible;
+        AggNote.Text = "正在加载聚合…";
+        BtnShowAll.Visibility = Visibility.Collapsed;
+        if (_view == "agg") ChestSub.Text = "正在加载聚合…";
+
+        _ = LoadAggAsync(gen, cts);
+    }
+
+    async Task LoadAggAsync(int gen, CancellationTokenSource cts)
+    {
+        List<AggCard> cards;
+        try
+        {
+            // HTTP + 解析放后台线程；回来的第一批卡片再分批倒进 UI
+            cards = await Task.Run(() => ParseAggCards(Api.Get("/api/rank?limit=400")));
+        }
+        catch (Exception ex) { Diag.Warn("聚合加载失败: " + ex.Message); cards = new(); }
+
+        if (cts.IsCancellationRequested || gen != _aggGen) return;
+
+        _aggAll = cards;
+        _aggItems.Clear();
+        int limit = _showAllAgg ? cards.Count : Math.Min(AggFirstPage, cards.Count);
+        FillAgg(gen, 0, limit);
+    }
+
+    void FillAgg(int gen, int start, int end)
+    {
+        if (gen != _aggGen || _aggCts?.IsCancellationRequested == true) return;
+        if (!_showAllAgg) end = Math.Min(end, AggFirstPage);
+
+        int stop = Math.Min(end, _aggAll.Count);
+        int batchEnd = Math.Min(stop, start + AggBatch);
+        for (int i = start; i < batchEnd; i++) _aggItems.Add(_aggAll[i]);
+
+        if (batchEnd < stop)
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => FillAgg(gen, batchEnd, end)));
+        else
+        {
+            _aggComplete = true;
+            UpdateAggFooter();
+        }
+    }
+
+    void UpdateAggFooter()
+    {
+        if (_aggAll.Count == 0)
+        {
+            AggFooter.Visibility = Visibility.Collapsed;
+            if (_view == "agg") ChestSub.Text = "这个仓库还没有物品记录";
+            return;
+        }
+
+        AggFooter.Visibility = Visibility.Visible;
+        bool limited = !_showAllAgg && _aggAll.Count > AggFirstPage && _aggItems.Count >= AggFirstPage;
+        if (limited)
+        {
+            AggNote.Text = $"共 {_aggAll.Count} 种 · 显示前 {AggFirstPage} 种";
+            BtnShowAll.Content = $"显示全部 {_aggAll.Count} 种";
+            BtnShowAll.Visibility = Visibility.Visible;
+            if (_view == "agg") ChestSub.Text = $"共 {_aggAll.Count} 种 · 已显示前 {AggFirstPage} 种";
+        }
+        else
+        {
+            AggNote.Text = $"共 {_aggAll.Count} 种";
+            BtnShowAll.Visibility = Visibility.Collapsed;
+            if (_view == "agg") ChestSub.Text = "卡片视图 · 点击查看该物品所在箱子";
+        }
+    }
+
+    void BtnShowAll_Click(object sender, RoutedEventArgs e)
+    {
+        if (_showAllAgg || _aggAll.Count <= AggFirstPage) return;
+        _showAllAgg = true;
+        UpdateAggFooter();
+        FillAgg(_aggGen, _aggItems.Count, _aggAll.Count);
+    }
+
+    /// <summary>离开聚合视图时停掉还在补的卡片，回来时按需重建。</summary>
+    void StopAggFill()
+    {
+        _aggCts?.Cancel();
+        if (!_aggComplete) _aggDirty = true;
+    }
+
+    static List<AggCard> ParseAggCards(string json)
+    {
         var cards = new List<AggCard>();
         try
         {
@@ -262,17 +419,28 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
             }
         }
         catch (Exception ex) { Diag.Warn("聚合解析失败: " + ex.Message); }
-
-        AggFlow.ItemsSource = cards;
+        return cards;
     }
 
-    void LoadItems()
+    // 单箱物品也走异步：点箱子时同步 HTTP 会让"点击→列表"之间卡一下
+    int _itemsGen;
+
+    void LoadItems() => _ = LoadItemsAsync();
+
+    async Task LoadItemsAsync()
     {
         if (_cur == null) return;
-        ChEditName.Text = (_cur.Label.Length > 0 ? _cur.Label : "（无标签）") + " @ " + _cur.Coord;
-        ChestSub.Text = "当前：" + _cur.Label + " @ " + _cur.Coord;
+        int gen = ++_itemsGen;
+        var cur = _cur;
+        ChEditName.Text = (cur.Label.Length > 0 ? cur.Label : "（无标签）") + " @ " + cur.Coord;
+        ChestSub.Text = "当前：" + cur.Label + " @ " + cur.Coord;
 
-        var json = Api.Get($"/api/chest/items?coord={Uri.EscapeDataString(_cur.Coord)}");
+        string json;
+        try { json = await Task.Run(() => Api.Get($"/api/chest/items?coord={Uri.EscapeDataString(cur.Coord)}")); }
+        catch (Exception ex) { Diag.Warn("单箱物品请求失败: " + ex.Message); return; }
+
+        if (gen != _itemsGen || !ReferenceEquals(_cur, cur)) return;   // 用户已经切到别的箱子
+
         var rows = new List<ItemLine>();
         try
         {
@@ -460,12 +628,14 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
         ViewAgg.IsChecked = agg; ViewOne.IsChecked = one; ViewSearch.IsChecked = search;
         _syncing = false;
 
+        if (!agg) StopAggFill();   // 离开聚合视图就停掉还没补完的卡片
         if (!reload) return;
         if (agg)
         {
             ChestTitle.Text = "全仓物品聚合";
             ChestSub.Text = "卡片视图 · 点击查看该物品所在箱子";
-            LoadAgg();
+            // 数据没变就直接复用已建好的卡片，别再重建 400 张
+            if (_aggDirty || _aggItems.Count == 0) LoadAgg();
         }
         else if (one)
         {

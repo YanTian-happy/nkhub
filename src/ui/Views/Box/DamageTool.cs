@@ -176,15 +176,21 @@ public sealed class DamageTool : UserControl, BoxTool
 
     // ==================== 载入 ====================
 
-    public void OnOpen()
+    public void OnOpen() => _ = OpenAsync();
+
+    async Task OpenAsync()
     {
-        Api.Probe();
-        if (_meta == null) LoadMeta();
+        await Api.ProbeAsync();
+        if (_meta == null) await LoadMetaAsync();
     }
 
-    void LoadMeta()
+    void LoadMeta() => _ = LoadMetaAsync();
+
+    async Task LoadMetaAsync()
     {
-        var json = Api.Get("/api/damage/meta");
+        string json;
+        try { json = await Task.Run(() => Api.Get("/api/damage/meta")); }
+        catch (Exception ex) { _ver.Text = "伤害数据取数失败：" + ex.Message; return; }
         if (string.IsNullOrEmpty(json)) { _ver.Text = "伤害数据加载失败"; return; }
         try
         {

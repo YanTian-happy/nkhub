@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:NkHubNative"
              TextElement.Foreground="{StaticResource NkTextBrush}">
-    <Grid Margin="24">
+    <Grid Margin="18,14,18,16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -22,31 +22,33 @@
             <Border Grid.Column="0" Background="Transparent" CornerRadius="0"
                     BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
                 <StackPanel>
-                    <TextBlock x:Name="ChCount" Text="-" FontSize="28" FontWeight="Black"
-                               Foreground="{StaticResource InkBrush}" FontFamily="{StaticResource DisplayFont}"/>
+                    <TextBlock x:Name="ChCount" Text="-" FontSize="28" FontWeight="Bold"
+                               Foreground="{StaticResource NkNeonBrush}" FontFamily="{StaticResource NkMonoFont}"/>
                     <TextBlock Text="箱子数量" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,2,0,0"/>
                 </StackPanel>
             </Border>
             <Border Grid.Column="2" Background="Transparent" CornerRadius="0"
                     BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
                 <StackPanel>
-                    <TextBlock x:Name="ChTypes" Text="-" FontSize="28" FontWeight="Black"
-                               Foreground="{StaticResource InkBrush}" FontFamily="{StaticResource DisplayFont}"/>
+                    <TextBlock x:Name="ChTypes" Text="-" FontSize="28" FontWeight="Bold"
+                               Foreground="{StaticResource NkNeonBrush}" FontFamily="{StaticResource NkMonoFont}"/>
                     <TextBlock Text="物品种类" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,2,0,0"/>
                 </StackPanel>
             </Border>
             <Border Grid.Column="4" Background="Transparent" CornerRadius="0"
                     BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
                 <StackPanel>
-                    <TextBlock x:Name="ChTotal" Text="-" FontSize="28" FontWeight="Black"
-                               Foreground="{StaticResource InkBrush}" FontFamily="{StaticResource DisplayFont}"/>
+                    <TextBlock x:Name="ChTotal" Text="-" FontSize="28" FontWeight="Bold"
+                               Foreground="{StaticResource NkNeonBrush}" FontFamily="{StaticResource NkMonoFont}"/>
                     <TextBlock Text="物品总件数" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}" Margin="0,2,0,0"/>
                 </StackPanel>
             </Border>
             <Border Grid.Column="6" Background="Transparent" CornerRadius="0"
                     BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
                 <StackPanel VerticalAlignment="Center">
-                    <CheckBox x:Name="ChkAuto" Content="开机自动抓包" Foreground="{StaticResource Green1Brush}"
+                    <!-- 原来 Foreground 写死绿色 Green1Brush，在橙色主题里冒第三个强调色；
+                         交给全局 NkCheckBox 样式（NkTextBrush + 橙色勾选框） -->
+                    <CheckBox x:Name="ChkAuto" Content="开机自动抓包"
                               FontSize="13" IsChecked="True" Checked="ChkAuto_Changed" Unchecked="ChkAuto_Changed"/>
                     <TextBlock Text="启动时自动抓包并写入本页" FontSize="11"
                                Foreground="{StaticResource Text3Brush}" Margin="0,6,0,0"/>
@@ -118,16 +120,56 @@
                     </Grid>
                 </Border>
 
-                <!-- 聚合 -->
-                <ScrollViewer x:Name="AggArea" Style="{StaticResource NkScrollViewer}" Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled" Padding="12">
-                    <ItemsControl x:Name="AggFlow">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
+                <!-- 聚合（虚拟化）：只建可见行的容器，400 张卡滚动也不重绘整屏。
+                     用 ListBox 是为了拿到「ScrollViewer + ItemsPresenter」的标准结构，
+                     自定义 VirtualizingWrapPanel 的 IScrollInfo 才能被 ScrollViewer 识别。 -->
+                <Grid x:Name="AggArea" Grid.Row="1">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <ListBox x:Name="AggFlow" Grid.Row="0" Background="Transparent" BorderThickness="0"
+                             Padding="8,8,2,0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             ScrollViewer.CanContentScroll="True"
+                             VirtualizingPanel.IsVirtualizing="True"
+                             VirtualizingPanel.VirtualizationMode="Standard">
+                        <ListBox.Template>
+                            <ControlTemplate TargetType="ListBox">
+                                <ScrollViewer Style="{StaticResource NkScrollViewer}"
+                                              CanContentScroll="True"
+                                              VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsPresenter/>
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ListBox.Template>
+                        <!-- 容器只做壳：清掉 ListBoxItem 默认的选中高亮和内边距，否则卡片会变形 -->
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="Margin" Value="0"/>
+                                <Setter Property="Focusable" Value="False"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <ContentPresenter/>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <!-- 196 = 卡片 186 + 间距 10；160 = 卡片 150 + 间距 10 -->
+                                <local:VirtualizingWrapPanel ItemWidth="196" ItemHeight="160"/>
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <Border Width="186" Height="150" Margin="0,0,12,12" CornerRadius="8"
+                                <Border Width="186" Height="150" Margin="0,0,10,10" CornerRadius="8"
                                         Background="{StaticResource NkCardBrush}"
                                         BorderBrush="{StaticResource NkLineBrush}" BorderThickness="1" Cursor="Hand"
                                         Style="{StaticResource NkHoverCard}"
@@ -140,7 +182,7 @@
                                     </Border.RenderTransform>
                                     <StackPanel Margin="9,9,9,8" HorizontalAlignment="Center">
                                         <local:AsyncImage Url="{Binding IconUrl}" Width="40" Height="40"
-                                               RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                               RenderOptions.BitmapScalingMode="HighQuality"
                                                HorizontalAlignment="Center" Margin="0,0,0,5"/>
                                         <TextBlock Text="{Binding Name}" FontSize="11" TextAlignment="Center"
                                                    TextWrapping="Wrap" Height="31" TextTrimming="CharacterEllipsis"/>
@@ -155,9 +197,21 @@
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- 页脚单独占一行：虚拟化列表的滚动视口到底时，覆盖式页脚会挡住最后一行卡片 -->
+                    <Border x:Name="AggFooter" Grid.Row="1" Visibility="Collapsed"
+                            Background="{StaticResource NkBgBrush}" Padding="12,6"
+                            BorderBrush="{StaticResource NkLineBrush}" BorderThickness="0,1,0,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="AggNote" FontSize="11" FontFamily="{StaticResource MonoFont}"
+                                       Foreground="{StaticResource Text3Brush}" VerticalAlignment="Center"/>
+                            <Button x:Name="BtnShowAll" Content="显示全部" Style="{StaticResource MiniButton}"
+                                    Margin="10,0,0,0" Padding="10,3" Click="BtnShowAll_Click"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
 
                 <!-- 单箱视图 -->
                 <Grid x:Name="OneArea" Grid.Row="1" Visibility="Collapsed">
@@ -180,8 +234,8 @@
                     </Border>
 
                     <Border x:Name="ChangeBox" Grid.Row="1" Visibility="Collapsed" Margin="12,10,12,0"
-                            Padding="9,12" CornerRadius="0" Background="#29000000"
-                            BorderBrush="#14FFFFFF" BorderThickness="1">
+                            Padding="9,12" CornerRadius="0" Background="{StaticResource NkWellShade}"
+                            BorderBrush="{StaticResource NkWellLine}" BorderThickness="1">
                         <StackPanel>
                             <TextBlock Text="最近一次变动" FontSize="11" Foreground="{StaticResource Text3Brush}"
                                        Margin="0,0,0,3"/>
@@ -223,7 +277,7 @@
                             <DataTemplate>
                                 <StackPanel>
                                     <!-- 组主行 -->
-                                    <Border BorderBrush="#0EFFFFFF" BorderThickness="0,0,0,1" Background="Transparent"
+                                    <Border BorderBrush="{StaticResource NkSep}" BorderThickness="0,0,0,1" Background="Transparent"
                                             Cursor="Hand" MouseLeftButtonUp="GroupRow_Click">
                                         <Grid Margin="0" MinHeight="50">
                                             <Grid.ColumnDefinitions>
@@ -245,7 +299,7 @@
                                                 </Grid.ColumnDefinitions>
                                                 <local:AsyncImage Grid.Column="0" Url="{Binding Rep.IconUrl}" Width="40"
                                                        Height="40" VerticalAlignment="Center" Margin="0,0,8,0"
-                                                       RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                                       RenderOptions.BitmapScalingMode="HighQuality"/>
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Rep.Name}" FontSize="12.5"
                                                                TextTrimming="CharacterEllipsis"/>
@@ -266,11 +320,11 @@
                                                             </ItemsControl.ItemsPanel>
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate>
-                                                                    <Border Background="#1E293B" BorderBrush="#40E9C97C"
+                                                                    <Border Background="{StaticResource NkEnchBg}" BorderBrush="{StaticResource NkEnchLine}"
                                                                             BorderThickness="1" CornerRadius="0" Padding="4,0"
                                                                             Margin="0,1,3,1">
                                                                         <TextBlock Text="{Binding}" FontSize="10.5"
-                                                                                   Foreground="#E6C98A"/>
+                                                                                   Foreground="{StaticResource NkEnchText}"/>
                                                                     </Border>
                                                                 </DataTemplate>
                                                             </ItemsControl.ItemTemplate>
@@ -305,7 +359,7 @@
                                                                            Foreground="{StaticResource Text3Brush}"/>
                                                             </Border>
                                                             <TextBlock Text="{Binding GemName}" FontSize="11"
-                                                                       Foreground="#9EC9F5" VerticalAlignment="Center"
+                                                                       Foreground="{StaticResource NkGemName}" VerticalAlignment="Center"
                                                                        Margin="0,0,4,0"/>
                                                             <ItemsControl ItemsSource="{Binding Chips}">
                                                                 <ItemsControl.ItemsPanel>
@@ -313,11 +367,11 @@
                                                                 </ItemsControl.ItemsPanel>
                                                                 <ItemsControl.ItemTemplate>
                                                                     <DataTemplate>
-                                                                        <Border Background="#0F1B4FD8" BorderBrush="#481B4FD8"
+                                                                        <Border Background="{StaticResource NkGemBg}" BorderBrush="{StaticResource NkGemLine}"
                                                                                 BorderThickness="1" CornerRadius="0"
                                                                                 Padding="4,0" Margin="0,1,3,1">
                                                                             <TextBlock Text="{Binding}" FontSize="11"
-                                                                                       Foreground="#BFDCFA"/>
+                                                                                       Foreground="{StaticResource NkGemText}"/>
                                                                         </Border>
                                                                     </DataTemplate>
                                                                 </ItemsControl.ItemTemplate>
@@ -334,7 +388,7 @@
                                                   Visibility="{Binding IsOpen, Converter={StaticResource BoolToVis}}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="#2E000000" BorderBrush="#0EFFFFFF"
+                                                <Border Background="{StaticResource NkRowAlt}" BorderBrush="{StaticResource NkSep}"
                                                         BorderThickness="0,0,0,1">
                                                     <Grid MinHeight="34">
                                                         <Grid.ColumnDefinitions>
@@ -377,7 +431,7 @@
                     <ListBox x:Name="SearchList" Style="{StaticResource NkDataTable}">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <Border BorderBrush="#0EFFFFFF" BorderThickness="0,0,0,1">
+                                <Border BorderBrush="{StaticResource NkSep}" BorderThickness="0,0,0,1">
                                     <Grid Margin="14,6" MinHeight="40">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
@@ -388,7 +442,7 @@
                                         </Grid.ColumnDefinitions>
                                         <local:AsyncImage Grid.Column="0" Url="{Binding IconUrl}" Width="32" Height="32"
                                                VerticalAlignment="Center" Margin="0,0,8,0"
-                                               RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                               RenderOptions.BitmapScalingMode="HighQuality"/>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Name}" FontSize="12.5"
                                                        TextTrimming="CharacterEllipsis"/>

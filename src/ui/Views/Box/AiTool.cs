@@ -113,7 +113,7 @@ public sealed class AiTool : UserControl, BoxTool
 
     public void OnOpen()
     {
-        Api.Probe();
+        _ = Api.ProbeAsync();
         // 无头验收：--q="问题" 直接发一条
         if (AppArgs.Current.Query is { Length: > 0 } q && !_busy)
         {
@@ -219,39 +219,37 @@ public sealed class AiTool : UserControl, BoxTool
 
     // ==================== 贴图识别 ====================
 
-    void PickImage()
+    async void PickImage()
     {
         try
         {
-            if (!Clipboard.ContainsImage()) { Msg("剪贴板里没有图片"); return; }
-            var img = Clipboard.GetImage();
-            if (img == null) { Msg("读取剪贴板图片失败"); return; }
-
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(img));
-            using var ms = new MemoryStream();
-            encoder.Save(ms);
-            string b64 = "data:image/png;base64," + Convert.ToBase64String(ms.ToArray());
+            // 读剪贴板放独立 STA 线程（Clip.GetImageAsync），PNG 编码也放后台：
+            // 以前这两步都在 UI 线程上，贴一张大图界面能僵住半秒。
+            var img = await NkHubNative.Clip.GetImageAsync();
+            if (img == null) { Msg("剪贴板里没有图片"); return; }
 
             _status.Text = "识别中…";
-            _ = Task.Run(() => Api.PostJson("/api/ai/ocr", new { image = b64 }))
-                .ContinueWith(t =>
-                {
-                    Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        string text = "";
-                        try
-                        {
-                            using var doc = JsonDocument.Parse(t.Result);
-                            text = Str(doc.RootElement, "text");
-                            if (text.Length == 0) text = Str(doc.RootElement, "message");
-                        }
-                        catch { }
-                        if (text.Length > 0) _input.Text = text;
-                        else Msg("没识别出文字");
-                        _status.Text = "就绪（本地规则 + 系统 OCR）";
-                    }));
-                });
+            string b64 = await Task.Run(() =>
+            {
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(img));
+                using var ms = new MemoryStream();
+                encoder.Save(ms);
+                return "data:image/png;base64," + Convert.ToBase64String(ms.ToArray());
+            });
+
+            string json = await Task.Run(() => Api.PostJson("/api/ai/ocr", new { image = b64 }));
+            string text = "";
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                text = Str(doc.RootElement, "text");
+                if (text.Length == 0) text = Str(doc.RootElement, "message");
+            }
+            catch { }
+            if (text.Length > 0) _input.Text = text;
+            else Msg("没识别出文字");
+            _status.Text = "就绪（本地规则 + 系统 OCR）";
         }
         catch (Exception ex) { Msg("贴图识别失败：" + ex.Message); }
     }
@@ -273,13 +271,13 @@ public sealed class AiTool : UserControl, BoxTool
             Padding = new Thickness(12, 8, 12, 8),
             Background = role switch
             {
-                "me" => Brush("#2600E5FF"),
+                "me" => Theme.Brush("NkAiMeFill"),
                 "ai" => (Brush)Application.Current.FindResource("NkCardBrush"),
                 _ => Brushes.Transparent,
             },
             BorderBrush = role switch
             {
-                "me" => Brush("#6600E5FF"),
+                "me" => Theme.Brush("NkAiMeLine"),
                 "ai" => (Brush)Application.Current.FindResource("NkLineBrush"),
                 _ => Brushes.Transparent,
             },

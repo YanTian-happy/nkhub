@@ -105,7 +105,7 @@
                     </Grid.RowDefinitions>
 
                     <!-- 表头 -->
-                    <Border Grid.Row="0" Background="#18181B" BorderBrush="{StaticResource NkLineBrush}"
+                    <Border Grid.Row="0" Background="{StaticResource ThBrush}" BorderBrush="{StaticResource NkLineBrush}"
                             BorderThickness="0,0,0,1" Height="40" Padding="16,0"
                             CornerRadius="10,10,0,0">
                         <Grid>

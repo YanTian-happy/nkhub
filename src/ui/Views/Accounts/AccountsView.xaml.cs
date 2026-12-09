@@ -37,16 +37,29 @@ public partial class AccountsView : UserControl, IRefreshable
 
     public void OnShown()
     {
-        Api.Probe();
         LoadGroups();
         LoadAccounts();
     }
 
     // ==================== 数据 ====================
 
-    void LoadGroups()
+    // 加载代际：搜索防抖 / 切分组 / 保存后刷新都会连着触发，
+    // 后台旧请求晚回来时直接丢，避免覆盖新数据。
+    int _groupsGen, _loadGen;
+
+    void LoadGroups() => _ = LoadGroupsAsync();
+
+    async Task LoadGroupsAsync()
     {
-        var json = Api.Get("/api/accounts/groups");
+        int gen = ++_groupsGen;
+        if (!await Api.ProbeAsync()) return;
+
+        // 同步 HTTP 挪到线程池：原来切页时在 UI 线程取数，会把入场动画一起卡住
+        string json;
+        try { json = await Task.Run(() => Api.Get("/api/accounts/groups")); }
+        catch (Exception ex) { Diag.Warn("账号分组取数失败: " + ex.Message); return; }
+        if (gen != _groupsGen) return;
+
         _groups = new List<string>();
         try
         {
@@ -79,12 +92,21 @@ public partial class AccountsView : UserControl, IRefreshable
         return rb;
     }
 
-    void LoadAccounts()
+    void LoadAccounts() => _ = LoadAccountsAsync();
+
+    async Task LoadAccountsAsync()
     {
-        if (!Api.Probe()) return;
+        int gen = ++_loadGen;
+        if (!await Api.ProbeAsync()) return;
 
         string url = $"/api/accounts?group={Uri.EscapeDataString(_group)}&q={Uri.EscapeDataString(AccQ.Text.Trim())}";
-        var json = Api.Get(url);
+
+        // 同步 HTTP 挪到线程池，理由同 LoadGroupsAsync
+        string json;
+        try { json = await Task.Run(() => Api.Get(url)); }
+        catch (Exception ex) { Diag.Warn("账号列表取数失败: " + ex.Message); return; }
+        if (gen != _loadGen) return;
+
         var rows = new List<AccountRow>();
 
         try
@@ -109,6 +131,8 @@ public partial class AccountsView : UserControl, IRefreshable
             }
         }
         catch (Exception ex) { Diag.Warn("账号列表解析失败: " + ex.Message); }
+
+        if (gen != _loadGen) return;   // 解析期间又发起了新加载，别用旧结果覆盖
 
         _all = rows;
         int Count(string g) => _all.Count(x => x.Group == g);
@@ -142,17 +166,21 @@ public partial class AccountsView : UserControl, IRefreshable
 
     // ==================== 复制 ====================
 
-    void CopyAccount_Click(object sender, MouseButtonEventArgs e)
+    async void CopyAccount_Click(object sender, MouseButtonEventArgs e)
     {
         if (sender is not FrameworkElement fe || fe.DataContext is not AccountRow row) return;
         if (row.Account.Length == 0) { Msg("这个账号没有登录账号"); return; }
-        Copy(row.Account, "登录账号");
+        await CopyAsync(row.Account, "登录账号");
     }
 
-    void CopyPwd_Click(object sender, MouseButtonEventArgs e)
+    async void CopyPwd_Click(object sender, MouseButtonEventArgs e)
     {
         if (sender is not FrameworkElement fe || fe.DataContext is not AccountRow row) return;
-        var json = Api.Get($"/api/accounts/secret?account={Uri.EscapeDataString(row.Account)}");
+
+        // 取密码是同步 HTTP，以前叠在剪贴板的退避重试前面，点一下能卡 1 秒多
+        string json;
+        try { json = await Task.Run(() => Api.Get($"/api/accounts/secret?account={Uri.EscapeDataString(row.Account)}")); }
+        catch (Exception ex) { Diag.Warn("取密码失败: " + ex.Message); return; }
         if (!Api.OkOf(json)) { Msg(Api.MessageOf(json) is { Length: > 0 } m ? m : "取密码失败"); return; }
         string pwd = "";
         try
@@ -162,12 +190,14 @@ public partial class AccountsView : UserControl, IRefreshable
         }
         catch { }
         if (pwd.Length == 0) { Msg("这个账号没有密码"); return; }
-        Copy(pwd, "密码");
+        await CopyAsync(pwd, "密码");
     }
 
-    void Copy(string text, string label)
+    // 剪贴板重试循环最坏阻塞 880ms（8 次退避 × Sleep），必须放到独立 STA 线程，
+    // 否则点一下「复制」界面就"卡住一会"。
+    async Task CopyAsync(string text, string label)
     {
-        if (NkHubNative.Clip.TrySetText(text)) Msg($"已复制{label}");
+        if (await NkHubNative.Clip.TrySetTextAsync(text)) Msg($"已复制{label}");
         else Msg("复制失败：剪贴板被其他程序占用，稍后再试");
     }
 
@@ -182,7 +212,7 @@ public partial class AccountsView : UserControl, IRefreshable
         {
             // 密码不在列表里，按需取
             string pwd = "";
-            var sec = Api.Get($"/api/accounts/secret?account={Uri.EscapeDataString(row.Account)}");
+            var sec = await Task.Run(() => Api.Get($"/api/accounts/secret?account={Uri.EscapeDataString(row.Account)}"));
             if (Api.OkOf(sec))
             {
                 using var doc = JsonDocument.Parse(sec);
@@ -216,13 +246,13 @@ public partial class AccountsView : UserControl, IRefreshable
         if (sender is FrameworkElement fe && fe.Tag is AccountRow row) OpenEditor(row);
     }
 
-    void BtnRowDelete_Click(object sender, RoutedEventArgs e)
+    async void BtnRowDelete_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement fe || fe.Tag is not AccountRow row) return;
         if (MessageBox.Show(Window.GetWindow(this)!, $"删除账号「{row.Name}」？", "确认",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
 
-        var resp = Api.PostJson("/api/accounts/delete", new { name = row.Name, group = row.Group });
+        var resp = await Task.Run(() => Api.PostJson("/api/accounts/delete", new { name = row.Name, group = row.Group }));
         Msg(Api.MessageOf(resp) is { Length: > 0 } m ? m : "已删除");
         LoadGroups();
         LoadAccounts();
@@ -266,25 +296,40 @@ public partial class AccountsView : UserControl, IRefreshable
     void BtnEditorCancel_Click(object sender, RoutedEventArgs e) =>
         EditorOverlay.Visibility = Visibility.Collapsed;
 
-    void BtnEditorSave_Click(object sender, RoutedEventArgs e)
+    async void BtnEditorSave_Click(object sender, RoutedEventArgs e)
     {
         string name = EdName.Text.Trim();
         if (name.Length == 0) { Msg("名称不能为空"); return; }
 
-        var resp = Api.PostJson("/api/accounts/save", new
+        // WPF 控件只能在 UI 线程读：所有输入先取成局部值，再丢线程池发请求。
+        // 之前这些字段是在 Task.Run 的 lambda 里读的，线程池线程访问 TextBox.Text 会抛
+        // InvalidOperationException（"调用线程无法访问此对象"），async void 里没人接，
+        // 结果就是点「保存」完全没反应、弹层不关也不落库。
+        string group = _groupCur;
+        string account = EdAccount.Text.Trim();
+        string password = EdPwd.Text;
+        string secondPwd = EdSecond.Text;
+        string job = EdJob.Text.Trim();
+        string mount = EdMount.Text.Trim();
+        string farmSpot = EdFarm.Text.Trim();
+        string note = EdNote.Text.Trim();
+        string origName = _origName;
+        string origGroup = _origGroup;
+
+        string resp;
+        try
         {
-            group = _groupCur,
-            name,
-            account = EdAccount.Text.Trim(),
-            password = EdPwd.Text,
-            secondPwd = EdSecond.Text,
-            job = EdJob.Text.Trim(),
-            mount = EdMount.Text.Trim(),
-            farmSpot = EdFarm.Text.Trim(),
-            note = EdNote.Text.Trim(),
-            origName = _origName,
-            origGroup = _origGroup,
-        });
+            resp = await Task.Run(() => Api.PostJson("/api/accounts/save", new
+            {
+                group, name, account, password, secondPwd,
+                job, mount, farmSpot, note, origName, origGroup,
+            }));
+        }
+        catch (Exception ex) { Msg("保存失败：" + ex.Message); return; }
+
+        // 没拿到后端响应就别假装成功，弹层留着让用户重试
+        if (!Api.OkOf(resp)) { Msg("保存失败：后端无响应"); return; }
+
         Msg(Api.MessageOf(resp) is { Length: > 0 } m ? m : "已保存");
         EditorOverlay.Visibility = Visibility.Collapsed;
         LoadGroups();
@@ -293,7 +338,7 @@ public partial class AccountsView : UserControl, IRefreshable
 
     // ==================== 导入 / 导出 ====================
 
-    void BtnExport_Click(object sender, RoutedEventArgs e)
+    async void BtnExport_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new Microsoft.Win32.SaveFileDialog
         {
@@ -303,13 +348,13 @@ public partial class AccountsView : UserControl, IRefreshable
         };
         if (dlg.ShowDialog() != true) return;
 
-        var bytes = Api.GetBytes("/api/accounts/export.xlsx");
+        var bytes = await Task.Run(() => Api.GetBytes("/api/accounts/export.xlsx"));
         if (bytes.Length == 0) { Msg("导出失败（后端无响应）"); return; }
-        File.WriteAllBytes(dlg.FileName, bytes);
+        await Task.Run(() => File.WriteAllBytes(dlg.FileName, bytes));
         Msg("已导出：" + Path.GetFileName(dlg.FileName));
     }
 
-    void BtnImport_Click(object sender, RoutedEventArgs e)
+    async void BtnImport_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
@@ -322,8 +367,8 @@ public partial class AccountsView : UserControl, IRefreshable
         try { raw = File.ReadAllBytes(dlg.FileName); }
         catch (Exception ex) { Msg("读取文件失败：" + ex.Message); return; }
 
-        string preview = Api.PostJson("/api/accounts/import.preview",
-            new { data = "data:application/octet-stream;base64," + Convert.ToBase64String(raw) });
+        string preview = await Task.Run(() => Api.PostJson("/api/accounts/import.preview",
+            new { data = "data:application/octet-stream;base64," + Convert.ToBase64String(raw) }));
         if (!Api.OkOf(preview))
         {
             Msg(Api.MessageOf(preview) is { Length: > 0 } pm ? pm : "解析失败");
@@ -353,7 +398,7 @@ public partial class AccountsView : UserControl, IRefreshable
         if (confirm != MessageBoxResult.OK) return;
 
         string body = "{\"mode\":\"append\",\"accounts\":" + accountsJson + "}";
-        var resp = Api.Post("/api/accounts/import.commit", body);
+        var resp = await Task.Run(() => Api.Post("/api/accounts/import.commit", body));
         Msg(Api.MessageOf(resp) is { Length: > 0 } cm ? cm : "已导入");
         LoadGroups();
         LoadAccounts();

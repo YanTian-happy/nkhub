@@ -54,7 +54,7 @@ public partial class BoxView : UserControl, IRefreshable
 
     public void OnShown()
     {
-        Api.Probe();
+        _ = Api.ProbeAsync();
         // 无头验收：--view=catalog 直接进某个子工具
         if (AppArgs.Current.View is { Length: > 0 } key &&
             Tools.FirstOrDefault(t => t.Key == key) is { } card)

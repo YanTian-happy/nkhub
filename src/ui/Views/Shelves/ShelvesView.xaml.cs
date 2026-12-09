@@ -23,17 +23,27 @@ public partial class ShelvesView : UserControl, IRefreshable
         Loaded += (_, _) => Load();
     }
 
-    public void OnShown()
-    {
-        Api.Probe();
-        Load();
-    }
+    public void OnShown() => Load();
 
-    void Load()
+    // 加载代际：搜索/切段/刷新会反复触发，只认最后一次结果，
+    // 避免后台旧请求晚回来覆盖新数据。
+    int _loadGen;
+
+    void Load() => _ = LoadAsync();
+
+    async Task LoadAsync()
     {
         if (SfList == null) return;   // InitializeComponent 期间 IsChecked 会先触发一次
-        if (!Api.Probe()) { SfHint.Text = "后端未连接"; return; }
-        var json = Api.Get("/api/shelves?q=" + Uri.EscapeDataString(SfQ.Text.Trim()));
+        int gen = ++_loadGen;
+        if (!await Api.ProbeAsync()) { SfHint.Text = "后端未连接"; return; }
+
+        // 同步 HTTP 挪到线程池，否则切到这一页时会把入场动画一起卡住
+        string q = SfQ.Text.Trim();
+        string json;
+        try { json = await Task.Run(() => Api.Get("/api/shelves?q=" + Uri.EscapeDataString(q))); }
+        catch (Exception ex) { Diag.Warn("货架取数失败: " + ex.Message); return; }
+        if (gen != _loadGen) return;
+
         var lines = new List<ShelfLine>();
 
         try
@@ -135,6 +145,8 @@ public partial class ShelvesView : UserControl, IRefreshable
             SfHint.Text = "解析失败：" + ex.Message;
         }
 
+        if (gen != _loadGen) return;   // 解析期间又发起了新加载，别用旧结果覆盖
+
         _all = lines;
         SfList.ItemsSource = null;
         SfList.ItemsSource = _all;
@@ -172,14 +184,14 @@ public partial class ShelvesView : UserControl, IRefreshable
 
     void Refresh_Click(object sender, RoutedEventArgs e) => Load();
 
-    void DeleteShelf_Click(object sender, RoutedEventArgs e)
+    async void DeleteShelf_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement fe || fe.Tag is not ShelfLine line) return;
         if (MessageBox.Show(Window.GetWindow(this)!,
                 $"删除这个摊位（{line.Where}）的货架记录？\n\n坐标相同的商品会一起删掉。", "确认",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
 
-        var resp = Api.PostJson("/api/shelves/delete", new { coord = line.Coord });
+        var resp = await Task.Run(() => Api.PostJson("/api/shelves/delete", new { coord = line.Coord }));
         Msg(Api.MessageOf(resp) is { Length: > 0 } m ? m : "已删除");
         Load();
     }

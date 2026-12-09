@@ -123,7 +123,7 @@
                         </StackPanel>
 
                         <!-- 表头 -->
-                        <Border Grid.Row="2" Background="#18181B" BorderBrush="{StaticResource NkLineBrush}"
+                        <Border Grid.Row="2" Background="{StaticResource ThBrush}" BorderBrush="{StaticResource NkLineBrush}"
                                 BorderThickness="0,1,0,1" Height="36" CornerRadius="8" Padding="8,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
