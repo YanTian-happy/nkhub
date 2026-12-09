@@ -11,10 +11,6 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="使用前风险确认" FontSize="17" FontWeight="Black"
                                        FontFamily="{StaticResource DisplayFont}"/>
-                            <TextBlock Text="修改游戏客户端内容存在账号和客户端损坏风险，请在继续前阅读并确认"
-                                       FontSize="11" FontFamily="{StaticResource MonoFont}"
-                                       Foreground="{StaticResource Text3Brush}" Margin="10,0,0,0"
-                                       VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
 
@@ -96,7 +92,7 @@
                     <Grid Margin="0,0,0,8">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="全秒开关" FontSize="17" FontWeight="Black" FontFamily="{StaticResource DisplayFont}"/>
-                            <TextBlock Text="改完立刻生效；关游戏自动恢复" FontSize="11" FontFamily="{StaticResource MonoFont}"
+                            <TextBlock Text="改完立刻生效" FontSize="11" FontFamily="{StaticResource MonoFont}"
                                        Foreground="{StaticResource Text3Brush}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                         <Button Content="刷新状态" Style="{StaticResource MiniButton}" HorizontalAlignment="Right"
@@ -140,7 +136,7 @@
                     <Border Background="#1FF87171" BorderBrush="{StaticResource BadBrush}" BorderThickness="1"
                             Padding="12,8" Margin="0,10,0,0">
                         <TextBlock FontSize="12" TextWrapping="Wrap"
-                                   Text="⚠ 全秒是明显异常速率，服务端可能检测；请只在小号上使用，风险自负。"/>
+                                   Text="⚠ 只在小号上使用，风险自负。"/>
                     </Border>
                 </StackPanel>
             </Border>
