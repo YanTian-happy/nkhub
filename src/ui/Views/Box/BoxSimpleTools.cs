@@ -31,8 +31,22 @@ public sealed class PhrasesTool : UserControl, BoxTool
             Height = 34,
         };
         _input.KeyDown += (_, e) => { if (e.Key == Key.Enter) Add(); };
-        Grid.SetColumn(_input, 0);
-        top.Children.Add(_input);
+        // 输入框原来是一片空白，没有任何提示；加一层占位文字，有内容就收起
+        var inputWrap = new Grid();
+        var inputHint = new TextBlock
+        {
+            Text = "输入要存的句子，回车添加",
+            FontSize = 12,
+            Foreground = (Brush)Application.Current.FindResource("Text3Brush"),
+            Margin = new Thickness(10, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false,
+        };
+        _input.TextChanged += (_, _) => inputHint.Visibility = _input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        inputWrap.Children.Add(_input);
+        inputWrap.Children.Add(inputHint);
+        Grid.SetColumn(inputWrap, 0);
+        top.Children.Add(inputWrap);
 
         var add = new Button
         {
@@ -231,6 +245,16 @@ public sealed class VillageTool : UserControl, BoxTool
 
         _zones.Orientation = Orientation.Horizontal;
         _zones.Margin = new Thickness(0, 0, 0, 8);
+        // 一排 nkg1…nkg12 原来没有任何标签，看不出是区服
+        var zoneRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        zoneRow.Children.Add(new TextBlock
+        {
+            Text = "区服",
+            FontSize = 12,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0),
+        });
+        zoneRow.Children.Add(_zones);
 
         var header = BuildRow(new[] { "排名", "村庄", "世界", "坐标", "贡献值" }, null, true);
 
@@ -245,11 +269,11 @@ public sealed class VillageTool : UserControl, BoxTool
         });
 
         Grid.SetRow(top, 0);
-        Grid.SetRow(_zones, 1);
+        Grid.SetRow(zoneRow, 1);
         Grid.SetRow(header, 2);
         Grid.SetRow(scroll, 3);
         root.Children.Add(top);
-        root.Children.Add(_zones);
+        root.Children.Add(zoneRow);
         root.Children.Add(header);
         root.Children.Add(scroll);
         Content = root;

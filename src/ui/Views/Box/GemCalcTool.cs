@@ -75,20 +75,14 @@ public sealed class GemCalcTool : UserControl, BoxTool
             stats.Children.Add(border);
         }
 
-        // 工具条
+        // 工具条。页头已经写着「宝石点数计算」，这里不再重复一个面板标题
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
-        bar.Children.Add(new TextBlock
-        {
-            Text = "宝石点数面板", FontSize = 17, FontWeight = FontWeights.Black,
-            FontFamily = (FontFamily)Application.Current.FindResource("DisplayFont"),
-            VerticalAlignment = VerticalAlignment.Center,
-        });
         bar.Children.Add(new TextBlock
         {
             Text = "行 = 装备孔位，列 = 宝石，填该孔位宝石提供的点数",
             FontSize = 11, FontFamily = (FontFamily)Application.Current.FindResource("MonoFont"),
             Foreground = (Brush)Application.Current.FindResource("Text3Brush"),
-            Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
         });
         var spacer = new Border { Width = 20 };
         bar.Children.Add(spacer);
