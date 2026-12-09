@@ -43,7 +43,8 @@ public sealed class GemInlayTool : UserControl, BoxTool
     int _swallow = -1;
 
     readonly TextBlock _stProdTotal = Num("0"), _stTop = Num("-"), _stBest = Num("-"), _stAvail = Num("0/3");
-    readonly StackPanel _prodRows = new(), _swallowBtns = new(), _matCards = new(), _result = new();
+    readonly StackPanel _prodRows = new(), _swallowBtns = new(), _result = new();
+    readonly Grid _matCards = new();   // 垫子卡等宽排布，列宽在 RenderMats 里按数量重建
     readonly List<string> _attrNames = new();
 
     // 属性选择器（全局宝石选择器：分组 + 高亮色）
@@ -118,10 +119,9 @@ public sealed class GemInlayTool : UserControl, BoxTool
             RenderAll();
         }, 6));
         var matBox = (StackPanel)matPanel;
-        var matRow = new ScrollViewer { Style = (Style)Application.Current.FindResource("NkScrollViewer"), HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
-        matRow.Content = _matCards;
-        _matCards.Orientation = Orientation.Horizontal;
-        matBox.Children.Add(matRow);
+        // 原来这里是横向 ScrollViewer + 定宽 StackPanel：三张 300 宽的卡加起来超过视口，
+        // 第三张被裁掉一半，还没有任何提示。改成等宽三列，跟着窗口缩放。
+        matBox.Children.Add(_matCards);
         matBox.Children.Add(new TextBlock
         {
             Text = "可顶掉（必吞） / 概率偏低 / 不可顶掉 · 点击垫子标题可切换「吞并目标」",
@@ -355,12 +355,19 @@ public sealed class GemInlayTool : UserControl, BoxTool
         for (int k = 0; k < 3; k++) _prodRows.Children.Add(AttrRow(_prod, k));
     }
 
-    FrameworkElement AttrRow(GiGem gem, int k)
+    /// <summary>
+    /// 属性行。stretch = true 时属性按钮吃满剩余宽度（垫子卡等宽布局用，卡片随窗口变窄也不裁切）；
+    /// 成品行保持固定 210，避免在整行宽度里把按钮拉成一条长条。
+    /// </summary>
+    FrameworkElement AttrRow(GiGem gem, int k, bool stretch = false)
     {
         var grid = new Grid { Margin = new Thickness(0, 0, 0, 4), Height = 32 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(72) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = stretch ? new GridLength(1, GridUnitType.Star) : new GridLength(210),
+        });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(62) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var lab = new TextBlock
@@ -378,8 +385,10 @@ public sealed class GemInlayTool : UserControl, BoxTool
         {
             Content = attr.Name.Length > 0 ? attr.Name : "选择属性",
             Style = (Style)Application.Current.FindResource("MiniButton"),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Width = 210,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(10, 0, 10, 0),
+            Margin = new Thickness(0, 0, 6, 0),
         };
         if (attr.Name.Length == 0) pick.Opacity = 0.75;
         var attrBrush = GemHighlight.BrushOf(attr.Name);
@@ -461,8 +470,18 @@ public sealed class GemInlayTool : UserControl, BoxTool
 
     void RenderMats()
     {
+        // 垫子卡放进等宽列：卡片跟着窗口伸缩，不再固定 300 宽把第三张挤出视口
         _matCards.Children.Clear();
-        for (int i = 0; i < _mats.Count; i++) _matCards.Children.Add(MatCard(_mats[i], i));
+        _matCards.ColumnDefinitions.Clear();
+        int cols = Math.Max(3, _mats.Count);
+        for (int i = 0; i < cols; i++)
+            _matCards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (int i = 0; i < _mats.Count; i++)
+        {
+            var card = MatCard(_mats[i], i);
+            Grid.SetColumn(card, i);
+            _matCards.Children.Add(card);
+        }
     }
 
     FrameworkElement MatCard(GiGem gem, int idx)
@@ -472,7 +491,7 @@ public sealed class GemInlayTool : UserControl, BoxTool
         Brush brush = !v.CanTake ? Theme.Brush("NkText3Brush")
             : v.Percent >= 60 ? Theme.Brush("NkOkBrush") : Theme.Brush("NkWarnBrush");
 
-        var box = new StackPanel { Width = 300, Margin = new Thickness(0, 0, 10, 0) };
+        var box = new StackPanel { Margin = new Thickness(0) };
         var head = new Grid { Margin = new Thickness(0, 0, 0, 6), Cursor = Cursors.Hand };
         head.Children.Add(new TextBlock { Text = "垫子 " + (idx + 1), FontSize = 13, FontWeight = FontWeights.Bold });
         head.Children.Add(new TextBlock
@@ -490,7 +509,7 @@ public sealed class GemInlayTool : UserControl, BoxTool
         };
         box.Children.Add(head);
 
-        for (int k = 0; k < 3; k++) box.Children.Add(AttrRow(gem, k));
+        for (int k = 0; k < 3; k++) box.Children.Add(AttrRow(gem, k, stretch: true));
 
         var prob = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
         var top = new StackPanel { Orientation = Orientation.Horizontal };
@@ -508,17 +527,17 @@ public sealed class GemInlayTool : UserControl, BoxTool
         });
         prob.Children.Add(top);
 
-        var track = new Border
+        var track = new Grid
         {
             Height = 6, Background = Theme.Brush("NkBarTrack"), Margin = new Thickness(0, 4, 0, 4),
         };
-        track.Child = new Border
-        {
-            Height = 6,
-            Width = v.CanTake ? Math.Max(2, 260.0 * v.Percent / 100) : 0,
-            Background = brush,
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
+        // 进度条按比例分列，宽度跟着卡片走（原来写死 260，卡片一窄就溢出）
+        double pct = v.CanTake ? Math.Max(0, Math.Min(100, v.Percent)) : 0;
+        track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(pct, GridUnitType.Star) });
+        track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100 - pct, GridUnitType.Star) });
+        var fillBar = new Border { Height = 6, Background = brush, HorizontalAlignment = HorizontalAlignment.Stretch };
+        Grid.SetColumn(fillBar, 0);
+        track.Children.Add(fillBar);
         prob.Children.Add(track);
         prob.Children.Add(new TextBlock
         {
@@ -532,6 +551,7 @@ public sealed class GemInlayTool : UserControl, BoxTool
             BorderBrush = chosen ? Theme.Brush("NkBadBrush") : Theme.Brush("NkSep2"),
             BorderThickness = new Thickness(chosen ? 2 : 1),
             Padding = new Thickness(12, 10, 12, 10),
+            Margin = new Thickness(0, 0, idx == _mats.Count - 1 ? 0 : 10, 0),
             Background = (Brush)Application.Current.FindResource("NkCardBrush"),
             Child = box,
         };
