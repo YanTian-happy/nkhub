@@ -144,6 +144,9 @@ public partial class AccountsView : UserControl, IRefreshable
         AccList.ItemsSource = null;
         AccList.ItemsSource = _all;
         AccEmpty.Visibility = _all.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        // 一条账号都没有时，说「没有匹配」会误导——那时要告诉用户怎么加
+        bool filtered = AccQ.Text.Trim().Length > 0 || _group != "all";
+        AccEmpty.Text = filtered ? "没有匹配的账号" : "还没有账号 · 进「编辑模式」点「＋ 添加账号」";
         AccHint.Text = _editMode ? "编辑模式：可改可删" : "点击「登录账号」或「密码」一键复制";
     }
 

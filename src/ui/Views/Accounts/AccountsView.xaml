@@ -217,7 +217,7 @@
                         <Button Content="✕" Style="{StaticResource InlineClearButton}"
                                 HorizontalAlignment="Right" Click="BtnGroupsClose_Click"/>
                     </Grid>
-                    <TextBlock Text="改名会把这组账号一起迁到新组；删除可选是否连账号一起删。"
+                    <TextBlock Text="改名会把整组账号一起迁到新组"
                                FontSize="11" FontFamily="{StaticResource MonoFont}"
                                Foreground="{StaticResource Text3Brush}" Margin="0,6,0,10"/>
                     <ScrollViewer Style="{StaticResource NkScrollViewer}" MaxHeight="380" VerticalScrollBarVisibility="Auto">
