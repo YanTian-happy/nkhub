@@ -50,8 +50,6 @@
                          交给全局 NkCheckBox 样式（NkTextBrush + 橙色勾选框） -->
                     <CheckBox x:Name="ChkAuto" Content="开机自动抓包"
                               FontSize="13" IsChecked="True" Checked="ChkAuto_Changed" Unchecked="ChkAuto_Changed"/>
-                    <TextBlock Text="启动时自动抓包并写入本页" FontSize="11"
-                               Foreground="{StaticResource Text3Brush}" Margin="0,6,0,0"/>
                 </StackPanel>
             </Border>
         </Grid>
@@ -66,9 +64,6 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="搜索箱子内容" FontSize="17" FontWeight="Black"
                                        Foreground="{StaticResource InkBrush}" FontFamily="{StaticResource DisplayFont}" VerticalAlignment="Center"/>
-                            <TextBlock Text="物品名、宝石名或附魔名都行，结果显示所在箱子" FontSize="11"
-                                       Foreground="{StaticResource Text3Brush}" Margin="10,0,0,0"
-                                       VerticalAlignment="Center"/>
                         </StackPanel>
                         <Button x:Name="BtnClearSearch" Content="清空" Style="{StaticResource MiniButton}"
                                 HorizontalAlignment="Right" Visibility="Collapsed" Click="BtnClearSearch_Click"/>
@@ -81,7 +76,7 @@
                         <TextBlock x:Name="SearchHint" IsHitTestVisible="False" Margin="11,0,0,0"
                                    VerticalAlignment="Center" FontSize="12"
                                    Foreground="{StaticResource Text3Brush}"
-                                   Text="例如：司机 / 锋矢5 / 坚固Ⅲ（回车搜索，结果显示在下方「检索结果」）"/>
+                                   Text="例如：司机 / 锋矢5 / 坚固Ⅲ"/>
                     </Grid>
                 </Border>
             </StackPanel>
@@ -102,9 +97,9 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock x:Name="ChestTitle" Text="全仓物品聚合" FontSize="17" FontWeight="Black" FontFamily="{StaticResource DisplayFont}"
                                        Foreground="{StaticResource GoldBrush}"/>
-                            <TextBlock x:Name="ChestSub" Text="卡片视图 · 点击查看该物品所在箱子" FontSize="11" FontFamily="{StaticResource MonoFont}"
+                            <TextBlock x:Name="ChestSub" FontSize="11" FontFamily="{StaticResource MonoFont}"
                                        Foreground="{StaticResource Text3Brush}" Margin="10,0,0,0"
-                                       VerticalAlignment="Center"/>
+                                       VerticalAlignment="Center" Visibility="Collapsed"/>
                         </StackPanel>
                         <Border HorizontalAlignment="Right" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">

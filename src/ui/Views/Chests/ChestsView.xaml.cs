@@ -307,7 +307,7 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
         AggFooter.Visibility = Visibility.Visible;
         AggNote.Text = "正在加载聚合…";
         BtnShowAll.Visibility = Visibility.Collapsed;
-        if (_view == "agg") ChestSub.Text = "正在加载聚合…";
+        // 页脚已经写着「正在加载聚合…」，页头不再重复一句
 
         _ = LoadAggAsync(gen, cts);
     }
@@ -348,29 +348,43 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
         }
     }
 
+    /// <summary>箱子没有标签时显示的占位名，页面各处统一用这一份，避免出现「当前： @ 1,2,3」。</summary>
+    static string ChestLabel(ChestCard c) => c.Label.Length > 0 ? c.Label : "（无标签）";
+
+    /// <summary>
+    /// 页头副标题：只有真的有话说时才显示。
+    /// 以前各处直接写 ChestSub.Text = ""，TextBlock 虽然没字，外层 Margin 还留着 10px，
+    /// 标题右边会多一道空缝；统一走这里，空串就整体收起。
+    /// </summary>
+    void SetSub(string? text)
+    {
+        ChestSub.Text = text ?? "";
+        ChestSub.Visibility = string.IsNullOrEmpty(ChestSub.Text) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     void UpdateAggFooter()
     {
         if (_aggAll.Count == 0)
         {
             AggFooter.Visibility = Visibility.Collapsed;
-            if (_view == "agg") ChestSub.Text = "这个仓库还没有物品记录";
+            if (_view == "agg") SetSub("这个仓库还没有物品记录");
             return;
         }
 
         AggFooter.Visibility = Visibility.Visible;
+        // 「共 N 种 · 显示前 M 种」只在页脚说一次，页头不再重复
+        if (_view == "agg") SetSub("");
         bool limited = !_showAllAgg && _aggAll.Count > AggFirstPage && _aggItems.Count >= AggFirstPage;
         if (limited)
         {
             AggNote.Text = $"共 {_aggAll.Count} 种 · 显示前 {AggFirstPage} 种";
             BtnShowAll.Content = $"显示全部 {_aggAll.Count} 种";
             BtnShowAll.Visibility = Visibility.Visible;
-            if (_view == "agg") ChestSub.Text = $"共 {_aggAll.Count} 种 · 已显示前 {AggFirstPage} 种";
         }
         else
         {
             AggNote.Text = $"共 {_aggAll.Count} 种";
             BtnShowAll.Visibility = Visibility.Collapsed;
-            if (_view == "agg") ChestSub.Text = "卡片视图 · 点击查看该物品所在箱子";
         }
     }
 
@@ -432,8 +446,9 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
         if (_cur == null) return;
         int gen = ++_itemsGen;
         var cur = _cur;
-        ChEditName.Text = (cur.Label.Length > 0 ? cur.Label : "（无标签）") + " @ " + cur.Coord;
-        ChestSub.Text = "当前：" + cur.Label + " @ " + cur.Coord;
+        ChEditName.Text = ChestLabel(cur) + " @ " + cur.Coord;
+        // 选到箱子之后页头就不用再提示「左侧选择箱子」了（启动时 SetView 早于选箱）
+        if (_view == "one") SetSub("");
 
         string json;
         try { json = await Task.Run(() => Api.Get($"/api/chest/items?coord={Uri.EscapeDataString(cur.Coord)}")); }
@@ -610,7 +625,8 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
         SearchEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         SearchEmpty.Text = $"没有匹配「{kw}」的物品";
         ChestTitle.Text = "检索结果";
-        ChestSub.Text = rows.Count > 0 ? $"共 {rows.Count} 条 · 点条目跳到所在箱子" : "在上方搜索框输入物品 / 宝石 / 附魔名";
+        // 空态的引导语只在 SearchEmpty 里说一次，页头不再重复
+        SetSub(rows.Count > 0 ? $"共 {rows.Count} 条 · 点条目跳到所在箱子" : "");
     }
 
     // ==================== 视图切换 ====================
@@ -633,14 +649,15 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
         if (agg)
         {
             ChestTitle.Text = "全仓物品聚合";
-            ChestSub.Text = "卡片视图 · 点击查看该物品所在箱子";
-            // 数据没变就直接复用已建好的卡片，别再重建 400 张
+            // 卡片自带 ToolTip 说明点击行为，页头不再重复一句
             if (_aggDirty || _aggItems.Count == 0) LoadAgg();
+            else SetSub("");
         }
         else if (one)
         {
             ChestTitle.Text = "单箱视图";
-            ChestSub.Text = _cur != null ? "当前：" + _cur.Label + " @ " + _cur.Coord : "左侧选择箱子";
+            // 箱子名 / 坐标已经在下面工具栏里紧挨「删除此箱」，页头不再写第二遍
+            SetSub(_cur != null ? "" : "左侧选择箱子");
             LoadItems();
         }
     }
@@ -736,6 +753,8 @@ public partial class ChestsView : UserControl, IRefreshable, IShellPage, IEditab
             : Api.PostJson("/api/chest/delete-batch", new { coords = list });
         Msg(Api.MessageOf(json) is { Length: > 0 } m ? m : "已删除");
         _cur = null;
+        ChEditName.Text = "未选择箱子";
+        if (_view == "one") SetSub("左侧选择箱子");
         LoadAll();
     }
 
