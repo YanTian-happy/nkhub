@@ -620,6 +620,13 @@ namespace NkHub
             app.InitializeComponent();
             app.ShutdownMode = System.Windows.ShutdownMode.OnMainWindowClose;
 
+            // 主题要在建主窗口之前定好：浅色档得先把调色板字典换掉，
+            // 否则窗口会用深色画刷创建出来（见 Core\Theme.cs）
+            NkHubNative.Theme.Load();
+            // --theme=light|dark：本次启动强制配色（截图验收 / 临时看浅色用），不写回设置
+            if (!string.IsNullOrEmpty(NkHubNative.AppArgs.Current.Theme))
+                NkHubNative.Theme.ForceForStartup(NkHubNative.AppArgs.Current.Theme!);
+
             SplashForm.Status(88, "加载界面…");
             var win = new NkHubNative.MainWindow();
             SplashForm.Status(100, "完成");

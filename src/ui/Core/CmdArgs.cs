@@ -21,6 +21,12 @@ public sealed class CmdArgs
     /// <summary>--q=关键词 箱子页直接检索（截图/排查用）</summary>
     public string? Query { get; init; }
 
+    /// <summary>--theme=light|dark 本次启动强制用哪套配色（不影响已保存的设置，截图验收用）</summary>
+    public string? Theme { get; init; }
+
+    /// <summary>--switch-theme=light|dark 启动后延迟一段时间再**切换**主题（无头验收「切换 + 重建窗口」用）</summary>
+    public string? SwitchTheme { get; init; }
+
     public static CmdArgs Parse(string[] argv)
     {
         string? Get(string name) => argv
@@ -34,6 +40,8 @@ public sealed class CmdArgs
             View = Get("view"),
             Coord = Get("coord"),
             Query = Get("q"),
+            Theme = Get("theme"),
+            SwitchTheme = Get("switch-theme"),
             Mock = argv.Any(a => a.Equals("--mock", StringComparison.OrdinalIgnoreCase)),
         };
     }

@@ -1,53 +1,10 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- ============ 基础设计令牌（中性黑灰暗色） ============
-         深空底 #1C1C1C / 卡片 #2A2A2A / 边框 #3F3F46 / 橙 #F59E0B + 蓝 #3B82F6。
-         页面里的旧键名（InkBrush / PaperBrush 系）全部保留，值换成中性暗色。 -->
-
-    <Color x:Key="InkColor">#E4E4E7</Color>
-    <Color x:Key="MuteColor">#A1A1AA</Color>
-    <Color x:Key="AccentRedColor">#F59E0B</Color>
-    <Color x:Key="RuleColor">#3F3F46</Color>
-    <Color x:Key="Rule2Color">#27272A</Color>
-    <Color x:Key="PaperColor">#1C1C1C</Color>
-    <Color x:Key="FaintColor">#2A2A2A</Color>
-
-    <SolidColorBrush x:Key="InkBrush" Color="{StaticResource InkColor}"/>
-    <SolidColorBrush x:Key="Ink2Brush" Color="#D4D4D8"/>
-    <SolidColorBrush x:Key="Ink3Brush" Color="{StaticResource MuteColor}"/>
-    <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentRedColor}"/>
-    <SolidColorBrush x:Key="Accent2Brush" Color="{StaticResource AccentRedColor}"/>
-    <SolidColorBrush x:Key="OkBrush" Color="#34D399"/>
-    <SolidColorBrush x:Key="BadBrush" Color="#F87171"/>
-    <SolidColorBrush x:Key="InfoBrush" Color="#3B82F6"/>
-    <SolidColorBrush x:Key="BodyBrush" Color="{StaticResource PaperColor}"/>
-    <SolidColorBrush x:Key="LineBrush" Color="{StaticResource RuleColor}"/>
-    <SolidColorBrush x:Key="Line2Brush" Color="{StaticResource Rule2Color}"/>
-    <SolidColorBrush x:Key="RuleBrush" Color="{StaticResource RuleColor}"/>
-    <SolidColorBrush x:Key="Rule2Brush" Color="{StaticResource Rule2Color}"/>
-
-    <!-- 兼容旧页面的别名：中性黑灰下 = 深底 / 卡片底 / 半透明霓虹 -->
-    <SolidColorBrush x:Key="DeskBrush" Color="{StaticResource PaperColor}"/>
-    <SolidColorBrush x:Key="SheetBrush" Color="{StaticResource FaintColor}"/>
-    <SolidColorBrush x:Key="Sheet2Brush" Color="{StaticResource FaintColor}"/>
-    <SolidColorBrush x:Key="Sheet3Brush" Color="{StaticResource FaintColor}"/>
-    <SolidColorBrush x:Key="AccentFillDim" Color="#26F59E0B"/>
-    <SolidColorBrush x:Key="HeaderBrush" Color="#18181B"/>
-    <SolidColorBrush x:Key="CardBgBrush" Color="{StaticResource FaintColor}"/>
-    <SolidColorBrush x:Key="StatBgBrush" Color="{StaticResource FaintColor}"/>
-    <SolidColorBrush x:Key="BtnBrush" Color="{StaticResource FaintColor}"/>
-    <SolidColorBrush x:Key="NavOnBrush" Color="#18181B"/>
-    <SolidColorBrush x:Key="ListItemBrush" Color="{StaticResource FaintColor}"/>
-    <SolidColorBrush x:Key="ListItemOnBrush" Color="#27272A"/>
-    <SolidColorBrush x:Key="ThBrush" Color="#18181B"/>
-    <SolidColorBrush x:Key="GoldBrush" Color="{StaticResource InkColor}"/>
-    <SolidColorBrush x:Key="Gold2Brush" Color="{StaticResource MuteColor}"/>
-    <SolidColorBrush x:Key="Gold3Brush" Color="{StaticResource RuleColor}"/>
-    <SolidColorBrush x:Key="TextBrush" Color="{StaticResource InkColor}"/>
-    <SolidColorBrush x:Key="Text2Brush" Color="#D4D4D8"/>
-    <SolidColorBrush x:Key="Text3Brush" Color="{StaticResource MuteColor}"/>
-    <SolidColorBrush x:Key="Green1Brush" Color="#34D399"/>
+    <!-- ============ 颜色令牌已挪到调色板 ============
+         所有 Color / SolidColorBrush 定义在 Theme\Palette.Dark.xaml 与 Palette.Light.xaml，
+         那两份必须排在 App.xaml 的最前面合并，本文件与各页面只引用键名。
+         换主题 = 整份替换那个字典（见 Core\Theme.cs），不要在这里写死颜色。 -->
 
     <FontFamily x:Key="UiFont">Helvetica Neue, Arial, Microsoft YaHei UI, Microsoft YaHei</FontFamily>
     <FontFamily x:Key="MonoFont">Consolas, Cascadia Mono, Microsoft YaHei</FontFamily>
@@ -100,7 +57,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="bg" Background="Transparent" CornerRadius="0"
-                            BorderThickness="1" BorderBrush="#3F3F46">
+                            BorderThickness="1" BorderBrush="{StaticResource LineBrush}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                           TextElement.Foreground="{TemplateBinding Foreground}"
                                           Margin="{TemplateBinding Padding}"/>
@@ -128,14 +85,14 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="bg" Background="Transparent" CornerRadius="0"
-                            BorderThickness="1" BorderBrush="#3F3F46">
+                            BorderThickness="1" BorderBrush="{StaticResource LineBrush}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                           TextElement.Foreground="{TemplateBinding Foreground}"
                                           Margin="{TemplateBinding Padding}"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bg" Property="Background" Value="#0DFFFFFF"/>
+                            <Setter TargetName="bg" Property="Background" Value="{StaticResource NkHoverBrush}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -157,7 +114,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bg" Property="Background" Value="#5FF0FF"/>
+                            <Setter TargetName="bg" Property="Background" Value="{StaticResource NkPrimaryHover}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -217,18 +174,20 @@
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
                     <Border x:Name="bg" Background="Transparent" CornerRadius="0"
-                            BorderThickness="1" BorderBrush="#3F3F46" Padding="14,0">
+                            BorderThickness="1" BorderBrush="{StaticResource LineBrush}" Padding="14,0">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                           TextElement.Foreground="{TemplateBinding Foreground}"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bg" Property="Background" Value="#0DFFFFFF"/>
+                            <Setter TargetName="bg" Property="Background" Value="{StaticResource NkHoverBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="bg" Property="Background" Value="{StaticResource AccentBrush}"/>
-                            <Setter TargetName="bg" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
-                            <Setter Property="Foreground" Value="#062028"/>
+                            <!-- 选中态原来是实心橙（和主按钮一样重），视觉层级倒挂；
+                                 改成半透明橙底 + 橙字，和 Dark.xaml 的 NkSegButton 对齐 -->
+                            <Setter TargetName="bg" Property="Background" Value="#26F59E0B"/>
+                            <Setter TargetName="bg" Property="BorderBrush" Value="#80F59E0B"/>
+                            <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
                             <Setter Property="FontWeight" Value="SemiBold"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -238,7 +197,7 @@
     </Style>
 
     <Style x:Key="SearchBox" TargetType="TextBox">
-        <Setter Property="Background" Value="#202020"/>
+        <Setter Property="Background" Value="{StaticResource NkWellBrush}"/>
         <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
         <Setter Property="CaretBrush" Value="{StaticResource AccentBrush}"/>
         <Setter Property="SelectionBrush" Value="#5CF59E0B"/>

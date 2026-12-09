@@ -65,6 +65,9 @@ public partial class MainWindow
         if (!open) { PaletteOverlay.Visibility = Visibility.Collapsed; return; }
 
         PaletteOverlay.Visibility = Visibility.Visible;
+        // 弹层出场淡入 160ms；关闭不加动画——桌面用户点 ✕ 时期望"立刻没了"，
+        // 这点和 Web 的"关闭也要过渡"直觉相反。
+        Motion.FadeIn(PaletteOverlay, Motion.Overlay);
         PaletteInput.Text = "";
         PaletteInput.Focus();
         BuildPalette("");
@@ -144,6 +147,7 @@ public partial class MainWindow
 
         BuildMoreMenu();
         MoreOverlay.Visibility = Visibility.Visible;
+        Motion.FadeIn(MoreOverlay, Motion.Overlay);
     }
 
     void BuildMoreMenu()
@@ -261,8 +265,9 @@ public partial class MainWindow
             $"后端：{(Api.Online ? "已连接 127.0.0.1:" + Api.Port : "未连接")}\n" +
             $"实时通道：{(Sse.Connected ? "已连接" : "未连接")}\n" +
             $"数据目录：{DataDir}\n\n" +
-            "界面按 ui/src 的 0.30.2 源码逐一移植（方案 D 风格）；原生壳不依赖 WebView2。";
+            "界面按旧版 ui/src 源码逐一移植（方案 D 风格）；原生壳不依赖 WebView2。";
         InfoOverlay.Visibility = Visibility.Visible;
+        Motion.FadeIn(InfoOverlay, Motion.Overlay);
     }
 
     void InfoClose_Click(object sender, RoutedEventArgs e) => InfoOverlay.Visibility = Visibility.Collapsed;

@@ -16,14 +16,17 @@ public static class DarkTitleBar
     [DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
-    public static void Apply(Window window)
+    public static void Apply(Window window) => Apply(window, true);
+
+    /// <summary>dark=false 时把标题栏还原成浅色（浅色主题用）。</summary>
+    public static void Apply(Window window, bool dark)
     {
         try
         {
             IntPtr hwnd = new WindowInteropHelper(window).Handle;
             if (hwnd == IntPtr.Zero) return;
 
-            int on = 1;
+            int on = dark ? 1 : 0;
             if (DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref on, sizeof(int)) != 0)
                 DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkModeOld, ref on, sizeof(int));
         }

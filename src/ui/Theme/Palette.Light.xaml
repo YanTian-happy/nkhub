@@ -1,0 +1,151 @@
+﻿<!--
+    ============================================================================
+    Palette.Light.xaml 鈥?鐣岄潰閰嶈壊锛堟祬鑹叉。锛?    ============================================================================
+    涓?Palette.Dark.xaml 閿悕閫愪竴鎴愬锛屽彧鎹㈤鑹插€笺€傝鐭╄ Palette.Dark.xaml 椤堕儴娉ㄩ噴锛?      - 涓や釜鏂囦欢蹇呴』閿悕瀹屽叏涓€鑷达紝缂洪敭 = 娴呰壊涓嬨€屾壘涓嶅埌璧勬簮銆嶇洿鎺ュ穿銆?      - 寮鸿皟鑹插湪鐧藉簳涓婅鍘嬫殫涓€妗ｏ紙姗?#F59E0B 鈫?#D97706锛岃摑 #3B82F6 鈫?#2563EB锛夈€?      - 鎵€鏈夈€岀櫧鑹蹭綆閫忔槑銆嶇殑鍒嗛殧绾?hover 鍦ㄦ祬鑹叉。瑕佹崲鎴愩€岄粦鑹蹭綆閫忔槑銆嶏紝
+        鍚﹀垯鐧藉簳涓婂畬鍏ㄧ湅涓嶈锛堣繖鏄祬鑹蹭富棰樻渶瀹规槗婕忕殑涓€绫伙級銆?    ============================================================================
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ===================== 1. 棰滆壊浠ょ墝 ===================== -->
+
+    <Color x:Key="NkBgColor">#F4F4F6</Color>
+    <Color x:Key="NkCardColor">#FFFFFF</Color>
+    <Color x:Key="NkCard2Color">#EFEFF2</Color>
+    <Color x:Key="NkWellColor">#F7F7F9</Color>
+
+    <Color x:Key="NkLineColor">#D8D8DE</Color>
+    <Color x:Key="NkLine2Color">#E6E6EA</Color>
+
+    <Color x:Key="NkNeonColor">#D97706</Color>
+    <Color x:Key="NkVioletColor">#2563EB</Color>
+
+    <Color x:Key="NkTextColor">#16161A</Color>
+    <Color x:Key="NkText2Color">#4B4B53</Color>
+    <Color x:Key="NkText3Color">#85858F</Color>
+
+    <Color x:Key="NkOkColor">#0B8F62</Color>
+    <Color x:Key="NkWarnColor">#B45309</Color>
+    <Color x:Key="NkBadColor">#D0352B</Color>
+
+    <Color x:Key="InkColor">#16161A</Color>
+    <Color x:Key="MuteColor">#71717A</Color>
+    <Color x:Key="AccentRedColor">#D97706</Color>
+    <Color x:Key="RuleColor">#D8D8DE</Color>
+    <Color x:Key="Rule2Color">#E6E6EA</Color>
+    <Color x:Key="PaperColor">#F4F4F6</Color>
+    <Color x:Key="FaintColor">#FFFFFF</Color>
+
+    <!-- ===================== 2. Nk* 鐢诲埛 ===================== -->
+
+    <SolidColorBrush x:Key="NkBgBrush"        Color="{StaticResource NkBgColor}"/>
+    <SolidColorBrush x:Key="NkCardBrush"      Color="{StaticResource NkCardColor}"/>
+    <SolidColorBrush x:Key="NkCard2Brush"     Color="{StaticResource NkCard2Color}"/>
+    <SolidColorBrush x:Key="NkWellBrush"      Color="{StaticResource NkWellColor}"/>
+
+    <SolidColorBrush x:Key="NkLineBrush"      Color="{StaticResource NkLineColor}"/>
+    <SolidColorBrush x:Key="NkLine2Brush"     Color="{StaticResource NkLine2Color}"/>
+
+    <SolidColorBrush x:Key="NkNeonBrush"      Color="{StaticResource NkNeonColor}"/>
+    <SolidColorBrush x:Key="NkVioletBrush"    Color="{StaticResource NkVioletColor}"/>
+    <SolidColorBrush x:Key="NkOrangeBrush"    Color="#D97706"/>
+    <SolidColorBrush x:Key="NkBlueBrush"      Color="#2563EB"/>
+
+    <SolidColorBrush x:Key="NkNeonFillDim"    Color="#1FD97706"/>
+    <SolidColorBrush x:Key="NkNeonFillMid"    Color="#26D97706"/>
+    <SolidColorBrush x:Key="NkVioletFillDim"  Color="#142563EB"/>
+    <SolidColorBrush x:Key="NkVioletFillMid"  Color="#262563EB"/>
+    <SolidColorBrush x:Key="NkHoverBrush"     Color="#0F000000"/>
+    <SolidColorBrush x:Key="NkPressedBrush"   Color="#1A000000"/>
+
+    <SolidColorBrush x:Key="NkTextBrush"      Color="{StaticResource NkTextColor}"/>
+    <SolidColorBrush x:Key="NkText2Brush"     Color="{StaticResource NkText2Color}"/>
+    <SolidColorBrush x:Key="NkText3Brush"     Color="{StaticResource NkText3Color}"/>
+
+    <SolidColorBrush x:Key="NkOkBrush"        Color="{StaticResource NkOkColor}"/>
+    <SolidColorBrush x:Key="NkWarnBrush"      Color="{StaticResource NkWarnColor}"/>
+    <SolidColorBrush x:Key="NkBadBrush"       Color="{StaticResource NkBadColor}"/>
+
+    <LinearGradientBrush x:Key="NkNeonGradBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#7C3AED" Offset="0"/>
+        <GradientStop Color="#2563EB" Offset="1"/>
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="NkCardGradBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FFFFFF" Offset="0"/>
+        <GradientStop Color="#FFFFFF" Offset="1"/>
+    </LinearGradientBrush>
+
+    <!-- ===================== 3. 鏃ч〉闈㈢敾鍒?===================== -->
+
+    <SolidColorBrush x:Key="InkBrush" Color="{StaticResource InkColor}"/>
+    <SolidColorBrush x:Key="Ink2Brush" Color="#37373D"/>
+    <SolidColorBrush x:Key="Ink3Brush" Color="{StaticResource MuteColor}"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentRedColor}"/>
+    <SolidColorBrush x:Key="Accent2Brush" Color="{StaticResource AccentRedColor}"/>
+    <SolidColorBrush x:Key="OkBrush" Color="#0B8F62"/>
+    <SolidColorBrush x:Key="BadBrush" Color="#D0352B"/>
+    <SolidColorBrush x:Key="InfoBrush" Color="#2563EB"/>
+    <SolidColorBrush x:Key="BodyBrush" Color="{StaticResource PaperColor}"/>
+    <SolidColorBrush x:Key="LineBrush" Color="{StaticResource RuleColor}"/>
+    <SolidColorBrush x:Key="Line2Brush" Color="{StaticResource Rule2Color}"/>
+    <SolidColorBrush x:Key="RuleBrush" Color="{StaticResource RuleColor}"/>
+    <SolidColorBrush x:Key="Rule2Brush" Color="{StaticResource Rule2Color}"/>
+
+    <SolidColorBrush x:Key="DeskBrush" Color="{StaticResource PaperColor}"/>
+    <SolidColorBrush x:Key="SheetBrush" Color="{StaticResource FaintColor}"/>
+    <SolidColorBrush x:Key="Sheet2Brush" Color="{StaticResource FaintColor}"/>
+    <SolidColorBrush x:Key="Sheet3Brush" Color="{StaticResource FaintColor}"/>
+    <SolidColorBrush x:Key="AccentFillDim" Color="#1FD97706"/>
+    <SolidColorBrush x:Key="HeaderBrush" Color="#FBFBFC"/>
+    <SolidColorBrush x:Key="CardBgBrush" Color="{StaticResource FaintColor}"/>
+    <SolidColorBrush x:Key="StatBgBrush" Color="{StaticResource FaintColor}"/>
+    <SolidColorBrush x:Key="BtnBrush" Color="{StaticResource FaintColor}"/>
+    <SolidColorBrush x:Key="NavOnBrush" Color="#EFEFF2"/>
+    <SolidColorBrush x:Key="ListItemBrush" Color="{StaticResource FaintColor}"/>
+    <SolidColorBrush x:Key="ListItemOnBrush" Color="#EFEFF2"/>
+    <SolidColorBrush x:Key="ThBrush" Color="#F1F1F4"/>
+    <SolidColorBrush x:Key="GoldBrush" Color="{StaticResource InkColor}"/>
+    <SolidColorBrush x:Key="Gold2Brush" Color="{StaticResource MuteColor}"/>
+    <SolidColorBrush x:Key="Gold3Brush" Color="{StaticResource RuleColor}"/>
+    <SolidColorBrush x:Key="TextBrush" Color="{StaticResource InkColor}"/>
+    <SolidColorBrush x:Key="Text2Brush" Color="#37373D"/>
+    <SolidColorBrush x:Key="Text3Brush" Color="{StaticResource MuteColor}"/>
+    <SolidColorBrush x:Key="Green1Brush" Color="#0B8F62"/>
+
+    <!-- ===================== 4. 澹冲眰 ===================== -->
+
+    <SolidColorBrush x:Key="OvBg"     Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="OvCard"   Color="#EFEFF2"/>
+    <SolidColorBrush x:Key="OvLine"   Color="#E1E1E6"/>
+    <SolidColorBrush x:Key="OvOrange" Color="#D97706"/>
+    <SolidColorBrush x:Key="OvBlue"   Color="#2563EB"/>
+
+    <!-- ===================== 5. 璇箟缁嗚妭 ===================== -->
+
+    <SolidColorBrush x:Key="NkSep"        Color="#1A000000"/>
+    <SolidColorBrush x:Key="NkSep2"       Color="#22000000"/>
+    <SolidColorBrush x:Key="NkWellShade"  Color="#0A000000"/>
+    <SolidColorBrush x:Key="NkWellLine"   Color="#22000000"/>
+    <SolidColorBrush x:Key="NkRowAlt"     Color="#0A000000"/>
+    <SolidColorBrush x:Key="NkBarTrack"   Color="#E4E4E9"/>
+    <SolidColorBrush x:Key="NkEnchBg"     Color="#FDF4E1"/>
+    <SolidColorBrush x:Key="NkEnchLine"   Color="#D9B45C"/>
+    <SolidColorBrush x:Key="NkEnchText"   Color="#8A6410"/>
+    <SolidColorBrush x:Key="NkGemBg"      Color="#EAF0FE"/>
+    <SolidColorBrush x:Key="NkGemLine"    Color="#B9CCF2"/>
+    <SolidColorBrush x:Key="NkGemText"    Color="#1D4ED8"/>
+    <SolidColorBrush x:Key="NkGemName"    Color="#2A5BAE"/>
+    <SolidColorBrush x:Key="NkAiMeFill"   Color="#1A0E7490"/>
+    <SolidColorBrush x:Key="NkAiMeLine"   Color="#660E7490"/>
+    <SolidColorBrush x:Key="NkDangerText" Color="#B42318"/>
+
+    <SolidColorBrush x:Key="NkPrimaryHover" Color="#B45309"/>
+    <SolidColorBrush x:Key="NkThumb"      Color="#C2C2CA"/>
+    <SolidColorBrush x:Key="NkThumbHover" Color="#A6A6B0"/>
+    <SolidColorBrush x:Key="NkThumbDrag"  Color="#7C7C88"/>
+    <Color x:Key="NkSwitchOffBgColor">#D6D6DC</Color>
+    <Color x:Key="NkSwitchOffLineColor">#C2C2CA</Color>
+    <Color x:Key="NkSwitchOffThumbColor">#FFFFFF</Color>
+
+</ResourceDictionary>

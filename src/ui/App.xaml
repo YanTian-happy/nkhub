@@ -5,11 +5,23 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <!-- 白底「瑞士格栅」主题，现有 8 个页面依赖，勿动 -->
+                <!-- 设计令牌：字号/间距/圆角。必须排在最前，下面几个字典要用它 -->
+                <ResourceDictionary Source="Theme/Tokens.xaml"/>
+                <!-- 配色（深色档）。必须排在 Theme.xaml / Dark.xaml 之前：
+                     它们里面的样式用 StaticResource 找颜色键，字典加载时找不到会直接抛异常。
+                     运行时换主题 = 由 Core\Theme.cs 把这一项整份换成 Palette.Light.xaml。 -->
+                <ResourceDictionary Source="Theme/Palette.Dark.xaml"/>
+                <!-- 旧页面（InkBrush / Paper 系）的样式 -->
                 <ResourceDictionary Source="Theme/Theme.xaml"/>
-                <!-- 科技暗黑风主题，仅新模块使用；所有键 Nk 前缀，与上面零重名 -->
+                <!-- 新模块的 Nk* 样式与特效 -->
                 <ResourceDictionary Source="Theme/Dark.xaml"/>
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- 浅色档的调色板不参与合并，只作为「键 → 颜色」的数据表挂在这里：
+                 换主题时由 Core\Theme.cs 读出这些颜色、逐个改当前画刷的 Color。
+                 为什么不合并：资源字典一旦合并就把颜色钉进了样式，换不掉；
+                 而按这个相对路径在这里声明 Source，WPF 能在加载时正确解析（运行时 new 的字典没有基地址，会报找不到资源）。 -->
+            <ResourceDictionary x:Key="PaletteLight" Source="Theme/Palette.Light.xaml"/>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

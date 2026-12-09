@@ -25,6 +25,7 @@ public partial class MainWindow
     {
         MoreOverlay.Visibility = Visibility.Collapsed;
         GemHiOverlay.Visibility = Visibility.Visible;
+        Motion.FadeIn(GemHiOverlay, Motion.Overlay);
         BuildGemHiList();
     }
 
