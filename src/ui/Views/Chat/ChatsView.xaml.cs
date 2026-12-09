@@ -329,6 +329,26 @@ public partial class ChatsView : UserControl, IRefreshable
         LoadRadar();
     }
 
+    // ==================== 输入框占位提示 ====================
+    // 控制面板这三个框原来都是空白无提示，用户猜不出要填什么；
+    // 提示显隐跟历史搜索框同一套做法：有内容就收起来。
+
+    void InputHint_Update(TextBox box, TextBlock hint) =>
+        hint.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    void RadarInput_TextChanged(object sender, TextChangedEventArgs e) => InputHint_Update(RadarInput, RadarHint);
+    void RadarTopic_TextChanged(object sender, TextChangedEventArgs e) => InputHint_Update(RadarTopic, RadarTopicHint);
+    void BlkInput_TextChanged(object sender, TextChangedEventArgs e) => InputHint_Update(BlkInput, BlkHint);
+
+    /// <summary>规则输入框提示随「关键词 / 正则 / 玩家」切换，告诉用户这一栏该填什么。</summary>
+    void RadarKind_Checked(object sender, RoutedEventArgs e)
+    {
+        if (RadarHint == null) return;   // InitializeComponent 期间 RkKw 先触发，提示框还没建出来
+        RadarHint.Text = RkRe.IsChecked == true ? "输入正则"
+            : RkPlayer.IsChecked == true ? "输入玩家名" : "输入关键词";
+        InputHint_Update(RadarInput, RadarHint);
+    }
+
     void RadarAdd_Click(object sender, RoutedEventArgs e) => AddRadar();
 
     void RadarInput_KeyDown(object sender, KeyEventArgs e)

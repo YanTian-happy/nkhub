@@ -268,19 +268,25 @@
 
                                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                             <RadioButton x:Name="RkKw" Content="关键词" Style="{StaticResource SegButton}"
-                                                         GroupName="rkind" Tag="kw" IsChecked="True"/>
+                                                         GroupName="rkind" Tag="kw" IsChecked="True" Checked="RadarKind_Checked"/>
                                             <RadioButton x:Name="RkRe" Content="正则" Style="{StaticResource SegButton}"
-                                                         GroupName="rkind" Tag="re"/>
+                                                         GroupName="rkind" Tag="re" Checked="RadarKind_Checked"/>
                                             <RadioButton x:Name="RkPlayer" Content="玩家" Style="{StaticResource SegButton}"
-                                                         GroupName="rkind" Tag="player"/>
+                                                         GroupName="rkind" Tag="player" Checked="RadarKind_Checked"/>
                                         </StackPanel>
                                         <Grid Margin="0,6,0,0">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBox x:Name="RadarInput" Grid.Column="0" Style="{StaticResource SearchBox}"
-                                                     Height="32" KeyDown="RadarInput_KeyDown"/>
+                                            <Grid Grid.Column="0">
+                                                <TextBox x:Name="RadarInput" Style="{StaticResource SearchBox}"
+                                                         Height="32" KeyDown="RadarInput_KeyDown"
+                                                         TextChanged="RadarInput_TextChanged"/>
+                                                <TextBlock x:Name="RadarHint" Text="输入关键词" IsHitTestVisible="False"
+                                                           Margin="10,0,0,0" VerticalAlignment="Center" FontSize="12"
+                                                           Foreground="{StaticResource Text3Brush}"/>
+                                            </Grid>
                                             <Button Grid.Column="1" Content="加" Style="{StaticResource MiniButton}"
                                                     Margin="8,0,0,0" Click="RadarAdd_Click"/>
                                         </Grid>
@@ -313,9 +319,14 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBox x:Name="RadarTopic" Grid.Column="0" Style="{StaticResource SearchBox}"
-                                                     Height="30"/>
-                                            <Button Grid.Column="1" Content="存" Style="{StaticResource MiniButton}"
+                                            <Grid Grid.Column="0">
+                                                <TextBox x:Name="RadarTopic" Style="{StaticResource SearchBox}"
+                                                         Height="30" TextChanged="RadarTopic_TextChanged"/>
+                                                <TextBlock x:Name="RadarTopicHint" Text="雷达主题" IsHitTestVisible="False"
+                                                           Margin="10,0,0,0" VerticalAlignment="Center" FontSize="12"
+                                                           Foreground="{StaticResource Text3Brush}"/>
+                                            </Grid>
+                                            <Button Grid.Column="1" Content="保存主题" Style="{StaticResource MiniButton}"
                                                     Margin="8,0,0,0" Click="RadarTopicSave_Click"/>
                                         </Grid>
                                     </StackPanel>
@@ -340,8 +351,14 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBox x:Name="BlkInput" Grid.Column="0" Style="{StaticResource SearchBox}"
-                                                     Height="32" KeyDown="BlkInput_KeyDown"/>
+                                            <Grid Grid.Column="0">
+                                                <TextBox x:Name="BlkInput" Style="{StaticResource SearchBox}"
+                                                         Height="32" KeyDown="BlkInput_KeyDown"
+                                                         TextChanged="BlkInput_TextChanged"/>
+                                                <TextBlock x:Name="BlkHint" Text="要屏蔽的词" IsHitTestVisible="False"
+                                                           Margin="10,0,0,0" VerticalAlignment="Center" FontSize="12"
+                                                           Foreground="{StaticResource Text3Brush}"/>
+                                            </Grid>
                                             <Button Grid.Column="1" Content="添加" Style="{StaticResource MiniButton}"
                                                     Margin="8,0,0,0" Click="BlkAdd_Click"/>
                                         </Grid>
