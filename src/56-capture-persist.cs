@@ -262,17 +262,17 @@ namespace NkHub
 
             try
             {
+                // 2026-12-10：先试 Npcap（链路层，双向可靠），没有就回落原始套接字。
+                // 原始套接字现在会给每块本机网卡各开一个，避免「多网卡抓错网卡」导致的单向。
                 string localIp = LocalIpFor(FilterIp.Length > 0 ? FilterIp : "223.5.5.5");
-                _sock = new Socket(AddressFamily.InterNetwork, SocketType.Raw, ProtocolType.IP);
-                _sock.Bind(new IPEndPoint(IPAddress.Parse(localIp), 0));
-                _sock.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.HeaderIncluded, true);
-                // SIO_RCVALL
-                _sock.IOControl(unchecked((int)0x98000001), new byte[] { 1, 0, 0, 0 }, null);
-                _sock.ReceiveBufferSize = 8 * 1024 * 1024;
+                LocalIp = localIp;
+                if (!TryStartNpcap())
+                    StartRawSockets(localIp);
             }
             catch (Exception ex)
             {
                 Status = "启动失败: " + ex.Message;
+                CloseCaptureBackend();
                 return "启动失败（需要管理员权限）: " + ex.Message;
             }
 
@@ -302,6 +302,7 @@ namespace NkHub
             lock (Lock) { Cand.Clear(); _candId = 0; }
             lock (Flows) Flows.Clear();
             Packets = TcpFrames = Matched = Bytes = 0;
+            InFrames = OutFrames = InBytes = OutBytes = 0;
             StartedAt = DateTime.Now;
             Running = true;
             Status = "抓包中（" + (CaptureChest ? "箱子" : "") + (CaptureChat ? (CaptureChest ? "＋聊天" : "聊天") : "") + "）";
@@ -318,7 +319,11 @@ namespace NkHub
                         lock (Lock) snapshot = Streams.Values.ToList();
                         foreach (var sb in snapshot)
                         {
-                            lock (sb) { FlushStreamIfIdle(sb, false); }
+                            lock (sb)
+                            {
+                                FlushStreamIfIdle(sb, false);
+                                CheckPendingGap(sb);   // 2026-12-09：TCP 缺口等太久就强制跳过
+                            }
                         }
                     }
                     catch { Diag.Swallowed++; }
@@ -326,8 +331,12 @@ namespace NkHub
             }) { IsBackground = true, Name = "nk-flush" };
             _flushTh.Start();
 
-            _th = new Thread(Loop) { IsBackground = true, Name = "nk-capture" };
-            _th.Start();
+            if (Backend == "npcap")
+            {
+                _th = new Thread(NpcapLoop) { IsBackground = true, Name = "nk-capture" };
+                _th.Start();
+            }
+            // 原始套接字后端在 StartRawSockets 里已按网卡各自起好线程了
 
             return "已开始 · 输出 " + fp;
         }
@@ -336,7 +345,7 @@ namespace NkHub
         {
             if (!Running) return "未在运行";
             Running = false;
-            try { if (_sock != null) _sock.Close(); } catch { Diag.Swallowed++; }
+            try { CloseCaptureBackend(); } catch { Diag.Swallowed++; }
             // 先让写线程把队列排干，再关文件；不阻塞调用方太久
             try { Dump("# stop " + DateTime.Now); } catch { Diag.Swallowed++; }
             try { if (_dumpQ != null) _dumpQ.CompleteAdding(); } catch { Diag.Swallowed++; }
@@ -365,20 +374,37 @@ namespace NkHub
         static void DumpLoop(StreamWriter w, BlockingCollection<string> q)
         {
             int n = 0;
+            int lastFlush = Environment.TickCount;
             try
             {
                 while (true)
                 {
                     string line;
-                    if (!q.TryTake(out line, 500))
+                    if (!q.TryTake(out line, 300))
                     {
                         if (q.IsCompleted) break;
                         w.Flush();
+                        lastFlush = Environment.TickCount;
+                        continue;
+                    }
+                    // 2026-12-10：诊断打包前的「排空屏障」，见 FlushDump
+                    if (line == FlushMark)
+                    {
+                        w.Flush();
+                        lastFlush = Environment.TickCount;
+                        var ev = _flushBarrier;
+                        if (ev != null) { try { ev.Set(); } catch { Diag.Swallowed++; } }
                         continue;
                     }
                     w.WriteLine(line);
                     Interlocked.Increment(ref _dumpWritten);
-                    if (++n % 200 == 0) w.Flush();
+                    // 2026-12-10：行数 + 时间双驱动。原来只在满 200 行或队列空闲时 Flush，
+                    // 队列一直有货的时候磁盘上的日志会落后好几 KB（诊断包里的日志甚至是 0 字节）。
+                    if (++n % 200 == 0 || Environment.TickCount - lastFlush >= 1000)
+                    {
+                        w.Flush();
+                        lastFlush = Environment.TickCount;
+                    }
                 }
                 w.Flush();
             }
@@ -387,6 +413,43 @@ namespace NkHub
                 _dumpError = "日志写入失败，已自动关闭：" + ex.Message;
                 DiagLog(_dumpError);
             }
+        }
+
+        // ---- 2026-12-10：诊断打包前的排空屏障 ----
+        const string FlushMark = "\u0001NKFLUSH";
+        static volatile ManualResetEventSlim _flushBarrier;
+
+        /// <summary>
+        /// 把队列里积压的日志全部落盘（诊断打包、退出前调用）。
+        /// 以前直接读文件，日志还压在 StreamWriter 缓冲里 → 诊断包里的 capture_*.log 是 0 字节。
+        /// </summary>
+        public static bool FlushDump(int timeoutMs = 1500)
+        {
+            var q = _dumpQ;
+            var w = _dump;
+            if (q == null || w == null) return false;
+            var ev = new ManualResetEventSlim(false);
+            _flushBarrier = ev;
+            bool ok = false;
+            try
+            {
+                if (q.TryAdd(FlushMark)) ok = ev.Wait(timeoutMs);
+                if (!ok)
+                {
+                    // 队列满或写线程已退出：至少把已经进了 StreamWriter 缓冲的刷下去
+                    lock (_dumpLock)
+                    {
+                        try { w.Flush(); ok = true; } catch { Diag.Swallowed++; }
+                    }
+                }
+            }
+            catch { Diag.Swallowed++; }
+            finally
+            {
+                _flushBarrier = null;
+                try { ev.Dispose(); } catch { Diag.Swallowed++; }
+            }
+            return ok;
         }
 
         /// <summary>日志保留：最新一份永远保留，其余按数量/体积上限删最旧的</summary>
@@ -437,143 +500,149 @@ namespace NkHub
             catch { return "0.0.0.0"; }
         }
 
-        static void Loop()
+        /// <summary>
+        /// 处理一个 IPv4/TCP 帧。两个抓包后端共用同一套解析：
+        ///   · 原始套接字给的是裸 IP 包 → ip = 0
+        ///   · Npcap 给的是链路层帧 → ip = LinkIpOffset(...)（以太网/802.1Q/裸 IP/回环都能算）
+        /// 2026-12-10 从 Loop() 里抽出来，两种后端才不会各写一套解析（以前只有原始套接字一种）。
+        /// </summary>
+        static void ProcessPacket(byte[] buf, int ip, int n)
         {
-            var buf = new byte[65535];
-            while (Running)
+            Interlocked.Increment(ref Packets);
+            Interlocked.Add(ref Bytes, n);
+            if (n < ip + 20) return;
+
+            // v0.23.00：单帧解析异常不再打死接收线程（以前一个 IOException 就让它静默退出，
+            // Running 还是 true，界面一直显示「抓包中」却收不到东西）
+            try
             {
-                int n;
-                try { n = _sock.Receive(buf); }
-                catch { if (!Running) break; continue; }
+            if ((buf[ip] >> 4) != 4) return;                 // 只处理 IPv4
+            int ihl = (buf[ip] & 0x0F) * 4;
+            if (buf[ip + 9] != 6) return;                    // 只处理 TCP
+            string src = new IPAddress(new[] { buf[ip + 12], buf[ip + 13], buf[ip + 14], buf[ip + 15] }).ToString();
+            string dst = new IPAddress(new[] { buf[ip + 16], buf[ip + 17], buf[ip + 18], buf[ip + 19] }).ToString();
 
-                Packets++;
-                Bytes += n;
-                if (n < 20) continue;
+            if (!AllTraffic)
+            {
+                if (FilterIp.Length > 0 && src != FilterIp && dst != FilterIp) return;
+            }
 
-                // v0.23.00：单帧解析异常不再打死接收线程（以前一个 IOException 就让它静默退出，
-                // Running 还是 true，界面一直显示「抓包中」却收不到东西）
-                try
+            int tcp = ip + ihl;
+            if (n < tcp + 20) return;
+            int sport = (buf[tcp] << 8) | buf[tcp + 1];
+            int dport = (buf[tcp + 2] << 8) | buf[tcp + 3];
+            int off = ((buf[tcp + 12] >> 4) & 0x0F) * 4;
+            int plen = n - tcp - off;
+            if (plen <= 0) return;
+            // 2026-12-10：分方向计数（放在端口过滤之前——要反映「套接字到底收到了什么」，
+            // 而不是「过滤后留下了什么」。单向抓包就是靠这两个数发现的）
+            bool fromLocal = IsLocalIp(src);
+            if (fromLocal) { Interlocked.Increment(ref OutFrames); Interlocked.Add(ref OutBytes, plen); }
+            else { Interlocked.Increment(ref InFrames); Interlocked.Add(ref InBytes, plen); }
+            // 2026-11-26：TCP 序号（报文级容器解析要按序号排序、丢重传）
+            uint seq = ((uint)buf[tcp + 4] << 24) | ((uint)buf[tcp + 5] << 16)
+                     | ((uint)buf[tcp + 6] << 8) | buf[tcp + 7];
+
+            if (FilterPort > 0 && sport != FilterPort && dport != FilterPort) return;
+
+            Interlocked.Increment(ref TcpFrames);
+
+            var payload = new byte[plen];
+            Buffer.BlockCopy(buf, tcp + off, payload, 0, plen);
+            var dec = new byte[plen];
+            for (int k = 0; k < plen; k++) dec[k] = (byte)(payload[k] ^ XorKey);
+
+            // v4.03：5222 是 XMPP（附近/队伍/私聊），明文 XML，单独喂
+            if (sport == 5222 || dport == 5222)
+            {
+                try { FeedXmpp(src + ":" + sport + "->" + dst + ":" + dport, payload); } catch { Diag.Swallowed++; }
+            }
+
+            var hits = FindItemIds(dec);
+            bool isCandidate = hits.Count > 0;
+            if (isCandidate) Interlocked.Increment(ref Matched);
+
+            // 把帧喂给流重组（箱子 + 聊天都从这里进去）
+            bool targetedNow = FilterIp.Length > 0 || FilterPort > 0;
+            // v3.86：全量抓包时必须喂「所有」帧。
+            // 之前判断写在里层，外层还要求 isCandidate（帧里得有物品 id），
+            // 结果聊天帧永远进不来 → 聊天一条都抓不到。
+            bool feedAll = FilterIp.Length == 0 && FilterPort == 0;
+            if (isCandidate || targetedNow || feedAll)
+            {
+                string skey = src + ":" + sport + "->" + dst + ":" + dport;
+                // v0.24.0：容器消息有固定消息号（帧头第 3、4 字节 = 91 A7），
+                // 只有这种帧才进箱子解析，避免普通帧被误判成箱子（一直刷新/假箱子）
+                bool chestMsg = dec.Length >= 4 && dec[2] == 0x91 && dec[3] == 0xA7;
+                if (feedAll || src == FilterIp || dport == FilterPort || sport == FilterPort)
+                    Feed(skey, dec, chestMsg, seq);
+            }
+
+            // 2026-12-10：方向标记按「是不是本机地址」判，以前拿 FilterIp 比，
+            // 全量抓包（FilterIp 为空）时永远打成 C>S，日志里根本看不出方向。
+            string dirTag = fromLocal ? "C>S" : "S>C";
+            Dump(string.Format("{0} {1} {2}:{3}->{4}:{5} len={6} hits={7}",
+                DateTime.Now.ToString("HH:mm:ss.fff"), dirTag, src, sport, dst, dport, plen, hits.Count));
+            // v0.23.00：十六进制明细只写给「可能有用」的帧（命中物品 / 定向 / 游戏端口 / XMPP），
+            // 浏览器、下载这些背景流量只留一行头部，日志体积和接收线程的字符串拼接都降下来。
+            bool interesting = isCandidate || FilterIp.Length > 0 || FilterPort > 0 ||
+                               sport == 4001 || dport == 4001 || sport == 5222 || dport == 5222;
+            if (interesting)
+            {
+                Dump("  HEX " + Hex(payload, 160));
+                Dump("  XOR " + Hex(dec, 160));
+                if (isCandidate)
+                    Dump("  ITEM " + string.Join(" | ", hits.Take(12).ToArray()));
+                // 定向模式（指定了 IP 或端口）时全帧写完整解密数据，保证流重组不断档
+                if (isCandidate || FilterIp.Length > 0 || FilterPort > 0)
+                    Dump("  FULL " + Hex(dec, dec.Length));
+            }
+
+            // v3.54：累计每条连接的帧数/字节/命中数
+            try
+            {
+                string flowKey = src + ":" + sport + ">" + dst + ":" + dport;
+                string remote;
+                if (dport == 4001 || dport < sport) remote = dst + ":" + dport;
+                else remote = src + ":" + sport;
+                lock (Flows)
                 {
-                int ihl = (buf[0] & 0x0F) * 4;
-                if (buf[9] != 6) continue;                    // 只处理 TCP
-                string src = new IPAddress(buf.Skip(12).Take(4).ToArray()).ToString();
-                string dst = new IPAddress(buf.Skip(16).Take(4).ToArray()).ToString();
-
-                if (!AllTraffic)
-                {
-                    if (FilterIp.Length > 0 && src != FilterIp && dst != FilterIp) continue;
-                }
-
-                int tcp = ihl;
-                if (n < tcp + 20) continue;
-                int sport = (buf[tcp] << 8) | buf[tcp + 1];
-                int dport = (buf[tcp + 2] << 8) | buf[tcp + 3];
-                int off = ((buf[tcp + 12] >> 4) & 0x0F) * 4;
-                int plen = n - tcp - off;
-                if (plen <= 0) continue;
-                // 2026-11-26：TCP 序号（报文级容器解析要按序号排序、丢重传）
-                uint seq = ((uint)buf[tcp + 4] << 24) | ((uint)buf[tcp + 5] << 16)
-                         | ((uint)buf[tcp + 6] << 8) | buf[tcp + 7];
-
-                if (FilterPort > 0 && sport != FilterPort && dport != FilterPort) continue;
-
-                TcpFrames++;
-
-                var payload = new byte[plen];
-                Buffer.BlockCopy(buf, tcp + off, payload, 0, plen);
-                var dec = new byte[plen];
-                for (int k = 0; k < plen; k++) dec[k] = (byte)(payload[k] ^ XorKey);
-
-                // v4.03：5222 是 XMPP（附近/队伍/私聊），明文 XML，单独喂
-                if (sport == 5222 || dport == 5222)
-                {
-                    try { FeedXmpp(src + ":" + sport + "->" + dst + ":" + dport, payload); } catch { Diag.Swallowed++; }
-                }
-
-                var hits = FindItemIds(dec);
-                bool isCandidate = hits.Count > 0;
-                if (isCandidate) Matched++;
-
-                // 把帧喂给流重组（箱子 + 聊天都从这里进去）
-                bool targetedNow = FilterIp.Length > 0 || FilterPort > 0;
-                // v3.86：全量抓包时必须喂「所有」帧。
-                // 之前判断写在里层，外层还要求 isCandidate（帧里得有物品 id），
-                // 结果聊天帧永远进不来 → 聊天一条都抓不到。
-                bool feedAll = FilterIp.Length == 0 && FilterPort == 0;
-                if (isCandidate || targetedNow || feedAll)
-                {
-                    string skey = src + ":" + sport + "->" + dst + ":" + dport;
-                    // v0.24.0：容器消息有固定消息号（帧头第 3、4 字节 = 91 A7），
-                    // 只有这种帧才进箱子解析，避免普通帧被误判成箱子（一直刷新/假箱子）
-                    bool chestMsg = dec.Length >= 4 && dec[2] == 0x91 && dec[3] == 0xA7;
-                    if (feedAll || src == FilterIp || dport == FilterPort || sport == FilterPort)
-                        Feed(skey, dec, chestMsg, seq);
-                }
-
-                string dirTag = (src == FilterIp) ? "S>C" : "C>S";
-                Dump(string.Format("{0} {1} {2}:{3}->{4}:{5} len={6} hits={7}",
-                    DateTime.Now.ToString("HH:mm:ss.fff"), dirTag, src, sport, dst, dport, plen, hits.Count));
-                // v0.23.00：十六进制明细只写给「可能有用」的帧（命中物品 / 定向 / 游戏端口 / XMPP），
-                // 浏览器、下载这些背景流量只留一行头部，日志体积和接收线程的字符串拼接都降下来。
-                bool interesting = isCandidate || FilterIp.Length > 0 || FilterPort > 0 ||
-                                   sport == 4001 || dport == 4001 || sport == 5222 || dport == 5222;
-                if (interesting)
-                {
-                    Dump("  HEX " + Hex(payload, 160));
-                    Dump("  XOR " + Hex(dec, 160));
-                    if (isCandidate)
-                        Dump("  ITEM " + string.Join(" | ", hits.Take(12).ToArray()));
-                    // 定向模式（指定了 IP 或端口）时全帧写完整解密数据，保证流重组不断档
-                    if (isCandidate || FilterIp.Length > 0 || FilterPort > 0)
-                        Dump("  FULL " + Hex(dec, dec.Length));
-                }
-
-                // v3.54：累计每条连接的帧数/字节/命中数
-                try
-                {
-                    string flowKey = src + ":" + sport + ">" + dst + ":" + dport;
-                    string remote;
-                    if (dport == 4001 || dport < sport) remote = dst + ":" + dport;
-                    else remote = src + ":" + sport;
-                    lock (Flows)
+                    FlowStat fs;
+                    if (!Flows.TryGetValue(flowKey, out fs))
                     {
-                        FlowStat fs;
-                        if (!Flows.TryGetValue(flowKey, out fs))
-                        {
-                            fs = new FlowStat { key = flowKey, remote = remote, first = DateTime.Now };
-                            Flows[flowKey] = fs;
-                        }
-                        fs.frames++;
-                        fs.bytes += plen;
-                        if (hits.Count > 0) fs.hits++;
-                        fs.last = DateTime.Now;
+                        fs = new FlowStat { key = flowKey, remote = remote, first = DateTime.Now };
+                        Flows[flowKey] = fs;
                     }
+                    fs.frames++;
+                    fs.bytes += plen;
+                    if (hits.Count > 0) fs.hits++;
+                    fs.last = DateTime.Now;
                 }
-                catch { Diag.Swallowed++; }
+            }
+            catch { Diag.Swallowed++; }
 
-                if (isCandidate && Cand.Count < 3000)
+            if (isCandidate && Cand.Count < 3000)
+            {
+                lock (Lock)
                 {
-                    lock (Lock)
+                    Cand.Add(new Candidate
                     {
-                        Cand.Add(new Candidate
-                        {
-                            id = ++_candId,
-                            time = DateTime.Now.ToString("HH:mm:ss"),
-                            dir = dirTag,
-                            length = plen,
-                            itemHits = hits.Count,
-                            sample = string.Join(",", hits.Take(6).ToArray()),
-                            hexHead = Hex(dec, 96)
-                        });
-                    }
+                        id = ++_candId,
+                        time = DateTime.Now.ToString("HH:mm:ss"),
+                        dir = dirTag,
+                        length = plen,
+                        itemHits = hits.Count,
+                        sample = string.Join(",", hits.Take(6).ToArray()),
+                        hexHead = Hex(dec, 96)
+                    });
                 }
-                }
-                catch (Exception ex)
-                {
-                    FrameErrors++;
-                    LastFrameError = ex.GetType().Name + "：" + ex.Message;
-                    if (FrameErrors <= 20) DiagLog("单帧解析异常（第 " + FrameErrors + " 次）：" + LastFrameError);
-                }
+            }
+            }
+            catch (Exception ex)
+            {
+                Interlocked.Increment(ref FrameErrors);
+                LastFrameError = ex.GetType().Name + "：" + ex.Message;
+                if (FrameErrors <= 20) DiagLog("单帧解析异常（第 " + FrameErrors + " 次）：" + LastFrameError);
             }
         }
 
@@ -614,9 +683,21 @@ namespace NkHub
             return sb.ToString();
         }
 
-        /// <summary>把解密后的下行数据追加到流缓冲，按长度块解析容器内容</summary>
+        /// <summary>TCP 序号比较（处理 32 位回绕）</summary>
+        static bool SeqLess(uint a, uint b)
+        {
+            return (int)(a - b) < 0;
+        }
+
+        /// <summary>
+        /// 把解密后的下行数据追加到流缓冲，按长度块解析容器内容。
+        /// 2026-12-09：按 TCP 序号重排——乱序段先暂存，等缺口补齐；缺口 600ms 补不上才作废半包继续扫。
+        /// 以前 seq 对不上就把正在拼的箱子报文整条作废（一条 150 格箱报文十几段，开好几次才碰上一次完整的），
+        /// 而且把迟到的重传段当旧段丢掉，缺口永远补不回来。
+        /// </summary>
         static void Feed(string key, byte[] dec, bool chestMsg, uint seq)
         {
+            if (dec == null || dec.Length == 0) return;
             StreamBuf sb;
             lock (Lock)
             {
@@ -629,82 +710,210 @@ namespace NkHub
 
             lock (sb)
             {
-                // 2026-11-26：按 TCP 序号排序 + 丢弃重传。
-                // 报文级容器解析要求字节流严格有序；重复段会让 f2 长度域错位、把整箱读残。
                 if (!sb.SeqInit) { sb.SeqInit = true; sb.NextSeq = seq; }
-                else if (seq != sb.NextSeq)
+                else if (SeqLess(seq, sb.NextSeq))
                 {
-                    bool wrapped = seq < sb.NextSeq && (sb.NextSeq - seq) > 0x80000000u;
-                    if (!wrapped && seq < sb.NextSeq) return;   // 重传 / 乱序旧段：丢弃
-                    // 中间漏了一段：这条流上没走完的报文永远补不齐，作废并从这个位置重新扫，
-                    // 否则扫描位置会永久卡在那条残缺报文上（实测：150 格箱差 183 字节就整条流不再解析）
-                    sb.GapAt = (int)sb.Buf.Length;
-                    sb.MsgScan = (int)sb.Buf.Length;
-                    MsgGapResets++;
-                    sb.NextSeq = seq;
+                    // 重传 / 乱序旧段：整段都旧就丢；只有尾巴是新字节（跨过当前末尾的重传）才保留
+                    uint delta = sb.NextSeq - seq;
+                    if (delta >= (uint)dec.Length) return;
+                    var tail = new byte[dec.Length - (int)delta];
+                    Buffer.BlockCopy(dec, (int)delta, tail, 0, tail.Length);
+                    dec = tail;
+                    seq = sb.NextSeq;
                 }
-                sb.NextSeq += (uint)dec.Length;
 
-                int oldLen = (int)sb.Buf.Length;
-                if (oldLen > MaxStreamBytes)
+                if (seq == sb.NextSeq)
                 {
-                    byte[] all = sb.Buf.ToArray();
-                    int keep = MaxStreamBytes / 2;
-                    sb.Buf = new MemoryStream();
-                    sb.Buf.Write(all, all.Length - keep, keep);
-                    sb.Scanned = 0;
-                    sb.StreamScan = Math.Max(0, sb.StreamScan - (all.Length - keep));
-                    if (sb.StreamScan < 0) sb.StreamScan = 0;
-                    // v3.85: trim must also rewind ChatScanned, otherwise it stays
-                    // larger than total and ScanChat never scans anything again.
-                    sb.ChatScanned = Math.Max(0, sb.ChatScanned - (all.Length - keep));
-                    sb.MsgScan = Math.Max(0, sb.MsgScan - (all.Length - keep));   // 2026-11-26：报文扫描位也跟着回退
-                    if (sb.GapAt >= 0) sb.GapAt = Math.Max(0, sb.GapAt - (all.Length - keep));
-                    sb.WorldScan = Math.Max(0, sb.WorldScan - (all.Length - keep));   // v0.20
+                    AppendAndProcess(sb, dec);
+                    sb.NextSeq += (uint)dec.Length;
+                    DrainPending(sb);
                 }
-                sb.Buf.Write(dec, 0, dec.Length);
-                // v4.29：杂货架（摊位方块）的 id 若出现在这段字节里，就记下来，
-                // 随后 EmitContainer 会把同段的容器标成货架 —— 不依赖容量/格子数
-                if (HasStallBlockId(dec)) _stallSeenAt = DateTime.UtcNow;
+                else
+                {
+                    // 未来段：先暂存，等缺的那一段（网络乱序 / 迟到重传）
+                    byte[] old;
+                    if (sb.Pending.TryGetValue(seq, out old))
+                    {
+                        if (old.Length < dec.Length)
+                        {
+                            sb.PendingBytes += dec.Length - old.Length;
+                            sb.Pending[seq] = dec;
+                        }
+                    }
+                    else
+                    {
+                        sb.Pending[seq] = dec;
+                        sb.PendingBytes += dec.Length;
+                        MsgReordered++;
+                    }
+                    if (sb.GapSince == DateTime.MinValue) sb.GapSince = DateTime.UtcNow;
+                    if (sb.PendingBytes > 1024 * 1024 || sb.Pending.Count > 1024)
+                        ForceSkipGap(sb);
+                }
+            }
+        }
 
+        /// <summary>把一段「已经确认前面没有缺口」的数据写进流缓冲并跑全部扫描（调用方持有 lock(sb)）</summary>
+        static void AppendAndProcess(StreamBuf sb, byte[] dec)
+        {
+            int oldLen = (int)sb.Buf.Length;
+            if (oldLen > MaxStreamBytes)
+            {
+                byte[] all = sb.Buf.ToArray();
+                int keep = MaxStreamBytes / 2;
+                sb.Buf = new MemoryStream();
+                sb.Buf.Write(all, all.Length - keep, keep);
+                sb.Scanned = 0;
+                sb.StreamScan = Math.Max(0, sb.StreamScan - (all.Length - keep));
+                if (sb.StreamScan < 0) sb.StreamScan = 0;
+                // v3.85: trim must also rewind ChatScanned, otherwise it stays
+                // larger than total and ScanChat never scans anything again.
+                sb.ChatScanned = Math.Max(0, sb.ChatScanned - (all.Length - keep));
+                sb.MsgScan = Math.Max(0, sb.MsgScan - (all.Length - keep));   // 2026-11-26：报文扫描位也跟着回退
+                if (sb.GapAt >= 0) sb.GapAt = Math.Max(0, sb.GapAt - (all.Length - keep));
+                sb.WorldScan = Math.Max(0, sb.WorldScan - (all.Length - keep));   // v0.20
+            }
+            sb.Buf.Write(dec, 0, dec.Length);
+            // v4.29：杂货架（摊位方块）的 id 若出现在这段字节里，就记下来，
+            // 随后 EmitContainer 会把同段的容器标成货架 —— 不依赖容量/格子数
+            if (HasStallBlockId(dec)) _stallSeenAt = DateTime.UtcNow;
+
+            byte[] buf = sb.Buf.GetBuffer();
+            int total = (int)sb.Buf.Length;
+
+            // v0.20：识别当前所在世界号（货架报文本身不带世界号，靠 0x0202 / 0x0215 两个下行报文明文）
+            try
+            {
+                int wfrom = Math.Max(0, sb.WorldScan - 64);
+                if (wfrom < total) ScanWorld(sb, buf, wfrom, total);
+                sb.WorldScan = total;
+            }
+            catch { Diag.Swallowed++; }
+
+            // 2) 聊天抓包（v3.86：v3.70 重写箱子扫描时误删了这行，
+            //    导致聊天一条都进不来——箱子能抓、聊天全丢）
+            if (CaptureChat) ScanChat(sb, buf, total);
+
+            // ===== 2026-11-26：报文级容器解析（照「仓库管理中枢 v2.5」的底层逻辑）=====
+            // msgid 0x0234（解密后第 3、4 字节 = 91 A7，^0xA5 就是 34 02）：
+            //   body f1 = 坐标 { f1=cx f2=cy f3=cz }
+            //   body f2 = 容器 payload 整块（f1=容量类型，f2×N=槽位；空槽位 f2 长度为 0）
+            // 一条报文就是一个完整快照，先把整条收齐再解析，不再边扫边拼。
+            if (CaptureChest)
+            {
+                Server.FramesScanned++;
+                ScanContainerMessages(sb, buf, total);
+            }
+            // 货架仍然走旧的字节流扫描（货架是另一个 msgid，带价格字段）
+            if (CaptureChest)
+            {
+                int from = Math.Max(0, sb.StreamScan - 64);
+                if (from < total)
+                    ScanStreamItems(sb, buf, from, total);
+                sb.StreamScan = total;
+                if (sb.Items.Count > 0) FlushStreamIfIdle(sb, true);
+                else FlushStreamIfIdle(sb, false);
+            }
+            sb.Scanned = total;
+        }
+
+        /// <summary>把暂存里「接得上 NextSeq」的段按序追加（调用方持有 lock(sb)）</summary>
+        static void DrainPending(StreamBuf sb)
+        {
+            bool any = false;
+            while (sb.Pending.Count > 0)
+            {
+                var first = sb.Pending.First();
+                uint s = first.Key;
+                byte[] d = first.Value;
+                if (SeqLess(s, sb.NextSeq))
+                {
+                    uint delta = sb.NextSeq - s;
+                    sb.Pending.Remove(s);
+                    sb.PendingBytes -= d.Length;
+                    if (delta >= (uint)d.Length) continue;
+                    var tail = new byte[d.Length - (int)delta];
+                    Buffer.BlockCopy(d, (int)delta, tail, 0, tail.Length);
+                    AppendAndProcess(sb, tail);
+                    sb.NextSeq += (uint)tail.Length;
+                    any = true;
+                    continue;
+                }
+                if (s != sb.NextSeq) break;   // 还有别的缺口
+                sb.Pending.Remove(s);
+                sb.PendingBytes -= d.Length;
+                AppendAndProcess(sb, d);
+                sb.NextSeq += (uint)d.Length;
+                any = true;
+            }
+            if (sb.Pending.Count == 0) sb.GapSince = DateTime.MinValue;
+            if (any) MsgRescued++;
+        }
+
+        /// <summary>空闲冲刷线程每 120ms 检查一次：缺口等太久 / 暂存太大就强制跳过</summary>
+        static void CheckPendingGap(StreamBuf sb)
+        {
+            if (sb.Pending.Count == 0) { sb.GapSince = DateTime.MinValue; return; }
+            if (sb.GapSince == DateTime.MinValue) { sb.GapSince = DateTime.UtcNow; return; }
+            bool timeout = (DateTime.UtcNow - sb.GapSince).TotalMilliseconds >= 600;
+            if (timeout || sb.PendingBytes > 1024 * 1024 || sb.Pending.Count > 1024)
+                ForceSkipGap(sb);
+        }
+
+        /// <summary>
+        /// 缺口补不上：先把正在拼的半包已完整槽位落库，再从最早暂存段重新扫。
+        /// 注意：这里只是「放弃缺的那一段字节」，不会把不连续的字节拼成假报文——
+        /// MsgScan 推到当前缓冲区末尾，后续扫描只从暂存段开头开始。
+        /// </summary>
+        static void ForceSkipGap(StreamBuf sb)
+        {
+            try
+            {
                 byte[] buf = sb.Buf.GetBuffer();
                 int total = (int)sb.Buf.Length;
-
-                // v0.20：识别当前所在世界号（货架报文本身不带世界号，靠 0x0202 / 0x0215 两个下行报文明文）
-                try
-                {
-                    int wfrom = Math.Max(0, sb.WorldScan - 64);
-                    if (wfrom < total) ScanWorld(sb, buf, wfrom, total);
-                    sb.WorldScan = total;
-                }
-                catch { Diag.Swallowed++; }
-
-                // 2) 聊天抓包（v3.86：v3.70 重写箱子扫描时误删了这行，
-                //    导致聊天一条都进不来——箱子能抓、聊天全丢）
-                if (CaptureChat) ScanChat(sb, buf, total);
-
-                // ===== 2026-11-26：报文级容器解析（照「仓库管理中枢 v2.5」的底层逻辑）=====
-                // msgid 0x0234（解密后第 3、4 字节 = 91 A7，^0xA5 就是 34 02）：
-                //   body f1 = 坐标 { f1=cx f2=cy f3=cz }
-                //   body f2 = 容器 payload 整块（f1=容量类型，f2×N=槽位；空槽位 f2 长度为 0）
-                // 一条报文就是一个完整快照，先把整条收齐再解析，不再边扫边拼。
-                if (CaptureChest)
-                {
-                    Server.FramesScanned++;
-                    ScanContainerMessages(sb, buf, total);
-                }
-                // 货架仍然走旧的字节流扫描（货架是另一个 msgid，带价格字段）
-                if (CaptureChest)
-                {
-                    int from = Math.Max(0, sb.StreamScan - 64);
-                    if (from < total)
-                        ScanStreamItems(sb, buf, from, total);
-                    sb.StreamScan = total;
-                    if (sb.Items.Count > 0) FlushStreamIfIdle(sb, true);
-                    else FlushStreamIfIdle(sb, false);
-                }
-                sb.Scanned = total;
+                bool emitted = TryEmitPartialTail(sb, buf, total);
+                if (emitted) MsgGapPartial++;
             }
+            catch { Diag.Swallowed++; }
+
+            sb.GapAt = (int)sb.Buf.Length;
+            sb.MsgScan = (int)sb.Buf.Length;
+            sb.PartialSig = int.MinValue;
+            MsgGapResets++;
+
+            if (sb.Pending.Count == 0) { sb.GapSince = DateTime.MinValue; return; }
+
+            sb.NextSeq = sb.Pending.Keys.First();
+            var list = sb.Pending.ToList();
+            sb.Pending.Clear();
+            sb.PendingBytes = 0;
+            foreach (var kv in list)
+            {
+                if (SeqLess(kv.Key, sb.NextSeq))
+                {
+                    uint delta = sb.NextSeq - kv.Key;
+                    if (delta >= (uint)kv.Value.Length) continue;
+                    var tail = new byte[kv.Value.Length - (int)delta];
+                    Buffer.BlockCopy(kv.Value, (int)delta, tail, 0, tail.Length);
+                    AppendAndProcess(sb, tail);
+                    sb.NextSeq += (uint)tail.Length;
+                }
+                else if (kv.Key == sb.NextSeq)
+                {
+                    AppendAndProcess(sb, kv.Value);
+                    sb.NextSeq += (uint)kv.Value.Length;
+                }
+                else
+                {
+                    // 暂存段之间还有空洞：再放弃一段，从这一段重新扫
+                    sb.GapAt = (int)sb.Buf.Length;
+                    sb.MsgScan = (int)sb.Buf.Length;
+                    sb.NextSeq = kv.Key;
+                    AppendAndProcess(sb, kv.Value);
+                    sb.NextSeq += (uint)kv.Value.Length;
+                }
+            }
+            sb.GapSince = DateTime.MinValue;
         }
 
         /// <summary>

@@ -49,6 +49,11 @@ namespace NkHub
         public static long MsgParseFail = 0;    // 收齐了但解析失败的次数
         public static long MsgGapResets = 0;    // 因 TCP 丢段而放弃未收齐报文的次数
         public static long MsgStallSkips = 0;   // 卡在后面字节上、主动跳过坏报文头的次数
+        // 2026-12-09：TCP 重组诊断（区分「漏段后靠重传补回」和「真丢段」）
+        public static long MsgReordered = 0;    // 收到的乱序段（先暂存）
+        public static long MsgRescued = 0;      // 缺口被后续段补齐、没有作废报文的次数
+        public static long MsgGapPartial = 0;   // 缺口补不上、强制跳过前把半包落库的次数
+        public static long MsgTooLarge = 0;     // 长度超过上限（65KB）被忽略的容器报文
         // v3.99：相对游戏窗口左上角的坐标，换窗口位置不用重新标定
         public static string ServerName = "";        // 当前区服名（聊天归属用，v3.40）
         // v4.37：GitHub 为主源（发版会同步推上去），Gitee 镜像作备用；用户清空则完全不联网
@@ -362,12 +367,56 @@ namespace NkHub
         public static string Status = "未启动";
         public static string LearnDir = "";
         public static long Packets, TcpFrames, Matched, Bytes;
+        // 2026-12-10：分方向统计。SIO_RCVALL 在部分环境（加速器 / 虚拟网卡 / WFP 代理）只回显
+        // 「本机发出」的包，服务器下发的包一帧都收不到；界面却一直显示「抓包中」，用户只能看到
+        // 「识别不到箱子」。有了这两个计数就能在界面和诊断包里直接把「单向抓包」暴露出来。
+        public static long InFrames, OutFrames, InBytes, OutBytes;
+        /// <summary>抓包套接字绑定的本机 IP（判断方向用）。空 = 未知，按「目的地址不是本机」猜。</summary>
+        public static string LocalIp = "";
         public static DateTime StartedAt;
+
+        /// <summary>抓包已运行秒数（未运行返回 0）</summary>
+        public static int ElapsedSeconds
+        {
+            get { return Running ? (int)(DateTime.Now - StartedAt).TotalSeconds : 0; }
+        }
+
+        /// <summary>
+        /// 只收到一个方向（要么只有本机发出的上行，要么只有服务器下发的下行）。
+        /// 启动 20 秒 / 40 帧以内不判，避免刚开抓包就误报。
+        /// </summary>
+        public static bool OneWay
+        {
+            get
+            {
+                if (!Running) return false;
+                if (ElapsedSeconds < 20) return false;
+                if (InFrames + OutFrames < 40) return false;
+                return InFrames == 0 || OutFrames == 0;
+            }
+        }
+
+        /// <summary>单向抓包时给用户看的排查提示（双向正常时为空串）</summary>
+        public static string OneWayHint
+        {
+            get
+            {
+                if (!OneWay) return "";
+                string npcap = Backend == "raw"
+                    ? "装上 Npcap（https://npcap.com，Wireshark 自带）后会自动改用链路层抓包，双向更可靠。"
+                    : "当前已是链路层抓包，请把诊断包回报给开发者。";
+                if (InFrames == 0)
+                    return "只抓到了本机发出的包，服务器下发的包一帧都没收到 —— 箱子内容走的是下发方向，所以识别不到箱子。" +
+                           "常见原因：游戏加速器 / VPN / 安全软件的流量接管，或抓包绑错了网卡。" +
+                           "请关掉加速器、插网线直连后重启抓包再试；" + npcap;
+                return "只抓到了服务器下发的包，本机发出的包一帧都没收到 —— 请重启抓包；仍然如此请回报诊断包。" + npcap;
+            }
+        }
+
         public static string FilterIp = "";
         public static int FilterPort = 0;
         public static bool AllTraffic;
 
-        static Socket _sock;
         static Thread _th;
         static Thread _flushTh;
         static readonly object Lock = new object();
@@ -440,6 +489,11 @@ namespace NkHub
             public bool SeqInit;
             public int GapAt = -1;              // 2026-11-27：最近一次丢段的缓冲位置（之前的未收齐报文作废）
             public int PartialSig = int.MinValue;  // 2026-11-27：残缺报文已并到哪一步（避免重复落库）
+            // 2026-12-09：TCP 乱序/漏段暂存。箱子报文一条几十 KB、拆成十几段，
+            // 以前只要序号对不上就把正在拼的报文作废（开十次箱才碰上一次完整的）。
+            public SortedDictionary<uint, byte[]> Pending = new SortedDictionary<uint, byte[]>();  // 序号 → 尚未到位的段
+            public int PendingBytes;            // 暂存字节数（超过上限强制跳过，防内存涨）
+            public DateTime GapSince = DateTime.MinValue;   // 缺口从什么时候开始等
         }
 
         /// <summary>v0.18.0：货架商品原始解析（槽位 → 商品 + 售价）</summary>

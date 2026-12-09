@@ -400,6 +400,146 @@ namespace NkHub
                 }
                 catch (Exception ex) { sb.AppendLine("msg-container: FAIL " + ex.Message); }
 
+                // 2026-12-09：TCP 乱序重组 / 漏段半包（Feed 层）。
+                // 现象：150 格箱一条 0x0234 报文拆成十几段，网络一乱序/丢一段，旧逻辑把整条作废，
+                // 用户要反复开箱才碰上一次完整的。这里断言：乱序能拼齐；真丢中间段时先落半包、
+                // 后面的报文还能重新同步。
+                try
+                {
+                    bool oldChest5 = Capture.CaptureChest;
+                    bool oldAuto5 = Capture.AutoImportChest;
+                    Capture.CaptureChest = true;
+                    Capture.AutoImportChest = false;
+                    long rescued0 = Capture.MsgRescued;
+                    long gapPartial0 = Capture.MsgGapPartial;
+                    var feed = typeof(Capture).GetMethod("Feed",
+                        BindingFlags.NonPublic | BindingFlags.Static);
+                    var forceSkip = typeof(Capture).GetMethod("ForceSkipGap",
+                        BindingFlags.NonPublic | BindingFlags.Static);
+
+                    Func<long, byte[]> vint2 = v =>
+                    {
+                        var l = new List<byte>();
+                        do
+                        {
+                            byte bb = (byte)(v & 0x7F);
+                            v >>= 7;
+                            if (v != 0) bb |= 0x80;
+                            l.Add(bb);
+                        } while (v != 0);
+                        return l.ToArray();
+                    };
+                    Func<int, string, long, byte[]> slotRec2 = (slot, id, cnt) =>
+                    {
+                        var rec = new List<byte>();
+                        rec.Add(0x08); rec.AddRange(vint2(slot));
+                        rec.Add(0x12); rec.AddRange(vint2(id.Length));
+                        rec.AddRange(Encoding.ASCII.GetBytes(id));
+                        rec.Add(0x18); rec.AddRange(vint2(cnt));
+                        rec.Add(0x28); rec.AddRange(vint2(0));
+                        var field = new List<byte>();
+                        field.Add(0x12); field.AddRange(vint2(rec.Count));
+                        field.AddRange(rec);
+                        return field.ToArray();
+                    };
+                    Func<byte[], int[], byte[]> mkMsg2 = (content, coord) =>
+                    {
+                        var inner = new List<byte>();
+                        inner.Add(0x08); inner.AddRange(vint2(28));   // 文件里 type=28 是 150 格
+                        inner.AddRange(content);
+                        var pay = new List<byte>();
+                        pay.Add(0x0A); pay.AddRange(vint2(inner.Count));
+                        pay.AddRange(inner);
+
+                        var body = new List<byte>();
+                        body.Add(0x0A); body.Add(0x08);               // 坐标子消息（f1，8 字节）
+                        body.Add(0x08); body.AddRange(vint2(coord[0]));
+                        body.Add(0x10); body.AddRange(vint2(coord[1]));
+                        body.Add(0x18); body.AddRange(vint2(coord[2]));
+                        body.Add(0x12); body.AddRange(vint2(pay.Count));
+                        body.AddRange(pay);
+                        int len = body.Count + 4;
+                        var m = new List<byte>();
+                        m.Add((byte)(((len >> 8) & 0xFF) ^ 0xA5));
+                        m.Add((byte)((len & 0xFF) ^ 0xA5));
+                        m.Add(0x91); m.Add(0xA7);
+                        m.AddRange(body);
+                        return m.ToArray();
+                    };
+                    Func<byte[], int, int, byte[]> slice2 = (src, from, count) =>
+                    {
+                        int n = Math.Min(count, src.Length - from);
+                        if (n < 0) n = 0;
+                        var r = new byte[n];
+                        if (n > 0) Array.Copy(src, from, r, 0, n);
+                        return r;
+                    };
+
+                    // 用例 1：一条报文拆 3 段，按 1 → 3 → 2 乱序喂，应一次拼出 3 个槽位
+                    string key1 = "selftest-reorder-1";
+                    foreach (var cc in Capture.Chests.Values
+                        .Where(x => x.cx == 8677 && x.cy == 3 && x.cz == 5201).ToList())
+                        Capture.Chests.Remove(cc.Sig);
+                    Capture.Streams.Remove(key1);
+
+                    var cR = new List<byte>();
+                    cR.AddRange(slotRec2(0, "default:stone", 64));
+                    cR.AddRange(slotRec2(1, "default:apple", 5));
+                    cR.AddRange(slotRec2(2, "default:diamond", 1));
+                    var msgR = mkMsg2(cR.ToArray(), new[] { 8677, 3, 5201 });
+                    var r1 = slice2(msgR, 0, 45);
+                    var r2 = slice2(msgR, 45, 40);
+                    var r3 = slice2(msgR, 85, msgR.Length - 85);
+                    feed.Invoke(null, new object[] { key1, r1, false, (uint)1000 });
+                    feed.Invoke(null, new object[] { key1, r3, false, (uint)(1000 + 85) });
+                    feed.Invoke(null, new object[] { key1, r2, false, (uint)(1000 + 45) });
+                    var binR = Capture.Chests.Values.FirstOrDefault(c => c.cx == 8677 && c.cy == 3 && c.cz == 5201);
+                    int sr = binR != null ? binR.Slots.Count : 0;
+                    sb.AppendLine("msg-reorder: 1→3→2 乱序后 slots=" + sr + (sr == 3 ? "  OK" : "  FAIL"));
+                    if (binR != null) Capture.Chests.Remove(binR.Sig);
+                    Capture.Streams.Remove(key1);
+
+                    // 用例 2：中间段永久丢失——必先把已收到的半包落库，后续完整报文还能解析
+                    string key2 = "selftest-reorder-2";
+                    foreach (var cc in Capture.Chests.Values
+                        .Where(x => (x.cx == 8677 && x.cy == 4 && x.cz == 5201) ||
+                                    (x.cx == 8677 && x.cy == 5 && x.cz == 5201)).ToList())
+                        Capture.Chests.Remove(cc.Sig);
+                    Capture.Streams.Remove(key2);
+
+                    var cG = new List<byte>();
+                    cG.AddRange(slotRec2(0, "default:stone", 64));
+                    cG.AddRange(slotRec2(1, "default:apple", 5));
+                    cG.AddRange(slotRec2(2, "default:diamond", 1));
+                    var msgG = mkMsg2(cG.ToArray(), new[] { 8677, 4, 5201 });
+                    feed.Invoke(null, new object[] { key2, slice2(msgG, 0, 45), false, (uint)2000 });
+                    feed.Invoke(null, new object[] { key2, slice2(msgG, 85, msgG.Length - 85), false, (uint)2085 });
+                    var sbGap = Capture.Streams[key2];
+                    lock (sbGap) { forceSkip.Invoke(null, new object[] { sbGap }); }
+                    int sg = 0;
+                    var binG = Capture.Chests.Values.FirstOrDefault(c => c.cx == 8677 && c.cy == 4 && c.cz == 5201);
+                    if (binG != null) sg = binG.Slots.Count;
+
+                    var cC = new List<byte>();
+                    cC.AddRange(slotRec2(0, "default:coal", 9));
+                    var msgC = mkMsg2(cC.ToArray(), new[] { 8677, 5, 5201 });
+                    feed.Invoke(null, new object[] { key2, msgC, false, (uint)(2000 + msgG.Length) });
+                    int sc = 0;
+                    var binC = Capture.Chests.Values.FirstOrDefault(c => c.cx == 8677 && c.cy == 5 && c.cz == 5201);
+                    if (binC != null) sc = binC.Slots.Count;
+                    sb.AppendLine("msg-gap-partial: 丢中间段后已收 slots=" + sg + "，后续报文 slots=" + sc +
+                                  (sg >= 1 && sc == 1 ? "  OK" : "  FAIL"));
+                    sb.AppendLine("msg-gap-counters: rescued+" + (Capture.MsgRescued - rescued0) +
+                                  " gapPartial+" + (Capture.MsgGapPartial - gapPartial0) +
+                                  (Capture.MsgRescued > rescued0 ? "  OK" : "  FAIL"));
+                    if (binG != null) Capture.Chests.Remove(binG.Sig);
+                    if (binC != null) Capture.Chests.Remove(binC.Sig);
+                    Capture.Streams.Remove(key2);
+                    Capture.CaptureChest = oldChest5;
+                    Capture.AutoImportChest = oldAuto5;
+                }
+                catch (Exception ex) { sb.AppendLine("msg-reorder: FAIL " + ex.Message); }
+
                 // 2026-11-27：货架识别模块的独立用例（拆成 53-shelf.cs 之后，箱子/旧路径回归也要能单独跑）
                 try
                 {
@@ -423,6 +563,154 @@ namespace NkHub
                                   ((okPrice && !okPlain) ? "  OK" : "  FAIL"));
                 }
                 catch (Exception ex) { sb.AppendLine("shelf-parse: FAIL " + ex.Message); }
+
+                // 2026-12-10：抓包方向统计 + 「只有单向」判定
+                // 真实案例：用户机只收到本机发出的包（上行为 N、下行为 0），界面却一直显示「抓包中」，
+                // 用户只看到「识别不到箱子」。
+                try
+                {
+                    bool oldRun = Capture.Running;
+                    var oldStart = Capture.StartedAt;
+                    long oIn = Capture.InFrames, oOut = Capture.OutFrames;
+
+                    Capture.Running = true;
+                    Capture.StartedAt = DateTime.Now.AddSeconds(-60);
+
+                    Capture.InFrames = 0; Capture.OutFrames = 120;
+                    bool onlyOut = Capture.OneWay;
+                    string hintOut = Capture.OneWayHint;
+
+                    Capture.InFrames = 120; Capture.OutFrames = 0;
+                    bool onlyIn = Capture.OneWay;
+
+                    Capture.InFrames = 120; Capture.OutFrames = 120;
+                    bool both = Capture.OneWay;
+
+                    Capture.StartedAt = DateTime.Now.AddSeconds(-5);   // 刚开始抓包不算单向
+                    Capture.InFrames = 0; Capture.OutFrames = 120;
+                    bool early = Capture.OneWay;
+
+                    sb.AppendLine("capture-dir: 只上行=" + onlyOut + " 只下行=" + onlyIn +
+                                  " 双向=" + both + " 刚启动=" + early +
+                                  ((onlyOut && onlyIn && !both && !early && hintOut.Length > 0) ? "  OK" : "  FAIL"));
+
+                    Capture.Running = oldRun;
+                    Capture.StartedAt = oldStart;
+                    Capture.InFrames = oIn; Capture.OutFrames = oOut;
+                }
+                catch (Exception ex) { sb.AppendLine("capture-dir: FAIL " + ex.Message); }
+
+                // 2026-12-10：诊断包里的日志不能是 0 字节。
+                // 曾经 ZipAddFile 用 File.OpenRead 打开「正被 StreamWriter 写着」的日志，
+                // 共享冲突被 catch 吞掉，zip 里只留一个空条目 —— 最关键的现场就这么没了。
+                try
+                {
+                    string tmp = Path.Combine(Store.DataDir, "nk-diag-share-" + Guid.NewGuid().ToString("N") + ".log");
+                    var w = new StreamWriter(tmp, false, new UTF8Encoding(false)) { AutoFlush = false };
+                    w.WriteLine("# NkHub capture  selftest");
+                    w.WriteLine("00:00:00.000 C>S 10.0.0.2:1000->1.2.3.4:4001 len=20 hits=0");
+                    w.Flush();      // 模拟「已经有一部分落盘、句柄还开着」
+
+                    string zipPath = tmp + ".zip";
+                    using (var fs = new FileStream(zipPath, FileMode.Create))
+                    using (var z = new System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create))
+                    {
+                        var m = typeof(Store).GetMethod("ZipAddFile",
+                            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+                        m.Invoke(null, new object[] { z, "capture.log", tmp });
+                    }
+                    long len = 0;
+                    using (var fs = File.OpenRead(zipPath))
+                    using (var z = new System.IO.Compression.ZipArchive(fs))
+                    {
+                        var e = z.GetEntry("capture.log");
+                        if (e != null) len = e.Length;
+                    }
+                    w.Dispose();
+                    sb.AppendLine("diag-zip: 句柄开着时打包日志 " + len + " 字节" + (len > 0 ? "  OK" : "  FAIL"));
+                    try { File.Delete(tmp); File.Delete(zipPath); } catch { Diag.Swallowed++; }
+                }
+                catch (Exception ex) { sb.AppendLine("diag-zip: FAIL " + ex.Message); }
+
+                // 2026-12-10：端到端——状态接口字段齐全 + 诊断包 info.txt 带分方向统计 + 正在写的日志能打进去
+                try
+                {
+                    string st = Store.Ser.Serialize(Capture.StatusJson());
+                    bool hasDir = st.Contains("\"inFrames\"") && st.Contains("\"outFrames\"")
+                                  && st.Contains("\"inBytes\"") && st.Contains("\"outBytes\"");
+                    bool hasOne = st.Contains("\"oneWay\"") && st.Contains("\"oneWayHint\"");
+                    sb.AppendLine("status-json: 分方向字段=" + hasDir + " 单向字段=" + hasOne +
+                                  ((hasDir && hasOne) ? "  OK" : "  FAIL"));
+
+                    string dumpDir = Path.Combine(Store.DataDir, "dump");
+                    Directory.CreateDirectory(dumpDir);
+                    string fakeLog = Path.Combine(dumpDir, "capture_29991231_235959.log");
+                    var fw = new StreamWriter(fakeLog, false, new UTF8Encoding(false)) { AutoFlush = false };
+                    fw.WriteLine("# NkHub capture  selftest");
+                    fw.WriteLine("00:00:00.000 C>S 10.0.0.2:1000->1.2.3.4:4001 len=20 hits=0");
+                    fw.Flush();     // 模拟抓包日志：句柄开着、已落一部分
+
+                    var rr = Store.ExportDiagnose(false);
+                    string zipFile = rr == null ? "" : Convert.ToString(
+                        rr.GetType().GetProperty("file").GetValue(rr, null) ?? "");
+                    fw.Dispose();
+
+                    string info = "", dumped = "";
+                    long dumpLen = 0;
+                    if (zipFile.Length > 0 && File.Exists(zipFile))
+                    {
+                        using (var fs2 = File.OpenRead(zipFile))
+                        using (var z2 = new System.IO.Compression.ZipArchive(fs2))
+                        {
+                            var ie = z2.GetEntry("info.txt");
+                            if (ie != null) using (var s2 = new StreamReader(ie.Open())) info = s2.ReadToEnd();
+                            foreach (var e2 in z2.Entries)
+                                if (e2.FullName.StartsWith("dump/", StringComparison.Ordinal))
+                                {
+                                    dumped = e2.FullName;
+                                    dumpLen = e2.Length;
+                                    break;
+                                }
+                        }
+                    }
+                    bool infoOk = info.Contains("tcp in :") && info.Contains("tcp out:") && info.Contains("oneWay:");
+                    bool logOk = dumpLen > 0;
+                    sb.AppendLine("diag-e2e: info 分方向=" + infoOk + " 日志条目=" + dumped + "(" + dumpLen + "B)" +
+                                  ((infoOk && logOk) ? "  OK" : "  FAIL"));
+                    try { File.Delete(fakeLog); if (zipFile.Length > 0) File.Delete(zipFile); } catch { Diag.Swallowed++; }
+                }
+                catch (Exception ex) { sb.AppendLine("diag-e2e: FAIL " + ex.Message); }
+
+                // 2026-12-10：链路层帧 → IPv4 头偏移（Npcap 后端靠它，不能只认以太网）
+                try
+                {
+                    var eth = new byte[14 + 20];
+                    eth[12] = 0x08; eth[13] = 0x00; eth[14] = 0x45;      // 以太网 + IPv4
+                    int o1 = Capture.LinkIpOffset(eth, eth.Length, 1);
+
+                    var vlan = new byte[18 + 20];
+                    vlan[12] = 0x81; vlan[13] = 0x00;                    // 802.1Q
+                    vlan[16] = 0x08; vlan[17] = 0x00;
+                    vlan[18] = 0x45;
+                    int o2 = Capture.LinkIpOffset(vlan, vlan.Length, 1);
+
+                    var arp = new byte[42];
+                    arp[12] = 0x08; arp[13] = 0x06;                      // ARP，应当被拒
+                    int o3 = Capture.LinkIpOffset(arp, arp.Length, 1);
+
+                    var raw = new byte[20];
+                    raw[0] = 0x45;
+                    int o4 = Capture.LinkIpOffset(raw, raw.Length, 101);
+
+                    var nullb = new byte[4 + 20];
+                    nullb[4] = 0x45;
+                    int o5 = Capture.LinkIpOffset(nullb, nullb.Length, 0);
+
+                    bool ok = o1 == 14 && o2 == 18 && o3 < 0 && o4 == 0 && o5 == 4;
+                    sb.AppendLine("link-offset: eth=" + o1 + " vlan=" + o2 + " arp=" + o3 +
+                                  " raw=" + o4 + " null=" + o5 + (ok ? "  OK" : "  FAIL"));
+                }
+                catch (Exception ex) { sb.AppendLine("link-offset: FAIL " + ex.Message); }
 
                 sb.AppendLine();
                 sb.AppendLine("RESULT: OK");

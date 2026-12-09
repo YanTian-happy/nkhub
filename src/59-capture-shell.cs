@@ -110,6 +110,16 @@ namespace NkHub
                 tcpFrames = TcpFrames,
                 matched = Matched,
                 bytes = Bytes,
+                // 2026-12-10：分方向统计 + 单向抓包判定（界面顶部状态灯 / 诊断包都用这两个）
+                backend = Backend,
+                backendNote = BackendNote,
+                localIp = LocalIp,
+                inFrames = InFrames,
+                outFrames = OutFrames,
+                inBytes = InBytes,
+                outBytes = OutBytes,
+                oneWay = OneWay,
+                oneWayHint = OneWayHint,
                 elapsed = Running ? (int)(DateTime.Now - StartedAt).TotalSeconds : 0,
                 filterIp = FilterIp,
                 filterPort = FilterPort,
@@ -140,6 +150,11 @@ namespace NkHub
                 msgParseFail = MsgParseFail,
                 msgGapResets = MsgGapResets,
                 msgStallSkips = MsgStallSkips,
+                // 2026-12-09：TCP 重组诊断
+                msgReordered = MsgReordered,
+                msgRescued = MsgRescued,
+                msgGapPartial = MsgGapPartial,
+                msgTooLarge = MsgTooLarge,
                 coordSamples = CoordSamples.ToArray(),   // v4.35
                 candidates = snapshot.Select(c => new
                 {

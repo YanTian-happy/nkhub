@@ -29,7 +29,9 @@ namespace NkHub
                 if (b[i + 2] != 0x91 || b[i + 3] != 0xA7) { i++; continue; }
                 int msgStart = i;
                 int len = ((b[msgStart] ^ 0xA5) << 8) | (b[msgStart + 1] ^ 0xA5);
-                if (len < 20 || len > 30000) { i++; continue; }
+                // 2026-12-09：150 格箱装满装备/宝石时一条报文可能超过 30KB（旧上限会整条跳过）；
+                // 两字节长度域最大 65535，提高到 65000 仍保留 f1=坐标/f2=容器块 的结构校验。
+                if (len < 20 || len > 65000) { if (len > 65000) MsgTooLarge++; i++; continue; }
                 // body 必须是 f1 (0x0A) 坐标子消息，否则是数据里凑巧出现的 91 A7
                 if (msgStart + 5 > total || b[msgStart + 4] != 0x0A) { i++; continue; }
                 if (msgStart + len > total)
@@ -46,15 +48,8 @@ namespace NkHub
                     // 2026-11-27：等的同时先把「已经完整到达的槽位」并进去。
                     // 150 格箱尾段可能永久丢失（实测 4419 字节差 183），没有这条兜底箱子永远空白；
                     // 用并集写库（不等完整快照），同一箱后续帧补齐 / 收齐后再整块覆盖。
-                    try
-                    {
-                        int sig = total * 31 + sb.MsgScan;
-                        if (sig != sb.PartialSig)
-                        {
-                            sb.PartialSig = sig;
-                            ParseContainerMessageEx(sb, b, msgStart + 4, total, true);
-                        }
-                    }
+                    // 2026-12-09：抽成 TryEmitPartialTail，TCP 缺口补不上强制跳过时也走这一份兜底。
+                    try { TryEmitPartialTail(sb, b, total, msgStart); }
                     catch { Diag.Swallowed++; }
                     return;
                 }
@@ -73,6 +68,34 @@ namespace NkHub
                 sb.MsgScan = total;
                 MsgStallSkips++;
             }
+        }
+
+        /// <summary>
+        /// 2026-12-09：把「缓冲区末尾这条没收齐的容器报文」已经完整到达的槽位先并集落库。
+        /// msgStart 已知时直接用它；不知道时从 sb.MsgScan 往后找第一个长度超出缓冲区的 0x0234 头。
+        /// 返回是否真的解析并落库（PartialSig 相同 = 这版字节已经并过，不重复落）。
+        /// </summary>
+        static bool TryEmitPartialTail(StreamBuf sb, byte[] b, int total, int msgStart = -1)
+        {
+            if (b == null || total <= 6) return false;
+            if (msgStart < 0)
+            {
+                int i = Math.Max(0, sb.MsgScan);
+                while (i + 6 <= total)
+                {
+                    if (b[i + 2] == 0x91 && b[i + 3] == 0xA7 && b[i + 4] == 0x0A)
+                    {
+                        int len = ((b[i] ^ 0xA5) << 8) | (b[i + 1] ^ 0xA5);
+                        if (len >= 20 && len <= 65000 && i + len > total) { msgStart = i; break; }
+                    }
+                    i++;
+                }
+                if (msgStart < 0) return false;
+            }
+            int sig = total * 31 + msgStart;
+            if (sig == sb.PartialSig) return false;
+            sb.PartialSig = sig;
+            return ParseContainerMessageEx(sb, b, msgStart + 4, total, true);
         }
 
         /// <summary>解析一条 0x0234 容器报文 body；成功返回 true 并落库</summary>

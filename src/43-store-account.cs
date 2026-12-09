@@ -380,7 +380,7 @@ namespace NkHub
         /// v3.40：打包诊断材料（抓包日志 + captured.json + chests.json + info.txt），
         /// 方便用户把「抓到的箱子不对」的现场发过来。不含账号/密码。
         /// </summary>
-        public static object ExportDiagnose()
+        public static object ExportDiagnose(bool openFolder = true)
         {
             try
             {
@@ -396,11 +396,15 @@ namespace NkHub
                 catch { Diag.Swallowed++; }
                 string name = "nkhub-diag-" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".zip";
                 string zipPath = Path.Combine(dir, name);
+                // 2026-12-10：打包前先把抓包日志刷到磁盘。以前队列/StreamWriter 缓冲里还压着几 KB，
+                // 诊断包里的 capture_*.log 经常是 0 字节，等于没有现场。
+                bool dumpFlushed = Capture.FlushDump(2000);
                 using (var fs = new FileStream(zipPath, FileMode.Create))
                 using (var zip = new System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create))
                 {
                     ZipAddFile(zip, "captured.json", Path.Combine(DataDir, "captured.json"));
                     ZipAddFile(zip, "chests.json", Path.Combine(DataDir, "chests.json"));
+                    ZipAddFile(zip, "capture.log", Path.Combine(DataDir, "capture.log"));
                     try
                     {
                         string dumpDir = Path.Combine(DataDir, "dump");
@@ -422,6 +426,18 @@ namespace NkHub
                     sb.AppendLine("time: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
                     sb.AppendLine("captureRunning: " + Capture.Running);
                     sb.AppendLine("packets: " + Capture.Packets + "  tcpFrames: " + Capture.TcpFrames + "  matched: " + Capture.Matched);
+                    // 2026-12-10：分方向统计。「上行为 N、下行为 0」= 抓包单向，箱子永远进不来
+                    sb.AppendLine("tcp in : frames=" + Capture.InFrames + "  bytes=" + Capture.InBytes + "   (服务器 → 本机)");
+                    sb.AppendLine("tcp out: frames=" + Capture.OutFrames + "  bytes=" + Capture.OutBytes + "   (本机 → 服务器)");
+                    sb.AppendLine("localIp: " + (Capture.LocalIp ?? "") + "  elapsedSec: " + Capture.ElapsedSeconds);
+                    sb.AppendLine("backend: " + (Capture.Backend ?? "") + "  note: " + (Capture.BackendNote ?? ""));
+                    sb.AppendLine("oneWay: " + Capture.OneWay);
+                    if (Capture.OneWay) sb.AppendLine("oneWayHint: " + Capture.OneWayHint);
+                    sb.AppendLine("dump: dropped=" + Capture.DumpDropped + "  written=" + Capture.DumpWritten +
+                                  "  flushed=" + dumpFlushed +
+                                  "  error=" + (string.IsNullOrEmpty(Capture.DumpError) ? "(无)" : Capture.DumpError));
+                    sb.AppendLine("frameErrors: " + Capture.FrameErrors +
+                                  (string.IsNullOrEmpty(Capture.LastFrameError) ? "" : "  last=" + Capture.LastFrameError));
                     sb.AppendLine("filterIp: " + Capture.FilterIp + ":" + Capture.FilterPort);
                     sb.AppendLine("capturedChests: " + Capture.Chests.Count);
                     sb.AppendLine("storeChests: " + Chests.Count + "  storeItems: " + Items.Count);
@@ -459,7 +475,7 @@ namespace NkHub
                     catch { Diag.Swallowed++; }
                     ZipAddText(zip, "info.txt", sb.ToString());
                 }
-                try { Process.Start("explorer.exe", "/select,\"" + zipPath + "\""); } catch { Diag.Swallowed++; }
+                try { if (openFolder) Process.Start("explorer.exe", "/select,\"" + zipPath + "\""); } catch { Diag.Swallowed++; }
                 return new { ok = true, file = zipPath, message = "诊断包已生成，已为你打开所在文件夹" };
             }
             catch (Exception ex) { return new { ok = false, message = "生成诊断包失败：" + ex.Message }; }
@@ -470,10 +486,16 @@ namespace NkHub
             try
             {
                 if (!File.Exists(path)) return;
-                var e = zip.CreateEntry(entry, System.IO.Compression.CompressionLevel.Optimal);
-                using (var es = e.Open())
-                using (var src = File.OpenRead(path))
-                    src.CopyTo(es);
+                // 2026-12-10：日志是 StreamWriter 一直开着的，File.OpenRead 只给了 FileShare.Read，
+                // 打开必然共享冲突 → 被 catch 吞掉，结果 zip 里留下一个 0 字节的空条目。
+                // 这里必须 FileShare.ReadWrite，并且「先能打开再建条目」，避免再产生空条目。
+                using (var src = new FileStream(path, FileMode.Open, FileAccess.Read,
+                                                FileShare.ReadWrite | FileShare.Delete))
+                {
+                    var e = zip.CreateEntry(entry, System.IO.Compression.CompressionLevel.Optimal);
+                    using (var es = e.Open())
+                        src.CopyTo(es);
+                }
             }
             catch { Diag.Swallowed++; }
         }
