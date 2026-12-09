@@ -50,9 +50,9 @@
         <Grid Grid.Row="1" Margin="0,0,0,8">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="货架商品与售价" FontSize="17" FontWeight="Black" FontFamily="{StaticResource DisplayFont}"/>
-                <TextBlock x:Name="SfHint" Text="每个商品显示世界、坐标、售价、在售状态与属性" FontSize="11"
+                <TextBlock x:Name="SfHint" FontSize="11"
                            FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource Text3Brush}"
-                           Margin="10,0,0,0" VerticalAlignment="Center"/>
+                           Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
             </StackPanel>
             <Button Content="刷新" Style="{StaticResource MiniButton}" HorizontalAlignment="Right"
                     Click="Refresh_Click"/>
@@ -62,7 +62,7 @@
         <Grid Grid.Row="2" Margin="0,0,0,8">
             <Grid Width="300" HorizontalAlignment="Left">
                 <TextBox x:Name="SfQ" Style="{StaticResource SearchBox}" Height="30" TextChanged="SfQ_TextChanged"/>
-                <TextBlock x:Name="SfQHint" Text="搜索商品名 / 售价物品（回车搜索）" IsHitTestVisible="False"
+                <TextBlock x:Name="SfQHint" Text="搜索商品名 / 售价物品" IsHitTestVisible="False"
                            Margin="10,0,0,0" VerticalAlignment="Center" FontSize="12"
                            Foreground="{StaticResource Text3Brush}"/>
             </Grid>
@@ -193,7 +193,7 @@
         </Grid>
 
         <TextBlock x:Name="SfEmpty" Grid.Row="4"
-                   Text="还没有货架记录：开着「百宝箱 → 数据采集 → 抓包」去开一次杂货架，这里就会出现商品与售价"
+                   Text="还没有货架记录 · 开着「百宝箱 → 数据采集 → 抓包」开一次杂货架"
                    FontSize="13" Foreground="{StaticResource Text3Brush}"
                    HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"
                    TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center"/>

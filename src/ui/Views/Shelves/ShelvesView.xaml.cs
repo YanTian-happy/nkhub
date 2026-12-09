@@ -35,7 +35,7 @@ public partial class ShelvesView : UserControl, IRefreshable
     {
         if (SfList == null) return;   // InitializeComponent 期间 IsChecked 会先触发一次
         int gen = ++_loadGen;
-        if (!await Api.ProbeAsync()) { SfHint.Text = "后端未连接"; return; }
+        if (!await Api.ProbeAsync()) { SetHint("后端未连接"); return; }
 
         // 同步 HTTP 挪到线程池，否则切到这一页时会把入场动画一起卡住
         string q = SfQ.Text.Trim();
@@ -45,6 +45,7 @@ public partial class ShelvesView : UserControl, IRefreshable
         if (gen != _loadGen) return;
 
         var lines = new List<ShelfLine>();
+        string? parseError = null;
 
         try
         {
@@ -142,19 +143,30 @@ public partial class ShelvesView : UserControl, IRefreshable
         catch (Exception ex)
         {
             Diag.Warn("货架解析失败: " + ex.Message);
-            SfHint.Text = "解析失败：" + ex.Message;
+            parseError = "解析失败：" + ex.Message;
         }
 
         if (gen != _loadGen) return;   // 解析期间又发起了新加载，别用旧结果覆盖
 
+        // 没有错误就把标题旁的提示收起来（以前写完不清理，「后端未连接」会一直挂着）
+        SetHint(parseError);
         _all = lines;
         SfList.ItemsSource = null;
         SfList.ItemsSource = _all;
         SfEmpty.Visibility = _all.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    static Brush Ink() => new SolidColorBrush(Color.FromRgb(0xE9, 0xC9, 0x7C));
-    static Brush Gray() => new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8));
+    /// <summary>
+    /// 标题旁的提示只在有话说时显示：原来它是常驻解释文案，删掉默认文案后
+    /// 空串还留着 Margin 会多一道缝，所以统一在这里收起 / 展开。
+    /// </summary>
+    void SetHint(string? text)
+    {
+        SfHint.Text = text ?? "";
+        SfHint.Visibility = string.IsNullOrEmpty(SfHint.Text) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    static Brush Ink() => new SolidColorBrush(Color.FromRgb(0xE9, 0xC9, 0x7C));    static Brush Gray() => new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8));
     static Brush Blue() => new SolidColorBrush(Color.FromRgb(0x7C, 0xB3, 0xFF));
 
     static string IconUrl(string icon)
