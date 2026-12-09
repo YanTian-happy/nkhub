@@ -9,7 +9,7 @@
             <StackPanel Margin="0,0,8,8">
                 <Grid Margin="0,0,0,14">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="实用工具集合 · 点击进入" FontSize="11" FontFamily="{StaticResource MonoFont}"
+                        <TextBlock Text="实用工具集合" FontSize="11" FontFamily="{StaticResource MonoFont}"
                                    Foreground="{StaticResource Text3Brush}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Grid>
@@ -79,9 +79,6 @@
                     <Button Content="← 返回百宝箱" Style="{StaticResource MiniButton}" Click="Back_Click"/>
                     <TextBlock x:Name="ToolTitle" Text="" FontSize="17" FontWeight="Black"
                                FontFamily="{StaticResource DisplayFont}" Margin="10,0,0,0"
-                               VerticalAlignment="Center"/>
-                    <TextBlock x:Name="ToolHint" Text="" FontSize="11" FontFamily="{StaticResource MonoFont}"
-                               Foreground="{StaticResource Text3Brush}" Margin="10,0,0,0"
                                VerticalAlignment="Center"/>
                 </StackPanel>
             </Border>

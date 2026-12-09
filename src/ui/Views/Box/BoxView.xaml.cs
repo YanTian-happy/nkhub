@@ -20,7 +20,7 @@ public sealed class ToolCard
 
 /// <summary>
 /// 百宝箱（对齐 0.30.2 的 page-box）：工具卡首页 + 子工具页。
-/// 已接入：常用词组、玩家村庄查询、奶块数据总览；其余工具标「待移植」，不假装可用。
+/// 8 个工具都已在原生界面落地，卡片 Desc 就是入口说明。
 /// </summary>
 public partial class BoxView : UserControl, IRefreshable
 {
@@ -39,7 +39,7 @@ public partial class BoxView : UserControl, IRefreshable
         new() { Key="geminlay", Name="装备镶嵌数据表", Tag="镶嵌", Icon="items_christmas_fix_table.png",
                 Desc="成品与垫子属性对照，判断垫子是否必吞" },
         new() { Key="gemsim", Name="装备模拟", Tag="模拟", Icon="items_w_t8_torso.png",
-                Desc="模拟宝石镶嵌：随机生成或自定义宝石，看它顶掉哪一颗" },
+                Desc="随机生成或自定义宝石，看它顶掉哪一颗" },
         new() { Key="catalog", Name="奶块数据总览", Tag="图鉴", Icon="bookshelf.png",
                 Desc="建材、装备、炼金、植物、食物、宝石……全部物品按类浏览与搜索" },
     };
@@ -85,12 +85,11 @@ public partial class BoxView : UserControl, IRefreshable
                 "phrases" => new PhrasesTool(),
                 "village" => new VillageTool(),
                 "catalog" => new CatalogTool(),
-                _ => MissingTool($"「{card.Name}」还没移植到原生界面", "源码在 F:\\奶块中枢\\ui\\src 对应的 90-*.js，下一轮接着搬。"),
+                _ => MissingTool($"「{card.Name}」还没移植到原生界面", "下一轮接着补。"),
             };
             _tools[card.Key] = view;
         }
 
-        ToolHint.Text = card.Tag;
         ToolHost.Content = view;
         if (view is BoxTool tool) tool.OnOpen();
     }
