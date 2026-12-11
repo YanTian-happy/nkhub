@@ -218,7 +218,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\publish.ps1 -SetApp ht
 - **咸鱼沐笙** —— [nkwiki.cc](https://nkwiki.cc/) 攻略站，本项目的宝石与精灵数据来源
 - **沐仙°** —— 早期功能建议与测试
 - 《数据摘要》系列 —— 玩家自发整理的数值资料（存于 `refs/`）
-- **空调房里晒太阳** —— [奶块计算器](https://v.naikuai.online/)（v1.4.0），百宝箱「伤害 / 破甲计算器」的引擎与数据，已离线内嵌
 
 ## 免费分发
 
