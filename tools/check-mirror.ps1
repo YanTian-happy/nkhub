@@ -1,4 +1,4 @@
-﻿# 校验国内镜像是否已经同步到 GitHub 的版本
+# 校验国内镜像是否已经同步到 GitHub 的版本
 #
 #   powershell -File tools\check-mirror.ps1 -MirrorBase https://gitee.com/你/nkhub/raw/main/docs
 #
@@ -7,7 +7,7 @@
 
 param(
     [Parameter(Mandatory = $true)][string]$MirrorBase,
-    [string]$GithubBase = "https://raw.githubusercontent.com/YanTian-happy/NKhub/main/docs",
+    [string]$GithubBase = "https://raw.githubusercontent.com/YanTian-happy/nkhub/main/docs",
     [switch]$CheckExe
 )
 

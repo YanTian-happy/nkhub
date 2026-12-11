@@ -1,7 +1,7 @@
 # 在线功能 · 服务端模板
 
 > **实际用的方案（v3.36 起）**：
-> - 更新 / 物品库：GitHub 仓库 <https://github.com/YanTian-happy/NKhub>，更新源 `https://raw.githubusercontent.com/YanTian-happy/NKhub/main/docs`
+> - 更新 / 物品库：GitHub 仓库 <https://github.com/YanTian-happy/nkhub>，更新源 `https://raw.githubusercontent.com/YanTian-happy/nkhub/main/docs`
 > - 反馈：**ntfy 主题**（`https://ntfy.sh/<主题>`），不用 Cloudflare
 > - 发布：`tools\publish.ps1`（纯 REST，不需要 git/gh）
 >

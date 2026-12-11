@@ -58,7 +58,7 @@ namespace NkHub
         public static string ServerName = "";        // 当前区服名（聊天归属用，v3.40）
         // v4.37：GitHub 为主源（发版会同步推上去），Gitee 镜像作备用；用户清空则完全不联网
         // 之前 Gitee 为主，但镜像长期停在 3.45，导致更新检查永远看不到新版本
-        public static string UpdateBase = "https://raw.githubusercontent.com/YanTian-happy/NKhub/main/docs";
+        public static string UpdateBase = "https://raw.githubusercontent.com/YanTian-happy/nkhub/main/docs";
         public static string UpdateBaseAlt = "https://gitee.com/YanT114514/nkhub/raw/main/docs";
         public static string FeedbackUrl = "";
         // v0.28.0：AI 助手（用户自带 Key，DPAPI 加密存盘；Base 只允许 https 或本机）

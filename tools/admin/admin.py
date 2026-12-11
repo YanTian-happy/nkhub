@@ -529,7 +529,7 @@ def probe_sources():
     out = []
     for label, url in (
             ("GitHub 主源",
-             "https://raw.githubusercontent.com/YanTian-happy/NKhub/main/docs/latest.json"),
+             "https://raw.githubusercontent.com/YanTian-happy/nkhub/main/docs/latest.json"),
             ("Gitee 备用源",
              "https://gitee.com/YanT114514/nkhub/raw/main/docs/latest.json"),
             ("本地 docs\\latest.json", "file:///" + os.path.join(DOCS, "latest.json").replace("\\", "/")),
