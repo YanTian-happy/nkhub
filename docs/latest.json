@@ -1,8 +1,8 @@
 {
-    "version":  "0.27.1",
-    "notes":  "v0.27.1: fix partial container packet overwriting chest slots (43-slot bug); defer detail refresh until packet settled",
-    "url":  "https://raw.githubusercontent.com/YanTian-happy/nkhub/main/docs/nkhub.exe",
-    "sha256":  "8ffffb92b76bcee55a618414a2fcf20d559eef4c5822829e73c31cd3bde63f65",
-    "size":  98647439,
-    "publishedAt":  "2026-11-29"
+    "version":  "0.0.0",
+    "notes":  "本仓库已开源；自动更新清单尚未接上 GitHub Releases，此文件为占位。发版时由 tools/publish.ps1 覆写。",
+    "url":  "",
+    "sha256":  "",
+    "size":  0,
+    "publishedAt":  "2026-12-12"
 }
