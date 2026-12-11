@@ -63,7 +63,7 @@
 | 本地 exe | `F:\奶块中枢\build\nkhub.exe`（**94.1 MB**，2026-11-29 构建，net8 自包含 + 图标去重；csc 链约 63.9 MB，只用于回退） |
 | 发布 exe | `docs/nkhub.exe` 已更新为 **v0.27.1，98,647,439 字节**（= `dist\nkhub.exe`，SHA256 `8ffffb9…`）；`docs/latest.json` 同步；本机已提交 `release: v0.27.0` |
 | 远端发布 | **未推送**：`git ls-remote` 报 `Repository not found`（`YanTian-happy/nkhub` 仓库不可见/被删）。要真正对外发包，需要先恢复或改 GitHub remote，再 `git push` |
-| 手机 APK | `docs/nkhub-mobile.apk`（11.14 MB，独立版，未随本版更新） |
+| 手机 APK | **已停止维护**；最后一次构建产物在 `build\mobile\nkhub-mobile.apk`（11.14 MB，独立版），已移出 git、不进 Release |
 | GitHub | `YanTian-happy/NKhub`：仓库 404（API 与 git 均取不到），账号可能仍处于之前的风控状态 |
 | Gitee 镜像 | `YanT114514/nkhub` 历史记录是 3.45，是否同步未核实 |
 | 运行中的实例 | 通常是从 `build\nkhub.exe` 启动的，改动后要先杀进程再编译 |
@@ -113,8 +113,8 @@ F:\奶块中枢\
   build\publish.ps1     .NET 8 出包（解锁→闸门→自检→打资源→加密→dotnet publish→回填 build\nkhub.exe）
   build\data\           图标 1751 张 + 物品字典 JSON（打包进 exe）
   tools\                ui-gate.ps1 / ui-check.js / ui-lint.py / pack-data.ps1 / publish.ps1 / build-apk.sh
-  mobile\               Android 壳工程（无 Gradle）
-  docs\                 发布产物（exe / apk / latest.json）
+  mobile\               Android 壳工程（无 Gradle）—— 已停止维护
+  docs\                 发布清单（latest.json / items.json）；exe、apk 已移出 git
   dist\                 本地发布 zip（已 gitignore）
 ```
 
@@ -404,7 +404,10 @@ https://next.huya.com/serverlist_all      → online_num
 - 灯与右上角「本地服务正常」同一套绿点发光样式
 - 前端只拉快照，不做后台轮询
 
-### 手机（v4.16 / v4.17）
+### 手机（v4.16 / v4.17）—— ⚠️ 已停止维护（2026-12-12 标注）
+
+> **手机端已荒废**：自 v0.30.x 起不再随主程序更新，`docs\nkhub-mobile.apk` 已移出 git
+> （不再随 Release 分发）。以下为历史技术记录，仅供将来接手时查阅，**不要据此认为手机端可用**。
 
 **电脑端**：`/api/lan/info`、`/api/lan/set`；监听 `http://+:port/`；
 非本机访问必须带 `?t=<token>`（403 页面），因为 `accounts.json` 有明文密码。

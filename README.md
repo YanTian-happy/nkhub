@@ -29,7 +29,7 @@
 ## 快速开始
 
 1. 运行 `nkhub.exe`（需要管理员权限，抓包依赖原始套接字）
-2. 默认进入**原生界面**（账号台账 / 箱子台账）；抓包 / 聊天 / 设置点进去可一键切到旧版网页界面
+2. 界面为 **WPF 原生**，默认进入「总览 / 箱子台账」；左侧栏切换或点击标题栏的「原生 / 网页」按钮，可在原生界面与旧版网页界面之间切换
 3. 想直接进旧版网页界面：`nkhub.exe --ui-web`（托盘出现图标，本地服务在 `http://127.0.0.1:18800/`）
 4. 去游戏里开箱子 / 聊天，软件自动记录
 
@@ -111,10 +111,10 @@
 ## 开发与构建
 
 ```powershell
-# 改完前端：把 ui\src 拼回单文件（纯 PowerShell，不需要 node）
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-ui.ps1
+# 模块边界守卫（越界直接报 [越界] / [重复]，构建也会跑）
+python tools\module-guard.py --src src
 
-# 发版（默认就是 .NET 8 链，产物 build\nkhub.exe 约 94.1MB）
+# 发版（默认就是 .NET 8 链，产物 build\nkhub.exe 约 94.6MB）
 Get-Process nkhub | Where-Object { $_.Path -like '*build*' } | Stop-Process -Force
 & cmd /c 'F:\奶块中枢\build\build.bat'
 
@@ -126,20 +126,20 @@ Get-Process nkhub | Where-Object { $_.Path -like '*build*' } | Stop-Process -For
 ```
 
 `build.bat` 出包后会核对 `build\nkhub.exe` 体积：**小于 80MB 直接判失败**，防止把 csc 旧链包当发版包。
-（图标去重后 net8 单文件约 94.1MB，csc 旧链约 63.9MB，所以闸门定在 80MB。）
+（图标去重后 net8 单文件约 94.6MB，csc 旧链约 63.9MB，所以闸门定在 80MB。）
 
 两条链并存：
 
 | 链 | 编译方式 | 依赖 | 用途 |
 |---|---|---|---|
-| dotnet（默认/发版） | `NkHub.csproj` → net8.0-windows，`System.Text.Json` | `F:\DSH工作区\dotnet8\dotnet.exe`（8.0.404） | 新主线；自包含单文件，玩家不用装运行时，约 94.1MB |
+| dotnet（默认/发版） | `NkHub.csproj` → net8.0-windows，`System.Text.Json` | `F:\DSH工作区\dotnet8\dotnet.exe`（8.0.404） | 新主线；自包含单文件，玩家不用装运行时，约 94.6MB |
 | csc（回退用） | .NET Framework 4.8，`System.Web` + `JavaScriptSerializer` | 本机 `csc.exe` + `lib\` | 历史版本行为，约 63.9MB，**只有显式 `build.bat csc` 才会走** |
 
-`build\publish.ps1` 是 dotnet 链的出包脚本（解锁 → 凭据闸门 → 前端自检 → 打资源 → AES 加密 → `dotnet publish` → 回填 `build\nkhub.exe`），
+`build\publish.ps1` 是 dotnet 链的出包脚本（解锁 → 凭据闸门 → 模块守卫 → 打资源 → AES 加密 → `dotnet publish` → 回填 `build\nkhub.exe`），
 发版仍然只用 `tools\publish.ps1`。网络受限时给它一个装满 `.nupkg` 的目录：`-RestoreSource <目录>`。
 
 **铁律**
-- `.bat` 必须 ASCII 无 BOM；`.ps1` 必须 UTF-8 **带 BOM**
+- `.bat` 必须 ASCII 无 BOM；`.ps1` 必须 UTF-8 **带 BOM**（丢了 BOM，PowerShell 5.1 会把中文判成语法错误）
 - 改版本号必须用断言校验，不能链式 `replace`
 - 说「已修复」必须有实测输出，不能用「重建试试」当结论
 - 拿不到的数据不要编，界面写「未收录」并说明原因
@@ -147,30 +147,40 @@ Get-Process nkhub | Where-Object { $_.Path -like '*build*' } | Stop-Process -For
 **目录**
 
 ```
-src\NkHub.cs        入口 + 内嵌资源包（图标按需解压）
+src\NkHub.cs        入口（Program）+ 内嵌资源包（图标按需解压）
 src\10-…80-*.cs     后端按模块拆分（模型 / 存储 / 抓包 / HTTP / 模块宿主 / 工具 / 窗口）
+src\ui\             WPF 原生界面（XAML + 代码后置，UseWPF=true）
 src\MiniSqlite.cs   只读 SQLite 解析器
-ui\src\             前端源码（skeleton.html + js\ 14 个模块，按文件名拼接）
-ui\index.html       生成物：全部前端拼成单文件（编译时嵌入 exe）——不要手改
 build\data\         图标 + 物品字典 + 数值表（打包进 exe；图标按内容去重）
-tools\              构建门禁 / 打包 / 发布 / gen-api-doc.ps1
-docs\API.md         77 个本地接口（自动生成）
+tools\              模块守卫 / 构建门禁 / 打包 / 发布 / 出包脚本
+docs\API.md         本地接口（自动生成）
 docs\PLUGINS.md     进程模块 / 界面插件开发规范
 docs\examples\      示例插件
+mobile\             Android 壳工程（已停止维护，见下方「手机端」）
 refs\               外部参考资料（数据摘要等，不随 exe 分发）
 ```
+
+> 2026-12-12 核实：`ui\` 目录与 `tools\build-ui.ps1` 在 WPF 改造时已整体删除，
+> 现在改界面一律改 `src\ui\` 下的 XAML / C#；旧文档里「改完前端跑 build-ui.ps1」的流程已作废。
 
 ---
 
 ## 发版
 
+**二进制不进 git**，发版一律走 GitHub Releases（仓库只保留源码）。
+
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\publish.ps1 -Git -Notes "<ASCII 说明>"
+# 推荐：API MODE（上传 Release 资产 + 写 latest.json）
+$env:GITHUB_TOKEN = '<你的 PAT>'
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\publish.ps1 -SetApp http://127.0.0.1:18800
 ```
 
-- 脚本把 `build\nkhub.exe` 复制到 `docs\nkhub.exe`，重写 `docs\latest.json`，然后提交 `release: vX.XX`
+- 脚本创建 `vX.XX` Release、上传 `nkhub.exe`，并把 `docs\latest.json` 写成指向该 Release 的直链
 - `-Notes` 只能用 ASCII
+- **`-Git` 模式**（无需 token）只重写 `docs\latest.json`，**不再复制 exe**；
+  它会先校验对应 Release 已存在，否则直接中止，避免写出 404 清单
 - 需要把国内镜像一起更新时加 `-MirrorGit https://gitee.com/<user>/nkhub.git`
+  （镜像只同步清单与物品库，同样不含 exe）
 
 ---
 
@@ -183,7 +193,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\publish.ps1 -Git -Note
 | 杂货架 | 按价格字段识别后直接丢弃，不入库 |
 | 附魔数值 | 来自 nkwiki 数值百科 + 《数据摘要》，未收录的显示「未收录数值」 |
 | 游戏更新 | 报文结构若变动，需要重新标定 |
-| 手机端 | 独立版 APK，不提供箱子与聊天功能 |
+
+---
+
+## 手机端（已停止维护）
+
+> **⚠️ 手机端已荒废，自 v0.30.x 起不再随主程序更新，不推荐下载使用。**
+
+| 项 | 状态 |
+|---|---|
+| 独立版 APK | **已停止维护**。最后构建产物为 `nkhub-mobile.apk`（11.14 MB），此后未再更新，功能、数据、界面均已落后于电脑端 |
+| 功能范围 | 仅「物品数值图鉴」等只读查询，**不提供**箱子识别与聊天分析 |
+| 数据 | 与电脑端**不同步**，需手动导入导出 JSON |
+| 源码 | `mobile\` 目录（Android 壳工程，无 Gradle）仍在仓库里，**仅供参考，不做维护承诺**，也不随 Release 分发 |
+| 打包工具链 | 原构建脚本 `tools\build-apk.sh` 依赖 `F:\nk_apk\` 下的 JDK 17 + build-tools/android-34，本机环境变动后未必能复现 |
+
+**结论**：手机端属于历史遗留分支。想用箱子 / 聊天 / 百宝箱等完整功能，请用电脑端。
+如果有人愿意接手维护手机端，欢迎提 Issue 或 PR。
 
 ---
 
@@ -208,8 +234,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\publish.ps1 -Git -Note
 
 本项目以 **GPL-3.0** 许可证开源，完整文本见 [`LICENSE`](LICENSE)。
 
-- 第三方组件 **SunnyUI**（WinForms 控件库）同样采用 GPL-3.0。
-- 第三方组件 **Microsoft.Web.WebView2** 按其自身许可分发。
+- 第三方组件 **Microsoft.Web.WebView2** 按其自身许可分发
+  （仅旧版网页界面使用；WPF 原生界面不依赖它，`lib\` 下的 WebView2 DLL 为残留文件）
+- .NET 8 运行时按 MIT 许可分发（自包含单文件已内嵌）
+
+> 2026-12-12 核实：早期文档提及的 **SunnyUI**（WinForms 控件库）已从代码中完全移除，不再是依赖项。
 
 ---
 
