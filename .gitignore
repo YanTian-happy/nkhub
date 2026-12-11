@@ -22,6 +22,11 @@ users.json
 # ---- 本地后台运行时数据（tools\admin 的库和配置）----
 tools/admin/_data/
 
+# ---- 发布二进制不进 git（走 GitHub Releases）----
+# 开源后：exe / apk 属构建产物，仓库只留源码；本地文件保留
+docs/nkhub.exe
+docs/nkhub-mobile.apk
+
 # ---- 临时 / 日志 ----
 *.log
 *.tmp

@@ -172,10 +172,14 @@ git config --global http.sslVerify false
 
 推送不要写进配置（避免 token 落盘）：
 
-```bash
-git push "https://<token>@github.com/YanTian-happy/NKhub.git" main
-git update-ref refs/remotes/origin/main <new-sha>   # 用 URL 推送时 origin/main 不会自己更新
+```powershell
+# 用临时 header 传 token，不上 URL、不进 remote、不落盘（Git 2.31+）
+$tk = Read-Host -AsSecureString 'GitHub PAT' | ForEach-Object { [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($_)) }
+git -c "http.extraHeader=Authorization: Bearer $tk" push origin master
+git update-ref refs/remotes/origin/master <new-sha>   # 用 URL 推送时 origin/xxx 不会自己更新
 ```
+
+> 2026-12-12：分支是 **`master`**（不是 `main`）。仓库现用 `origin = https://github.com/YanTian-happy/nkhub.git`。
 
 Token 权限：classic 勾 `repo` 即可；fine-grained 必须给 **Contents: Read and write**，
 否则 `403 Resource not accessible by personal access token`。
