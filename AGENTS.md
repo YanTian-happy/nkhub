@@ -4,23 +4,26 @@
 
 1. **先存档**：动手前 `git diff > F:\\DSH工作区\\backup\\<日期>-未提交.diff`，再复制要改的文件
 2. **限定范围**：只改与现象相关的代码，不顺手重构、不格式化无关文件
-3. **改完验证**：`powershell -ExecutionPolicy Bypass -File F:\\DSH工作区\\tools\\check-build.ps1`（含 module-guard 模块边界检查）
+3. **改完验证**：先跑 `python tools\\module-guard.py --src src`（模块边界，越界直接报 `[越界]` / `[重复]`），
+   再 `build\\build.bat` 编译；出包前另跑 `tools\\ui-check.js`（Node 假 DOM 冒烟）。
+   （原 `F:\\DSH工作区\\tools\\check-build.ps1` 已无效：它校验的 `ui\\` 前端段随 WPF 改造删除了，2026-12-11 核实）
 4. **交付四段**：根因 / 改了哪几行 / 验证结果 / 剩余风险
 
 ## 禁止
 
 - 覆盖正在运行的 `nkhub.exe`（先确认进程）
 - 修改 `data\` 里的用户数据
-- 改 `src\app.manifest`、`lib\` 下的 WebView2 DLL
-- 手改 `ui\index.html`：它由 `ui\src` 拼出来的，改了会被覆盖。改 `ui\src\js\*.js` 后跑 `tools\build-ui.ps1`
+- 改 `src\app.manifest`、`lib\` 下的 WebView2 DLL（界面已是 WPF 原生，`lib\` 里残留的 WebView2 运行时不可作为依赖）
+- **禁止手改 `ui\index.html`**：`ui\` 目录与 `tools\build-ui.ps1` 已于 WPF 改造时删除，现在改界面一律改 `src\ui\` 下的 XAML / C#
+  （2026-12-11 核实：`ui\index.html`、`tools\build-ui.ps1` 均不存在；`src\ui\` 为 WPF 工程，`UseWPF=true`）
 
 ## 项目速查
 
 | 项 | 值 |
 |---|---|
-| 语言 | C#（.NET Framework 4.8，csc 编译）+ 前端 `ui\src` 拆分（`tools\build-ui.ps1` 生成单文件 `ui\index.html`） |
+| 语言 | C#（.NET 8，WPF 原生界面 `src\ui\`） |
 | 构建 | **`build\build.bat`（默认 net8 发版链，产物约 126.8MB）**；`build.bat csc` 才是旧链（约 63.9MB，不得发版）；沙盒下用 `build.bat net8 F:\DSH工作区\nkbuild` |
-| 构建验收 | 出包后看 `build\nkhub.exe` 体积：**小于 80MB 说明跑成了 csc 旧链，视为发版失败**（v0.23 图标去重后 net8 约 98.6MB） |
+| 构建验收 | 出包后看 `build\nkhub.exe` 体积：**小于 80MB 说明跑成了 csc 旧链，视为发版失败**（2026-12-11 实测 net8 产物 99,194,954 字节 ≈ 94.6 MB） |
 | 源码规模 | `src\NkHub.cs` 只剩 `Program` 入口（约 680 行）；业务按模块拆到 `src\10-*.cs` … `src\80-*.cs`，抓包域再拆 `50`~`54`（见下节「模块独立性与边界守卫」），其余见 HANDOFF「目录与构建」。**新增 .cs 不用改任何清单**（2026-11-29 起 csproj / build.bat / check-build.ps1 都按 `src\*.cs` 自动收集） |
 | 快照 / 数据源 | `F:\nk_fresh` |
 | exe 备份 | `F:\DSH工作区\backup\` |
@@ -58,8 +61,8 @@
 - 下列成员全局只能定义一次：`ScanContainerMessages`、`ParseContainerMessage`、`ParseContainerMessageEx`、
   `ParseSlotRecord`、`ScanElfInItem`、`ScanStreamItems`、`FlushStream`、`ParseOneItem`、
   `EmitChestSnapshot`、`EmitLegacyContainer`、`EmitContainerCore`、`EmitShelf`、`LegacyIdentityOk`。
-- 检查脚本：`F:\奶块中枢\tools\module-guard.py --src src`（已接进 `check-build.ps1`，
-  越界会直接让构建失败，输出 `[越界]` / `[重复]`）。
+- 检查脚本：`F:\奶块中枢\tools\module-guard.py --src src`（已接进 `build\build.bat` 第 48 行，
+  越界会直接让构建失败，输出 `[越界]` / `[重复]`；2026-12-11 实跑 PASS）。
 - **加新识别来源的标准做法**：新建 `src\5x-*.cs` + 自己的 `EmitXxx` 入口 →
   在 `module-guard.py` 里给它加一行规则 → 加自己的 selftest 用例。
   **不要**往别人的入口里塞条件，也不要在公共落库函数里加「如果是什么来源就……」的分支。
@@ -72,11 +75,11 @@
 - **沙盒构建**：受限账号下 `F:\奶块中枢\.build` 写不进去（NuGet 报 `NuGetScratch\lock` 权限，
   之后报 `MSB1025`），改成 `build.bat net8 F:\DSH工作区\nkbuild` 指定中间目录即可绕开。
   中间目录 `.build\` 可整个删除，里面只有临时产物。
-- **出包前必须**：`tools\check-build.ps1` 全过（前端源码一致 / 凭据闸门 / `ui-lint.py` /
-  csc + net8 双链编译）。`build.bat` 自己还会多跑一步 `tools\ui-check.js`（Node 假 DOM 冒烟），
-  两个都得通过。
-- **禁止**：`nkhub.exe` 运行时构建（回填被占用会失败）；手改 `build\data\*`、`build\*.bat`、
-  `ui\index.html`（后者由 `tools\build-ui.ps1` 生成）。
+- **出包前必须**：`tools\module-guard.py --src src` 无越界 / 无重复定义，`tools\guard-credentials.py`
+  凭据闸门通过，`tools\ui-check.js` 冒烟通过，net8 链编译成功。
+  （2026-12-11 核实：`tools\check-build.ps1` 在本项目内不存在，`ui-lint.py` 与 `ui\` 前端段已随 WPF 改造废弃）
+- **禁止**：`nkhub.exe` 运行时构建（回填被占用会失败）；手改 `build\data\*`、`build\*.bat`。
+  （`ui\index.html`、`tools\build-ui.ps1` 已随 WPF 改造删除，无需再列；界面改动只走 `src\ui\`）
 - **回滚**：exe 备份在 `F:\DSH工作区\backup\`，命名 `nkhub-v<版本>-<日期>.exe`。
 
 ## 已知无害警告
@@ -96,17 +99,18 @@
 
 ## 定稿流程：版本号 + 公告 + HISTORY（每个版本必做）
 
-版本定稿＝下面三处一起改完，只改一处不算定稿。定稿后再构建发版。
+版本定稿＝下面几处一起改完，只改一处不算定稿。定稿后再构建发版。
 
-1. **版本号**：`src\30-net.cs` 的 `Version` 常量（现为 `0.26.0`）按 README 规则 +1（小更新 `.00.01`／大更新 `.01.00`／大版本 `+1.00.00`）；
+> **2026-12-11 核实改动**：界面改 WPF 后，原 `ui\src\skeleton.html` → `#noticeModal` / `#noticeVer`
+> 那套 HTML 公告**在代码里已不存在**（`ui\` 目录已删除）。现在公告若还保留，应在 `src\ui\` 的 XAML 里，
+> 动手前先 `grep 公告 src\ui\` 找到实际位置，别照旧路径改。
+
+1. **版本号**：`src\30-net.cs` 的 `Version` 常量（2026-12-11 为 `0.30.8`）按 README 规则 +1（小更新 `.00.01`／大更新 `.01.00`／大版本 `+1.00.00`）；
    `README.md` 顶部「程序当前版本」同步成同一个号。
-2. **启动公告**：`ui\src\skeleton.html` → `#noticeModal`（`ui\index.html` 是生成物，改它会被覆盖；改完跑 `tools\build-ui.ps1`）
-   - `#noticeVer` 改成新版本号；
-   - 「本次更新（vX.XX）」整段换成这版的改动：3–6 条 `<li>`，每条以 `<b>模块</b>：` 开头；
-   - 只写**用户能感知的变化**（能做什么、哪里变快、修了什么），不写内部重构、文件名、函数名、行号；
-   - 修 bug 单独列一条，开头写「修复：」；
-   - 「快速上手 / 推荐网站 / 开发者」三段不要动，除非对应功能真的变了。
+2. **启动公告**（如仍保留）：在 `src\ui\` 中找到公告视图后按老规矩写——只写**用户能感知的变化**
+   （能做什么、哪里变快、修了什么），不写内部重构、文件名、函数名、行号；修 bug 单独列一条，开头写「修复：」。
 3. **HISTORY**：`docs\HISTORY.md` 末尾追加同一版本、同一天的记录（标题写 `### vX.XX 定版：<一句话>`）。
    公告只会弹一次、读过的人看不到，HISTORY 才是长期账；两处内容可以同源，但都要写。
-4. **验证**：`tools\check-build.ps1`（模块边界守卫 + 凭据闸门 + 前端自检 + 沙盒编译）通过后，再 `build\build.bat` 出正式 exe。
+4. **验证**：`tools\module-guard.py --src src`（模块边界守卫）+ `tools\guard-credentials.py`（凭据闸门）
+   + `tools\ui-check.js`（冒烟）全过，再 `build\build.bat` 出正式 exe，并核对产物体积。
 

@@ -1,16 +1,17 @@
 ﻿# 奶块中枢 - publish to GitHub
 #
-# Two modes:
+# 2026-12-12 开源后：二进制不进 git（仓库只留源码，docs/nkhub.exe 已 .gitignore），
+#                   发版一律走 GitHub Releases。
 #
-#   A) GIT MODE (default now, NO TOKEN NEEDED)
-#      把 build\nkhub.exe 拷到 docs\nkhub.exe，重写 docs\latest.json，
-#      然后 git commit + push。`git push` 就等于发版。
-#      docs/latest.json 里的 url 指向 raw.githubusercontent.com 直链。
+#   推荐：API MODE（上传 Release 资产，latest.json 的 url 指向 release 直链）
+#        $env:GITHUB_TOKEN = 'ghp_xxx'      # 只需一次，或用 -Token 传
+#        powershell -File tools\publish.ps1 -SetApp http://127.0.0.1:18800
 #
-#        powershell -File tools\publish.ps1 -Git -SetApp http://127.0.0.1:18800
+#   GIT MODE（-Git）：不再拷 exe、不再写本地 exe 直链，只更新 docs/latest.json
+#                    让它指向已有的 Release（需要 Release 已经存在）。
+#                    release 资产缺失时会明确报错并中止。
 #
-#   B) API MODE (needs a token; creates a real GitHub Release asset)
-#        powershell -File tools\publish.ps1 -Token ghp_xxx -SetApp http://127.0.0.1:18800
+#        powershell -File tools\publish.ps1 -Git
 #
 # Options:
 #   -Repo nkhub            repo name (default: nkhub)
@@ -88,7 +89,8 @@ function PushMirror([string]$version) {
     New-Item -ItemType Directory -Force -Path $mdocs | Out-Null
     Copy-Item (Join-Path $root "docs\latest.json") $mdocs -Force
     Copy-Item (Join-Path $root "docs\items.json") $mdocs -Force
-    Copy-Item (Join-Path $root "docs\nkhub.exe") $mdocs -Force
+    # 2026-12-12：exe 不再进任何 git 仓库（含镜像）；latest.json 指向 GitHub Release，
+    # 镜像只承担「清单 + 物品库」的分发，不再复制二进制。
     git -C $work add docs 2>&1 | Out-Null
     $st = git -C $work status --porcelain -- docs
     if ($st) { git -C $work -c user.name="nkhub-bot" -c user.email="bot@local" commit -m "release: v$version" 2>&1 | Out-Null }
@@ -143,21 +145,43 @@ if ($Git) {
         }
         if (-not $Owner) { Write-Host "[!] cannot parse owner from remote: $remote" -ForegroundColor Red; exit 1 }
 
-        Write-Host "[1/4] copy exe into docs..." -ForegroundColor Cyan
+        Write-Host "[1/4] locate exe + hash..." -ForegroundColor Cyan
         $docs = Join-Path $root "docs"
         New-Item -ItemType Directory -Force -Path $docs | Out-Null
-        # 读成字节再写：程序运行时 exe 被占用，Copy-Item 可能失败
+        # 2026-12-12 开源后 exe 不再入库：只读字节算 hash，不写进 docs
         $bytes = [System.IO.File]::ReadAllBytes($Exe)
-        [System.IO.File]::WriteAllBytes((Join-Path $docs "nkhub.exe"), $bytes)
-        $sha = (Get-FileHash (Join-Path $docs "nkhub.exe") -Algorithm SHA256).Hash.ToLower()
+        $sha = (Get-FileHash -LiteralPath $Exe -Algorithm SHA256).Hash.ToLower()
         Write-Host "      $($bytes.Length) bytes, sha256 $sha" -ForegroundColor DarkGray
 
-        Write-Host "[2/4] write latest.json (raw url)..." -ForegroundColor Cyan
+        Write-Host "[2/4] write latest.json (release url)..." -ForegroundColor Cyan
         $rawBase = "https://raw.githubusercontent.com/$Owner/$Repo/$Branch/docs"
+        $tag = "v$Version"
+        $exeUrl = "https://github.com/$Owner/$Repo/releases/download/$tag/nkhub.exe"
+
+        # GIT MODE 只写清单，不传资产：先确认对应 Release 已经存在，
+        # 否则写出一个 url 指空的清单，用户点更新会 404（2026-11-29 踩过）。
+        $releaseOk = $false
+        try {
+            $rel = Invoke-RestMethod -Uri "$ApiBase/repos/$Owner/$Repo/releases/tags/$tag" `
+                -Headers @{ "User-Agent" = "nkhub-publish"; "Accept" = "application/vnd.github+json" } `
+                -TimeoutSec 30 -ErrorAction Stop
+            $asset = @($rel.assets) | Where-Object { $_.name -eq "nkhub.exe" } | Select-Object -First 1
+            if ($asset) { $releaseOk = $true; Write-Host "      release $tag has nkhub.exe ($($asset.size) bytes)" -ForegroundColor DarkGray }
+            else { Write-Host "      [!] release $tag exists but has no nkhub.exe asset" -ForegroundColor Yellow }
+        } catch {
+            Write-Host "      [!] release $tag not found (or API unreachable): $($_.Exception.Message)" -ForegroundColor Yellow
+        }
+        if (-not $releaseOk) {
+            Write-Host ""
+            Write-Host "[!] 中止：先上传 Release 再跑 -Git。" -ForegroundColor Red
+            Write-Host "    请改用 API MODE（不带 -Git，设置 GITHUB_TOKEN），它会上传资产并写清单。" -ForegroundColor Red
+            exit 1
+        }
+
         $latest = [ordered]@{
             version     = $Version
             notes       = $Notes
-            url         = "$rawBase/nkhub.exe"
+            url         = $exeUrl
             sha256      = $sha
             size        = $bytes.Length
             publishedAt = (Get-Date -Format "yyyy-MM-dd")

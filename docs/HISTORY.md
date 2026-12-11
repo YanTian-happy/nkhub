@@ -2338,7 +2338,7 @@ WebView2 首次渲染需要 1~1.5 秒，所以总时长设 2.2 秒，否则用�
 |---|---|
 | 快速上手 | 4 条使用指引（账号/箱子/聊天/百宝箱） |
 | 推荐网站 | nkwiki.cc + 咸鱼沐笙署名 |
-| 开发者 | B站 院长不睡觉 / QQ 3334039139（院长想睡觉） |
+| 开发者 | B站 院长不睡觉（QQ 已脱敏，2026-12-12 开源时移除） |
 | 拒绝商用 | 4 条禁止事项 + 受骗提醒 |
 
 底部「下次启动不再显示」用 `localStorage.nk_notice_off` 记住。
@@ -2886,7 +2886,7 @@ X 暮归マ云梦   未找到
 **预期命中（UI 里的开发者信息，故意公开的）**：
 
 ```
-3334039139  → 5 次   （QQ）
+QQ 号（已脱敏）→ 5 次   （QQ）
 院长不睡觉   → 4 次   （B站昵称）
 ```
 
@@ -5192,7 +5192,7 @@ egionName。
   - src\NkHub.cs：Hotkeys（RegisterHotKey Ctrl+Shift+S / Ctrl+Shift+C）+ MiniWindow（无边框置顶、标题条拖动、位置存 miniwin.json、WebView2 加载 ?mini=1）+ --mini 启动参数 + 托盘「浮窗」菜单 + 浮窗点条目 WebMessage → 主窗口 switchTab('chest') 并定位箱子。
   - ui\index.html：#miniRoot 精简页（搜索框 / 结果 / 抓包状态灯 / Esc 收起），?q= 预填；关闭 ody::before 壁纸模糊层避免浮窗内容被糊。
   - 	ools\pack-data.ps1 白名单加 world_names.json；F:\DSH工作区\tools\check-build.ps1 修沙盒不同步 uild\data、不重打 data.zip 的老问题。
-  - 版本号  .20.4 → 0.21.0（Version 常量、README 顶部、启动公告 noticeVer 与「本次更新」）。
+  - 版本号 0.20.4 → 0.21.0（Version 常量、README 顶部、启动公告 noticeVer 与「本次更新」）。
 - **实测**：
   - 	ools\check-build.ps1：凭据闸门 PASS、前端自检 368 函数 / 367 id、csc 与 .NET 8 均 0 错误。
   - uild\nkhub.exe --selftest：候选表 250 条、四条世界登记与推测一致、区域单箱归入 1 箱、RESULT: OK。
@@ -5212,8 +5212,8 @@ egionName。
   - ui\index.html（cubePos() / cubeDraw()）：新增 CUBE.layout，
 eal = 真实坐标（默认，保留空间关系），grid = 按 z→x→y 排序后码成 9×9 一层、逐层向上；工具条加「真实坐标 / 整齐网格」切换与「重置视角」。
   - ui\index.html（统计条）：容量汇总改用推算容量，显示「94 箱 · 4,553 / 8,000 格」这类真实比例。
-  - 版本号  .21.0 → 0.21.1（Version 常量、README 顶部、启动公告 noticeVer 与「本次更新」）。
-- **实测**：用真实 chests.json（94 箱、容量字段为 0）喂模拟 /api，?mini=1 之外单独截了两张：真实坐标模式下 26 箱呈散点、颜色分档（青少 / 金半满 / 红满）；整齐网格模式下同一批箱子码成 9 行方阵、颜色分档正常；工具条四个按钮均在。	ools\check-build.ps1 双链 0 错误。uild\nkhub.exe 用 -WorkRoot F:\DSH工作区\nkbuild 重出，/api/overview 返回  .21.1。
+  - 版本号 0.21.0 → 0.21.1（Version 常量、README 顶部、启动公告 noticeVer 与「本次更新」）。
+- **实测**：用真实 chests.json（94 箱、容量字段为 0）喂模拟 /api，?mini=1 之外单独截了两张：真实坐标模式下 26 箱呈散点、颜色分档（青少 / 金半满 / 红满）；整齐网格模式下同一批箱子码成 9 行方阵、颜色分档正常；工具条四个按钮均在。	ools\check-build.ps1 双链 0 错误。uild\nkhub.exe 用 -WorkRoot F:\DSH工作区\nkbuild 重出，/api/overview 返回 0.21.1。
 - **风险**：容量是**推算值**，普通箱里只放了几格的大箱子（slotCount ≤ 30 但实际是海盗箱）会被误判成"半满"，只能靠悬浮提示里的「容量按格数推算」提醒；镜像默认方向仍可能和个别视角习惯不一致，好在可一键切换；grid 模式会丢失真实空间关系，只能用来"看总量分布"；颜色分档是 4 段线性插值，未与实际游戏 UI 配色校对。
 
 ### v0.21.2 定版：本地版本库（历史版本/下载/回滚）+ 仓库视图整块方阵（2026-11-21）
@@ -5223,7 +5223,7 @@ eal = 真实坐标（默认，保留空间关系），grid = 按 z→x→y 排�
   - src\NkHub.cs（新增 Versions 类）：%APPDATA%\NkHub\data\versions\nkhub-<版本>.exe 本地版本库；启动后后台自动备份当前 exe（同版本同大小跳过）；/api/versions（列表）、/api/versions/backup（手动备份）、/api/versions/delete、/api/versions/restore（写临时 cmd：等 2 秒 → taskkill → copy 覆盖 exe → 重启 → 自删）、/api/versions/download（下载到版本库）、/api/versions/remote（读 {updateBase}/versions.json，可选文件，支持多个更新源依次尝试）。
   - ui\index.html：设置页「版本」一行加「版本管理」；新增 #verModal（本地版本表：版本/大小/时间/回滚/删除 + 远程版本表：版本/大小/说明/下载 + 备份当前版本/刷新/拉清单）。
   - ui\index.html（cubeGridDims()）：方阵尺寸由箱子数自动求解（在 1..12 的三维里挑 ×b×c ≥ n、空位最少、形状最方正的组合），默认排布改为 grid，统计条显示如 6×4×4。
-  - 版本号  .21.1 → 0.21.2（Version 常量、README 顶部、启动公告 noticeVer 与「本次更新」）。
+  - 版本号 0.21.1 → 0.21.2（Version 常量、README 顶部、启动公告 noticeVer 与「本次更新」）。
 - **实测**：	ools\check-build.ps1 通过（凭据闸门 PASS、前端自检 382 函数/383 id、双链 0 错误）；net8 出包后 /api/versions 返回当前版本与本地备份行、/api/versions/remote 在未配置更新源时返回提示文案；方阵尺寸用真实 94 箱数据算得 6×4×4（96 格，空 2 格），截图见 F:\DSH工作区\analyze-naiku\cube_grid_layout.png。
 - **风险**：回滚依赖 	askkill + 覆盖 exe，若 exe 被占用/无写权限会失败（面板会显示 cmd 窗口刷过去，失败后仍停在旧版本，需手动重开）；版本备份每个约 126 MB，多版本会占空间，面板提供删除；ersions.json 是自定义约定文件，更新源没放就只有本地版本可用；方阵模式丢失真实坐标关系。
 
@@ -5235,14 +5235,14 @@ eal = 真实坐标（默认，保留空间关系），grid = 按 z→x→y 排�
   - src\NkHub.cs（EmitContainer）：在丢弃玩家面板之前先判 LooksLikePlayerPanel(...) || (ContainerType == 0 && !hasCoord && slots.Count >= 8)，命中则写背包快照再 return；不写游戏、不发任何报文。
   - src\NkHub.cs：GET /api/bag 返回件数/种类/最近时间/槽位明细。
   - ui\index.html：导航新增「背包」页，loadBag()/renderBag() 渲染物品卡片（图标/名称/数量/槽位），支持按名称或 ID 过滤。
-  - 版本号  .21.2 → 0.21.3（Version、README、启动公告）。
+  - 版本号 0.21.2 → 0.21.3（Version、README、启动公告）。
 - **实测**：	ools\check-build.ps1 通过（前端自检 385 函数 / 390 id，双链 0 错误）；net8 出包后 /api/bag 返回空列表（本机未开面板，符合预期），/api/versions 返回当前版本与备份。
 - **风险**：判据是启发式（绑定精灵装备 / 无坐标且 ≥8 格），玩家面板以外的容器可能被误记成背包；只有打开角色面板/背包时才会刷新，不实时；只读，不代表游戏内真实库存（丢弃/存箱后要再开一次面板）。
 
 ### v0.21.4：方阵贴合（视觉修正）（2026-11-21）
 
 - **需求**：v0.21.3 的整齐方阵块与块之间留 1.35 格空隙，看着还是一堆浮块，不满足"整体方形"。
-- **改动**：ui\index.html（cubePos()）gap = 1.35 → 1.02，方块几乎贴合，排成一整块；统计条仍显示 ×b×c 尺寸。版本号  .21.3 → 0.21.4。
+- **改动**：ui\index.html（cubePos()）gap = 1.35 → 1.02，方块几乎贴合，排成一整块；统计条仍显示 ×b×c 尺寸。版本号 0.21.3 → 0.21.4。
 - **实测**：真实 26 箱数据在 3×3×3 方阵下排成一整块、颜色分档清晰（青少 / 金半满 / 红满），截图 F:\DSH工作区\analyze-naiku\cube_grid_tight.png；	ools\check-build.ps1 通过。
 - **风险**：贴合后内部方块只露顶/两个侧面，密集时靠颜色区分；大仓库（上百箱）方阵层数变多，需要拖拽旋转看背面。
 
@@ -5257,7 +5257,7 @@ eal = 真实坐标（默认，保留空间关系），grid = 按 z→x→y 排�
   - ui\index.html（版本管理）：改成单列可选中的版本表（版本/当前标记/时间/大小），底部「回滚所选版本 / 下载所选版本」按钮；loadVersions() 合并本地备份与可选远程 ersions.json。
   - ui\index.html（设置）：移除「更新源」输入与「检查更新」按钮，checkUpdate() 去掉对已删按钮的引用（保留旧配置兼容）。
   - ui\index.html（立方体）：方阵不足部分画暗色占位（ghost），命中/悬停跳过占位；统计条显示 补齐 N 空位。
-  - 版本号  .21.4 → 0.21.5。
+  - 版本号 0.21.4 → 0.21.5。
 - **实测**：	ools\check-build.ps1 通过（前端自检 387 函数 / 393 id、双链 0 错误）；net8 出包后 /api/overview=0.21.5、/api/diag/containers 返回空表（本机未开容器）、/api/bag/capture-last 返回「还没抓到任何容器」的提示；?mini=1 无关键词时走 /api/rank 列表（真实 82 箱数据可用）。
 - **风险**：背包仍是「最近一次容器」口径，若最近开的是箱子，点按钮会把箱子当背包（诊断行会显示类型/坐标，可据此判断）；浮窗全部物品是箱子聚合结果，不代表身上背包；版本列表的远程部分依赖更新源里的 ersions.json（现已默认不配置）；方阵暗色占位会占用绘制数量，超大仓库（>500 箱）注意性能。
 
@@ -5281,7 +5281,7 @@ eal 模式仍有稀疏与遮挡误差。
   - src\NkHub.cs（LoadBounds/SaveBounds）：miniwin.json 加 :2；旧版 430×560 的存档不再沿用尺寸（只作废尺寸、位置重置到屏幕右下），避免升级后还是老大小。
   - src\NkHub.cs（WebMessageReceived）：新增 	ype=expand → 显示主窗口（注意此处在 MiniWindow 内，Capture 是 Control.Capture 属性，必须写 NkHub.Capture）。
   - ui\index.html（mini 模式）：搜索框 30px、行高/内边距整体收紧，底栏改为「Esc 收起 · Ctrl+Shift+S」+「展开」按钮。
-  - 版本号  .21.6 → 0.21.7。
+  - 版本号 0.21.6 → 0.21.7。
 - **实测**：	ools\check-build.ps1 通过（前端自检 387 函数 / 394 id、双链 0 错误）；net8 出包后启动 /api/overview=0.21.7，--mini 启动后浮窗实际尺寸 300×430、半透明可见背后窗口，底栏「展开」可把主窗口拉出来（截图见 F:\DSH工作区\analyze-naiku\mini_v217.png）。
 - **风险**：Form.Opacity 是整窗均匀透明，文字也会一起变淡（0.9 下仍可读，后续可加设置项）；半透明窗口在高 DPI 多屏下偶尔有重绘残影；固定尺寸不提供拖拽缩放（对方也没有）。
 
@@ -5294,21 +5294,21 @@ eal 模式仍有稀疏与遮挡误差。
 etcraft.exe、读模块基址/大小、按 4 MB 分块扫 . ?AVClient@@ 判断 RTTI 是否还在；**不读任何游戏数据**。设置项 memBridge 默认 alse，/api/settings、/api/settings/save、/api/memprobe/status 全套接通；设置里加「内存桥」开关（开启要确认风险）+「检测进程 / 模块」。
 - **核对结论**：《奶块仓库中枢 v1.5.19》解包（RC4 同密钥）后 gent.py 仍写死 SUPPORTED_EXE_SIG = '83000512:1793258726' # 8.9.1.1，RVA 表也没变；本机游戏是 83959304:1795097123（8.10），**版本对不上**，所以内存读取无法照搬，必须先标定 8.10。
 - **实测**：	ools\check-build.ps1 通过；出包后 /api/overview=0.21.8；打开内存桥后 /api/memprobe/status 找到 12 个 
-etcraft.exe，模块基址  x7FF630100000、大小 86.5 MB、RTTI Client = True、known=False；测完已把开关复位为关闭。
+etcraft.exe，模块基址 0x7FF630100000、大小 86.5 MB、RTTI Client = True、known=False；测完已把开关复位为关闭。
 - **风险**：内存桥即便只读也属于读进程内存，可能触发反作弊；背包自动识别依赖"没坐标"这一特征，若某段解析异常也可能被当成背包；内存读取仍是空白（缺 8.10 偏移）。
 
 ### v0.21.9：内存桥定位 Client vtable；背包抓包自检通过（2026-11-21）
 
 - **需求**：内存桥从"只找到 RTTI 类名"推进到能量出客户端版本差多少；背包修复要有可复现的实测而不是"打开试试"。
 - **改动**：
-  - src\NkHub.cs（MemProbe）：新增 FindClientVtable()——模块内只读解析 MSVC RTTI：找 . ?AVClient@@ → 类型描述符（字符串前 16 字节）→ 在模块里找引用该 RVA 的 CompleteObjectLocator（校验 +20 处的自引用）→ 找指向 locator 的 vtable（+8）。返回 **Client vtable 的 RVA**，用于和 8.9.1.1 的  x193AF58 比对；只读模块内存，不读任何游戏数据、不调用游戏函数。为避免 12 开时每进程都扫 86 MB，只对第一个可读进程做完整定位。
+  - src\NkHub.cs（MemProbe）：新增 FindClientVtable()——模块内只读解析 MSVC RTTI：找 . ?AVClient@@ → 类型描述符（字符串前 16 字节）→ 在模块里找引用该 RVA 的 CompleteObjectLocator（校验 +20 处的自引用）→ 找指向 locator 的 vtable（+8）。返回 **Client vtable 的 RVA**，用于和 8.9.1.1 的 0x193AF58 比对；只读模块内存，不读任何游戏数据、不调用游戏函数。为避免 12 开时每进程都扫 86 MB，只对第一个可读进程做完整定位。
   - src\NkHub.cs（背包）：无坐标容器写背包的门槛 >= 3 → >= 2 格。
   - src\NkHub.cs（SelfTest）：新增 ag-test——构造 StreamBuf（无坐标、2 条物品），反射调用私有 FlushStream()，走真实分支后断言 Store.Bag 有条目；测完把原背包还原并 SaveBag()，不污染用户数据。
-  - 版本号  .21.8 → 0.21.9。
+  - 版本号 0.21.8 → 0.21.9。
 - **实测**：
   - 	ools\check-build.ps1 通过（前端自检 391 函数 / 397 id、双链 0 错误）。
   - uild\nkhub.exe --selftest → ag-test: 无坐标容器 → 背包 2 条 default:stone×64 OK、RESULT: OK。
-  - 真机（游戏 12 开）：打开内存桥后 /api/memprobe/status 报 Client vtable RVA = 0x19A0D28，而 8.9.1.1 是  x193AF58（差 0x65DD0）；known=false；测完开关已复位为关闭。
+  - 真机（游戏 12 开）：打开内存桥后 /api/memprobe/status 报 Client vtable RVA = 0x19A0D28，而 8.9.1.1 是 0x193AF58（差 0x65DD0）；known=false；测完开关已复位为关闭。
 - **风险**：vtable RVA 只是"位置差多少"的量化，不代表能直接推出 getInventory 等函数地址（函数表顺序未标定），所以仍不读游戏数据；背包自检是构造数据走真实函数，能证明分支正确，但真实报文若在更早的解析阶段就被丢弃仍可能抓不到（需要用户开一次背包配合诊断确认）。
 
 ### v0.21.10：背包改判据（T0）+ 一键存取（实验）（2026-11-21）
@@ -5345,9 +5345,9 @@ ame/slots/begin/end/stride → 逐格读 itemId（std::string）与数量；
 
 - **需求**：要像同类工具那样不开箱子、直接指定存取。
 - **根因（上一版崩溃）**：对方的版本判断是看**安装路径是否含 
-etcraft_m4399**，你的客户端装在 D:\4399奶块，被误判成官服 → 用了官服的发送函数地址  x3BA450 → 调进无关代码 → 客户端崩溃（已从 Windows 事件日志确认 netcraft.exe 8:21 崩溃；另外 8:04 的 frida-agent.dll 崩溃是对方工具自己）。
+etcraft_m4399**，你的客户端装在 D:\4399奶块，被误判成官服 → 用了官服的发送函数地址 0x3BA450 → 调进无关代码 → 客户端崩溃（已从 Windows 事件日志确认 netcraft.exe 8:21 崩溃；另外 8:04 的 frida-agent.dll 崩溃是对方工具自己）。
 - **离线核对**：写脚本直接解析 
-etcraft.exe 的 PE + MSVC RTTI 链，算出 Client vtable RVA =  x19A0D28（与运行时实测完全一致，验证算法），IMoveAction vtable RVA = ** x46CE828**——正好是对方 4399 分支的常量，说明本机是 4399 版。
+etcraft.exe 的 PE + MSVC RTTI 链，算出 Client vtable RVA = 0x19A0D28（与运行时实测完全一致，验证算法），IMoveAction vtable RVA = **0x46CE828**——正好是对方 4399 分支的常量，说明本机是 4399 版。
 - **修复**：MemProbe.Move() 改为**按 RTTI 实测的 IMoveAction vtable 判断版本**（0x46CE828 → 4399 → send=0x3B9050；0x444FA00 → 官服 → 0x3BA450），不再按路径猜。
 - **实现**：远程调用（VirtualAllocEx + 写入 IMoveAction 0x140 结构 + shellcode 调 sendInventoryAction(controller, obj, 4) + CreateRemoteThread 等结果），返回 1 = 服务端受理；新增 AutoTake/AutoStore（自动找背包空槽 / 箱子空槽）与 /api/auto/take、/api/auto/store；背包页新增「一键取 / 一键存（内存）」面板（选箱子、槽位、数量）。
 - **实测**：槽0 传说之戟Ⅳ阶 → 槽40 返回 
@@ -5362,7 +5362,7 @@ et=1，游戏存活，再读背包确认槽0 已空、槽40 有物品；反向 �
   - TakeItem(q, max)：按名字/ID 在箱子记录里匹配 → 逐堆 Move(count, ft=3 箱子坐标+槽, tt=1 背包空槽)，默认最多 5 组；返回每组的来源/目标槽/返回值。
   - StoreAll(max)：遍历内存背包 → 优先存进**已有同类物品**的箱子（找空槽），没有再退到任意有空槽的箱子；默认最多 10 组，并在内存里维护已占槽避免重复。
   - 接口：/api/auto/take-item、/api/auto/store-all；背包页「一键取/一键存」面板加「按物品」一行：关键词输入 + 「从箱子取出该物品」+「背包全部存入」。
-  - 版本号  .21.18 → 0.21.19。
+  - 版本号 0.21.18 → 0.21.19。
 - **实测**：出包后 ersion=0.21.19、/api/membag 仍返回 23 格；/api/auto/take-item 用不存在的物品名测试 → 正确返回「箱子记录里没有匹配…」，游戏存活（未发送动作）。
 - **风险**：批量动作会连续发多条，服务端可能因频率/距离拒绝；StoreAll 的"同类箱子"依据是抓包记录，箱子内容过期会存错箱；自动找空槽用的容量来自箱子记录（抓不到容量时按格数估）。
 
@@ -5375,7 +5375,7 @@ et=1，游戏存活，再读背包确认槽0 已空、槽40 有物品；反向 �
   - 禁存标记：Store.NoAuto（
 oauto.json）+ /api/noauto、/api/noauto/toggle；StoreAll 自动跳过；背包页「整箱/禁存」行可填物品 ID 切换。
   - 背包页「一键取/一键存」面板补「取整箱」「物品 ID + 切换不自动存」。
-  - 版本号  .21.19 → 0.21.20。
+  - 版本号 0.21.19 → 0.21.20。
 - **实测**：
   - /api/mempos → ok=true x=8680 y=-6 z=5194；
   - /api/auto/take-all 对箱子 8686,-5,5191：2 个「雨之信戒指」从箱子槽 0/1 → 背包槽 23/24，两次都 
@@ -5390,7 +5390,7 @@ et=1，游戏存活；再读背包确认槽 23/24 确实是这两枚戒指（背
   - 前端：背包页「一键取 / 一键存（内存）」面板、连点页「一键存取」面板都设为 display:none（保留 id 避免前端自检报缺 id）；设置里的「允许内存写入」开关删除。
   - 后端：MemProbe.WriteCancelled = true，Move/AutoTake/AutoStore/TakeItem/StoreAll/TakeAll 全部**首行短路**，返回 {cancelled:true, message:"一键存取已取消（v0.21.21）..."}；代码保留但不可达业务。
   - 保留：内存**只读**读背包（/api/membag、背包页「从内存读取」）、人物坐标、抓包等全部读取能力。
-  - 版本号  .21.20 → 0.21.21。
+  - 版本号 0.21.20 → 0.21.21。
 - **实测**：/api/invmove、/api/auto/take、/api/auto/store、/api/auto/take-item、/api/auto/store-all、/api/auto/take-all 六个接口全部返回 cancelled:true；出包页面里两个面板为 display:none，setMemWrite 已不存在；/api/overview = 0.21.21。
 - **风险**：代码里仍保留远程调用实现（仅短路，不执行）；如后续要彻底删代码可再做一次清理。
 ### v0.21.22 定版：连点页下线，新增「风险层」全秒补丁（2026-11-25）

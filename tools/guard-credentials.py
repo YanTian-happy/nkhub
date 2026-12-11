@@ -306,7 +306,7 @@ SELFTEST_GOOD = [
     ("ok7.md", "https://example.com:8080/api/overview"),
     ("ok8.cs", "password = a.password, secondPwd = a.secondPwd,"),
     ("ok9.md", "- 磁盘密码：AES-256-CBC，格式 `enc:base64`，密钥内置"),
-    ("ok10.md", "| 开发者 | B站 院长不睡觉 / QQ 3334039139（院长想睡觉） |"),
+    ("ok10.md", "| 开发者 | B站 示例作者 / QQ 1000000000（虚构样本） |"),
     ("ok11.md", "联系Q群：1073438550（禁言），通讯作者Q2413493480"),
 ]
 

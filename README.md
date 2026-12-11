@@ -215,6 +215,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\publish.ps1 -Git -Note
 
 ## 开发者
 
-哔哩哔哩 **院长不睡觉** · QQ **3334039139**
+哔哩哔哩 **院长不睡觉**
 
+> 反馈请走 GitHub Issue，或程序内的「反馈」入口（ntfy 通道）。
 > 历史版本的完整开发记录见 [`docs/HISTORY.md`](docs/HISTORY.md)。
